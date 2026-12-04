@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildIcsCalendarFile,
+  escapeIcsText,
+  extractInviteCode,
+  friendlyErrorMessage,
+  isValidInviteCode,
+  sanitizeText,
+} from '../src/lib/security';
+import type { Junte } from '../src/types';
+
+const SAMPLE_JUNTE: Junte = {
+  id: '11111111-1111-4111-8111-111111111111',
+  owner_id: '22222222-2222-4222-8222-222222222222',
+  title: 'Asado de fin de año',
+  description: 'Llevar bebidas y carbón',
+  time_hint: '20:00',
+  location_hint: 'Quinta Norte',
+  invite_code: '0123456789abcdef01234567',
+  date_range_start: '2026-12-04',
+  date_range_end: '2027-01-15',
+  allowed_weekdays: [0, 1, 2, 3, 4, 5, 6],
+  red_on_any_unavailable: true,
+  require_reason_on_unavailable: false,
+  allow_double_click_reason: true,
+  voting_locked: false,
+  confirmed_date: '2026-12-18',
+  confirmed_time: '20:30',
+  created_at: '2026-12-04T00:00:00Z',
+  updated_at: '2026-12-04T00:00:00Z',
+};
+
+describe('Security & Anti-Hack Defenses', () => {
+  it('strips Unicode BiDi Trojan-Source overrides and control characters', () => {
+    const poisoned = 'Cena \u202Egpj.exe\u202C\x07\x00 grupal';
+    const clean = sanitizeText(poisoned, false);
+    expect(clean).toBe('Cena gpj.exe grupal');
+    expect(clean).not.toMatch(/[\u202A-\u202E\u2066-\u2069]/);
+  });
+
+  it('validates 24-hex invite codes and rejects SQLi, XSS, path traversal, and open redirects', () => {
+    expect(extractInviteCode('0123456789abcdef01234567')).toBe('0123456789abcdef01234567');
+    expect(
+      extractInviteCode('https://junte.app/j/0123456789ABCDEF01234567?utm=wa'),
+    ).toBe('0123456789abcdef01234567');
+
+    // Attack vectors
+    expect(extractInviteCode("' OR '1'='1")).toBeNull();
+    expect(extractInviteCode('../../etc/passwd')).toBeNull();
+    expect(extractInviteCode('javascript:alert(1)')).toBeNull();
+    expect(extractInviteCode('<script>alert(1)</script>')).toBeNull();
+    expect(extractInviteCode('https://evil.com/redirect?to=http://phish.test')).toBeNull();
+    expect(isValidInviteCode('0123456789abcdef0123456')).toBe(false); // 23 chars
+    expect(isValidInviteCode('0123456789abcdef012345678')).toBe(false); // 25 chars
+  });
+
+  it('prevents RFC 5545 ICS calendar property injection (CRLF smuggling)', () => {
+    const maliciousJunte: Junte = {
+      ...SAMPLE_JUNTE,
+      title: 'Junte\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:PWNED',
+      location_hint: 'Casa;ATTENDEE:mailto:victim@test.com',
+    };
+    const ics = buildIcsCalendarFile(maliciousJunte);
+    expect(ics).not.toBeNull();
+    // Injected VALARM must NEVER appear as a standalone line
+    expect(ics!).not.toMatch(/\r\nBEGIN:VALARM\r\n/);
+    expect(ics!).toContain('SUMMARY:Junte\\nBEGIN:VALARM\\nACTION:DISPLAY\\nDESCRIPTION:PWNED');
+    expect(ics!).toContain('LOCATION:Casa\\;ATTENDEE:mailto:victim@test.com');
+    expect(escapeIcsText('a,b;c\\d\ne')).toBe('a\\,b\\;c\\\\d\\ne');
+  });
+
+  it('masks raw PostgreSQL/internal error details while preserving safe user messages', () => {
+    expect(friendlyErrorMessage(new Error('RATE_LIMITED: Demasiados intentos.'))).toBe(
+      'Demasiados intentos.',
+    );
+    expect(
+      friendlyErrorMessage(new Error('REASON_REQUIRED: Escribe el motivo cuando no puedes.')),
+    ).toBe('Escribe el motivo cuando no puedes.');
+    // Internal Postgres leak must be scrubbed
+    const scrubbed = friendlyErrorMessage(
+      new Error('relation "private.rate_limits" violates constraint fk_secret_123'),
+    );
+    expect(scrubbed).not.toContain('private.rate_limits');
+    expect(scrubbed).not.toContain('fk_secret_123');
+  });
+});

@@ -1,0 +1,200 @@
+import type { Junte } from '../types';
+
+const INVITE_CODE_REGEX = /^[a-f0-9]{24}$/;
+
+/**
+ * Strips Unicode BiDi override controls (Trojan Source / spoofing) and ASCII control characters.
+ */
+export function sanitizeText(input: string, allowNewlines = false): string {
+  if (!input) return '';
+  // eslint-disable-next-line no-control-regex
+  let clean = input.replace(/[\u202A-\u202E\u2066-\u2069\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+  if (!allowNewlines) {
+    clean = clean.replace(/[\r\n\t]+/g, ' ');
+  } else {
+    clean = clean.replace(/\r\n?/g, '\n');
+  }
+  return clean.trim();
+}
+
+/**
+ * Safely extracts and validates a 24-hex cryptographic invite code from a full URL or raw code.
+ * Rejects path traversal, scripts, SQLi payloads, and open redirects.
+ */
+export function extractInviteCode(rawInput: string): string | null {
+  const trimmed = sanitizeText(rawInput, false).toLowerCase();
+  if (!trimmed) return null;
+
+  if (INVITE_CODE_REGEX.test(trimmed)) {
+    return trimmed;
+  }
+
+  // Try matching /j/<24-hex> or ?j=<24-hex> inside a pasted invite link
+  const pathMatch = trimmed.match(/(?:\/j\/|[?&](?:j|code)=)([a-f0-9]{24})(?:[/?#&]|$)/);
+  if (pathMatch && INVITE_CODE_REGEX.test(pathMatch[1])) {
+    return pathMatch[1];
+  }
+
+  return null;
+}
+
+export function isValidInviteCode(code: string | null | undefined): code is string {
+  return typeof code === 'string' && INVITE_CODE_REGEX.test(code.trim().toLowerCase());
+}
+
+/**
+ * Strict RFC 5545 text escaping for .ics calendar generation.
+ * Prevents CRLF / property injection attacks (e.g., injecting fake VALARM or ATTENDEE lines).
+ */
+export function escapeIcsText(raw: string): string {
+  const sanitized = sanitizeText(raw, true);
+  return sanitized
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\n/g, '\\n');
+}
+
+function foldIcsLine(line: string): string {
+  if (line.length <= 72) return line;
+  const chunks: string[] = [];
+  for (let i = 0; i < line.length; i += 72) {
+    chunks.push(i === 0 ? line.slice(i, i + 72) : ' ' + line.slice(i, i + 72));
+  }
+  return chunks.join('\r\n');
+}
+
+export function buildIcsCalendarFile(junte: Junte): string | null {
+  if (!junte.confirmed_date || !/^\d{4}-\d{2}-\d{2}$/.test(junte.confirmed_date)) {
+    return null;
+  }
+
+  const compactDate = junte.confirmed_date.replace(/-/g, '');
+  const [y, m, d] = junte.confirmed_date.split('-').map(Number);
+  const nextDate = new Date(Date.UTC(y, m - 1, d + 1));
+  const nextCompact = [
+    nextDate.getUTCFullYear(),
+    String(nextDate.getUTCMonth() + 1).padStart(2, '0'),
+    String(nextDate.getUTCDate()).padStart(2, '0'),
+  ].join('');
+
+  const now = new Date();
+  const stamp = [
+    now.getUTCFullYear(),
+    String(now.getUTCMonth() + 1).padStart(2, '0'),
+    String(now.getUTCDate()).padStart(2, '0'),
+    'T',
+    String(now.getUTCHours()).padStart(2, '0'),
+    String(now.getUTCMinutes()).padStart(2, '0'),
+    String(now.getUTCSeconds()).padStart(2, '0'),
+    'Z',
+  ].join('');
+
+  const timeNote = junte.confirmed_time || junte.time_hint;
+  const descParts = [
+    junte.description ? junte.description : '',
+    timeNote ? `Horario: ${timeNote}` : '',
+    'Organizado con Junte',
+  ].filter(Boolean);
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Junte//Agenda de Grupo//ES',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:junte-${junte.id}@junte.app`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${compactDate}`,
+    `DTEND;VALUE=DATE:${nextCompact}`,
+    foldIcsLine(`SUMMARY:${escapeIcsText(junte.title)}`),
+    foldIcsLine(`DESCRIPTION:${escapeIcsText(descParts.join('\n'))}`),
+    ...(junte.location_hint ? [foldIcsLine(`LOCATION:${escapeIcsText(junte.location_hint)}`)] : []),
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+
+  return lines.join('\r\n') + '\r\n';
+}
+
+export function buildInviteUrl(inviteCode: string): string {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  return `${origin}/j/${inviteCode}`;
+}
+
+export function buildWhatsAppShareText(junte: Junte, shareUrl: string, formattedConfirmedDate?: string): string {
+  const lines: string[] = [];
+  if (junte.confirmed_date && formattedConfirmedDate) {
+    lines.push(`*${junte.title}* — Fecha confirmada`);
+    lines.push(`Día: ${formattedConfirmedDate}${junte.confirmed_time || junte.time_hint ? ` · ${junte.confirmed_time || junte.time_hint}` : ''}`);
+    if (junte.location_hint) lines.push(`Lugar: ${junte.location_hint}`);
+    if (junte.description) lines.push(`\n${junte.description}`);
+    lines.push(`\nVer detalles: ${shareUrl}`);
+  } else {
+    lines.push(`*${junte.title}*`);
+    if (junte.description) lines.push(junte.description);
+    if (junte.time_hint || junte.location_hint) {
+      lines.push([junte.time_hint, junte.location_hint].filter(Boolean).join(' · '));
+    }
+    lines.push(`\nEntra para acordar el día en el calendario:`);
+    lines.push(shareUrl);
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Maps raw database / auth / network errors to clean Spanish UX messages
+ * without ever exposing internal SQL or table details.
+ */
+export function friendlyErrorMessage(err: unknown): string {
+  const raw =
+    typeof err === 'string'
+      ? err
+      : err && typeof err === 'object' && 'message' in err && typeof (err as { message: unknown }).message === 'string'
+        ? (err as { message: string }).message
+        : '';
+
+  if (!raw) return 'No se pudo completar la operación. Intenta nuevamente.';
+
+  const knownPrefixes = [
+    'RATE_LIMITED:',
+    'LOCKED:',
+    'INVALID_DATE:',
+    'PAST_DATE:',
+    'WEEKDAY_DISABLED:',
+    'REASON_REQUIRED:',
+    'INVALID_CODE:',
+    'NOT_FOUND:',
+    'FORBIDDEN:',
+    'UNAUTHORIZED:',
+    'INVALID_NAME:',
+    'INVALID_ACTION:',
+  ];
+
+  for (const prefix of knownPrefixes) {
+    const idx = raw.indexOf(prefix);
+    if (idx !== -1) {
+      return raw.slice(idx + prefix.length).trim();
+    }
+  }
+
+  const lower = raw.toLowerCase();
+  if (lower.includes('invalid login credentials')) {
+    return 'Correo o contraseña incorrectos.';
+  }
+  if (lower.includes('user already registered')) {
+    return 'Ya existe una cuenta registrada con ese correo. Inicia sesión.';
+  }
+  if (lower.includes('password should be at least')) {
+    return 'La contraseña debe tener al menos 8 caracteres.';
+  }
+  if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('load failed')) {
+    return 'No hay conexión con el servidor en este momento. Verifica tu internet e intenta otra vez.';
+  }
+  if (lower.includes('row-level security') || lower.includes('permission denied')) {
+    return 'No tienes permiso para realizar esta acción.';
+  }
+
+  return 'Ocurrió un problema inesperado. Intenta de nuevo en unos segundos.';
+}

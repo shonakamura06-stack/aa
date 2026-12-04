@@ -1,0 +1,363 @@
+import type { RealtimeChannel, Session } from '@supabase/supabase-js';
+import { supabase } from './supabase';
+import type {
+  Junte,
+  JunteActivity,
+  JunteListItem,
+  JunteMember,
+  JuntePreview,
+  JunteVote,
+  Profile,
+  VoteStatus,
+} from '../types';
+
+export interface CreateJunteInput {
+  title: string;
+  description: string;
+  time_hint: string;
+  location_hint: string;
+  date_range_start: string;
+  date_range_end: string;
+  allowed_weekdays: number[];
+  red_on_any_unavailable: boolean;
+  require_reason_on_unavailable: boolean;
+  allow_double_click_reason: boolean;
+}
+
+export interface UpdateJunteSettingsInput {
+  title: string;
+  description: string;
+  time_hint: string;
+  location_hint: string;
+  date_range_start: string;
+  date_range_end: string;
+  allowed_weekdays: number[];
+  red_on_any_unavailable: boolean;
+  require_reason_on_unavailable: boolean;
+  allow_double_click_reason: boolean;
+  voting_locked: boolean;
+}
+
+export interface JunteWorkspaceData {
+  junte: Junte;
+  members: JunteMember[];
+  votes: JunteVote[];
+  activity: JunteActivity[];
+}
+
+export async function getCurrentSession(): Promise<Session | null> {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  return data.session;
+}
+
+export async function signUpWithEmail(email: string, password: string, displayName: string): Promise<Session | null> {
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim().toLowerCase(),
+    password,
+    options: {
+      data: {
+        display_name: displayName.trim(),
+      },
+    },
+  });
+  if (error) throw error;
+  return data.session;
+}
+
+export async function signInWithEmail(email: string, password: string): Promise<Session | null> {
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim().toLowerCase(),
+    password,
+  });
+  if (error) throw error;
+  return data.session;
+}
+
+export async function signOut(): Promise<void> {
+  const { error } = await supabase.auth.signOut();
+  if (error) throw error;
+}
+
+export async function fetchMyProfile(userId: string): Promise<Profile | null> {
+  const { data, error } = await supabase
+    .from('junte_profiles')
+    .select('*')
+    .eq('id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data as Profile | null;
+}
+
+export async function updateMyDisplayName(userId: string, displayName: string): Promise<Profile> {
+  const { data, error } = await supabase
+    .from('junte_profiles')
+    .update({ display_name: displayName.trim() })
+    .eq('id', userId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return data as Profile;
+}
+
+export async function fetchMyJuntes(userId: string): Promise<JunteListItem[]> {
+  const { data: memberships, error: memError } = await supabase
+    .from('junte_members')
+    .select('junte_id, role')
+    .eq('user_id', userId);
+
+  if (memError) throw memError;
+  if (!memberships || memberships.length === 0) return [];
+
+  const roleByJunte = new Map<string, 'owner' | 'member'>();
+  const ids = memberships.map((m) => {
+    roleByJunte.set(m.junte_id, m.role as 'owner' | 'member');
+    return m.junte_id;
+  });
+
+  const [{ data: juntes, error: jErr }, { data: allMembers, error: mErr }] = await Promise.all([
+    supabase.from('juntes').select('*').in('id', ids).order('updated_at', { ascending: false }),
+    supabase.from('junte_members').select('junte_id, user_id, role').in('junte_id', ids),
+  ]);
+
+  if (jErr) throw jErr;
+  if (mErr) throw mErr;
+
+  const ownerIds = [...new Set((juntes ?? []).map((j) => j.owner_id))];
+  const { data: profiles } =
+    ownerIds.length > 0
+      ? await supabase.from('junte_profiles').select('id, display_name').in('id', ownerIds)
+      : { data: [] };
+
+  const ownerNameMap = new Map<string, string>();
+  for (const p of profiles ?? []) {
+    ownerNameMap.set(p.id, p.display_name);
+  }
+
+  const countMap = new Map<string, number>();
+  for (const m of allMembers ?? []) {
+    countMap.set(m.junte_id, (countMap.get(m.junte_id) ?? 0) + 1);
+  }
+
+  return (juntes ?? []).map((j) => ({
+    ...(j as Junte),
+    member_count: countMap.get(j.id) ?? 1,
+    my_role: roleByJunte.get(j.id) ?? (j.owner_id === userId ? 'owner' : 'member'),
+    owner_name: ownerNameMap.get(j.owner_id) ?? 'Organizador',
+  }));
+}
+
+export async function createJunte(input: CreateJunteInput): Promise<Junte> {
+  const { data, error } = await supabase.rpc('create_junte', {
+    p_title: input.title,
+    p_description: input.description,
+    p_time_hint: input.time_hint,
+    p_location_hint: input.location_hint,
+    p_date_range_start: input.date_range_start,
+    p_date_range_end: input.date_range_end,
+    p_allowed_weekdays: input.allowed_weekdays,
+    p_red_on_any_unavailable: input.red_on_any_unavailable,
+    p_require_reason_on_unavailable: input.require_reason_on_unavailable,
+    p_allow_double_click_reason: input.allow_double_click_reason,
+  });
+  if (error) throw error;
+  return data as Junte;
+}
+
+export async function getJuntePreviewByCode(code: string): Promise<JuntePreview> {
+  const { data, error } = await supabase.rpc('get_junte_preview_by_code', {
+    p_code: code,
+  });
+  if (error) throw error;
+  const payload = data as { ok: boolean; junte?: JuntePreview; error?: string };
+  if (!payload || !payload.ok || !payload.junte) {
+    throw new Error(payload?.error || 'NOT_FOUND: No se encontró este junte.');
+  }
+  return payload.junte;
+}
+
+export async function joinJunteByCode(code: string): Promise<string> {
+  const { data, error } = await supabase.rpc('join_junte_by_code', {
+    p_code: code,
+  });
+  if (error) throw error;
+  const payload = data as { ok: boolean; junte_id?: string; error?: string };
+  if (!payload || !payload.ok || !payload.junte_id) {
+    throw new Error(payload?.error || 'NOT_FOUND: Enlace inválido o revocado.');
+  }
+  return payload.junte_id;
+}
+
+export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspaceData> {
+  const [junteRes, membersRes, votesRes, activityRes] = await Promise.all([
+    supabase.from('juntes').select('*').eq('id', junteId).single(),
+    supabase
+      .from('junte_members')
+      .select('junte_id, user_id, role, joined_at, profile:junte_profiles(id, display_name, avatar_tone)')
+      .eq('junte_id', junteId)
+      .order('joined_at', { ascending: true }),
+    supabase
+      .from('junte_votes')
+      .select('*')
+      .eq('junte_id', junteId)
+      .order('vote_date', { ascending: true }),
+    supabase
+      .from('junte_activity')
+      .select('*')
+      .eq('junte_id', junteId)
+      .order('created_at', { ascending: false })
+      .limit(35),
+  ]);
+
+  if (junteRes.error) throw junteRes.error;
+  if (membersRes.error) throw membersRes.error;
+  if (votesRes.error) throw votesRes.error;
+  if (activityRes.error) throw activityRes.error;
+
+  const normalizedMembers: JunteMember[] = (membersRes.data ?? []).map((row) => {
+    const rawProfile = Array.isArray(row.profile) ? row.profile[0] : row.profile;
+    return {
+      junte_id: row.junte_id,
+      user_id: row.user_id,
+      role: row.role as 'owner' | 'member',
+      joined_at: row.joined_at,
+      profile: rawProfile ?? {
+        id: row.user_id,
+        display_name: 'Participante',
+        avatar_tone: 'olive',
+      },
+    };
+  });
+
+  return {
+    junte: junteRes.data as Junte,
+    members: normalizedMembers,
+    votes: (votesRes.data ?? []) as JunteVote[],
+    activity: (activityRes.data ?? []) as JunteActivity[],
+  };
+}
+
+export async function upsertJunteVote(
+  junteId: string,
+  voteDate: string,
+  status: VoteStatus,
+  reason = '',
+): Promise<JunteVote> {
+  const { data, error } = await supabase.rpc('upsert_junte_vote', {
+    p_junte_id: junteId,
+    p_vote_date: voteDate,
+    p_status: status,
+    p_reason: reason,
+  });
+  if (error) throw error;
+  return data as JunteVote;
+}
+
+export async function removeJunteVote(junteId: string, voteDate: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('remove_junte_vote', {
+    p_junte_id: junteId,
+    p_vote_date: voteDate,
+  });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function updateJunteSettings(
+  junteId: string,
+  input: UpdateJunteSettingsInput,
+): Promise<Junte> {
+  const { data, error } = await supabase
+    .from('juntes')
+    .update({
+      title: input.title,
+      description: input.description,
+      time_hint: input.time_hint,
+      location_hint: input.location_hint,
+      date_range_start: input.date_range_start,
+      date_range_end: input.date_range_end,
+      allowed_weekdays: input.allowed_weekdays,
+      red_on_any_unavailable: input.red_on_any_unavailable,
+      require_reason_on_unavailable: input.require_reason_on_unavailable,
+      allow_double_click_reason: input.allow_double_click_reason,
+      voting_locked: input.voting_locked,
+    })
+    .eq('id', junteId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return data as Junte;
+}
+
+export async function setConfirmedDate(
+  junteId: string,
+  confirmedDate: string | null,
+  confirmedTime?: string | null,
+): Promise<Junte> {
+  const { data, error } = await supabase.rpc('set_confirmed_date', {
+    p_junte_id: junteId,
+    p_confirmed_date: confirmedDate,
+    p_confirmed_time: confirmedTime ?? null,
+  });
+  if (error) throw error;
+  return data as Junte;
+}
+
+export async function rotateInviteCode(junteId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('rotate_invite_code', {
+    p_junte_id: junteId,
+  });
+  if (error) throw error;
+  return data as string;
+}
+
+export async function kickJunteMember(junteId: string, targetUserId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('kick_junte_member', {
+    p_junte_id: junteId,
+    p_target_user_id: targetUserId,
+  });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function leaveJunte(junteId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('leave_junte', {
+    p_junte_id: junteId,
+  });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function deleteJunte(junteId: string): Promise<void> {
+  const { error } = await supabase.from('juntes').delete().eq('id', junteId);
+  if (error) throw error;
+}
+
+export function subscribeToJunteRealtime(junteId: string, onChange: () => void): () => void {
+  const channel: RealtimeChannel = supabase
+    .channel(`junte-live-${junteId}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'junte_votes', filter: `junte_id=eq.${junteId}` },
+      onChange,
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'juntes', filter: `id=eq.${junteId}` },
+      onChange,
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'junte_members', filter: `junte_id=eq.${junteId}` },
+      onChange,
+    )
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'junte_activity', filter: `junte_id=eq.${junteId}` },
+      onChange,
+    )
+    .subscribe();
+
+  return () => {
+    void supabase.removeChannel(channel);
+  };
+}
