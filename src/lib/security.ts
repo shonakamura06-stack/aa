@@ -123,14 +123,29 @@ export function buildInviteUrl(inviteCode: string): string {
   return `${origin}/j/${inviteCode}`;
 }
 
-export function buildWhatsAppShareText(junte: Junte, shareUrl: string, formattedConfirmedDate?: string): string {
+export function buildWhatsAppShareText(
+  junte: Junte,
+  shareUrl: string,
+  formattedConfirmedDate?: string,
+  bringItems?: Array<{ label: string; note?: string }>,
+  closingNote?: string,
+): string {
   const lines: string[] = [];
   if (junte.confirmed_date && formattedConfirmedDate) {
     lines.push(`*${junte.title}* — Fecha confirmada`);
     lines.push(`Día: ${formattedConfirmedDate}${junte.confirmed_time || junte.time_hint ? ` · ${junte.confirmed_time || junte.time_hint}` : ''}`);
     if (junte.location_hint) lines.push(`Lugar: ${junte.location_hint}`);
     if (junte.description) lines.push(`\n${junte.description}`);
-    lines.push(`\nVer detalles: ${shareUrl}`);
+    if (bringItems && bringItems.length > 0) {
+      lines.push(`\n*Qué llevar:*`);
+      for (const item of bringItems) {
+        lines.push(`- ${item.label}${item.note ? ` (${item.note})` : ''}`);
+      }
+    }
+    if (closingNote && closingNote.trim()) {
+      lines.push(`\n${closingNote.trim()}`);
+    }
+    lines.push(`\nVer checklist y detalles: ${shareUrl}`);
   } else {
     lines.push(`*${junte.title}*`);
     if (junte.description) lines.push(junte.description);
@@ -170,6 +185,8 @@ export function friendlyErrorMessage(err: unknown): string {
     'UNAUTHORIZED:',
     'INVALID_NAME:',
     'INVALID_ACTION:',
+    'INVALID_ITEM:',
+    'LIMIT_REACHED:',
   ];
 
   for (const prefix of knownPrefixes) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildIcsCalendarFile,
+  buildWhatsAppShareText,
   escapeIcsText,
   extractInviteCode,
   friendlyErrorMessage,
@@ -82,5 +83,26 @@ describe('Security & Anti-Hack Defenses', () => {
     );
     expect(scrubbed).not.toContain('private.rate_limits');
     expect(scrubbed).not.toContain('fk_secret_123');
+    expect(friendlyErrorMessage(new Error('LIMIT_REACHED: Máximo 60 cosas recomendadas.'))).toBe(
+      'Máximo 60 cosas recomendadas.',
+    );
+  });
+
+  it('formats confirmed WhatsApp message including bring checklist and closing message', () => {
+    const msg = buildWhatsAppShareText(
+      SAMPLE_JUNTE,
+      'https://junte-agenda.vercel.app/j/0123456789abcdef01234567',
+      'Viernes, 18 de diciembre',
+      [
+        { label: 'Carbón', note: '2 bolsas' },
+        { label: 'Hielo', note: '' },
+      ],
+      'Los esperamos a todos.',
+    );
+    expect(msg).toContain('*Asado de fin de año* — Fecha confirmada');
+    expect(msg).toContain('*Qué llevar:*');
+    expect(msg).toContain('- Carbón (2 bolsas)');
+    expect(msg).toContain('- Hielo');
+    expect(msg).toContain('Los esperamos a todos.');
   });
 });

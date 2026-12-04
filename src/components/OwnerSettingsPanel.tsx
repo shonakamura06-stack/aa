@@ -11,6 +11,8 @@ import type { Junte } from '../types';
 
 interface OwnerSettingsPanelProps {
   junte: Junte;
+  bringCount: number;
+  onOpenBringTab: () => void;
   onSaveSettings: (input: UpdateJunteSettingsInput) => Promise<void>;
   onRotateInvite: () => Promise<void>;
   onDeleteJunte: () => Promise<void>;
@@ -18,6 +20,8 @@ interface OwnerSettingsPanelProps {
 
 export function OwnerSettingsPanel({
   junte,
+  bringCount,
+  onOpenBringTab,
   onSaveSettings,
   onRotateInvite,
   onDeleteJunte,
@@ -91,6 +95,24 @@ export function OwnerSettingsPanel({
 
   return (
     <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="owner-bring-shortcut">
+        <div>
+          <div className="eyebrow">Cosas recomendadas</div>
+          <p style={{ fontSize: 'var(--text-xs)', color: 'var(--ink-2)', marginTop: 2 }}>
+            {bringCount === 0
+              ? 'Todavía no agregaste cosas para llevar.'
+              : `${bringCount} ${bringCount === 1 ? 'cosa cargada' : 'cosas cargadas'} en el checklist del grupo.`}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={onOpenBringTab}
+        >
+          Editar lista
+        </button>
+      </div>
+
       <div>
         <div className="eyebrow">Reglas del calendario</div>
 

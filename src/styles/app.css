@@ -1119,3 +1119,603 @@
     padding: 14px 16px;
   }
 }
+
+/* ==========================================================================
+   COMPACT WORKSPACE, CHECKLIST "QUÉ LLEVAR", MOBILE STICKY SWITCHER & CARD MODAL
+   ========================================================================== */
+
+.workspace-page {
+  padding-top: var(--s-4);
+}
+
+.junte-hero-compact {
+  padding: 18px 22px;
+  gap: var(--s-4);
+}
+
+.junte-hero-compact .junte-hero-title {
+  font-size: clamp(1.35rem, 2.1vw, 1.8rem);
+  margin-top: 4px;
+}
+
+.junte-hero-compact .junte-hero-desc {
+  margin-top: 6px;
+  font-size: var(--text-sm);
+}
+
+.junte-hero-compact .junte-meta-strip {
+  margin-top: 10px;
+  gap: 12px;
+  font-size: var(--text-xs);
+}
+
+.btn-count-pill {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: rgba(250, 248, 243, 0.18);
+}
+
+.btn-gold {
+  background: var(--confirmed-accent);
+  color: var(--ink);
+  border-color: var(--confirmed-accent);
+}
+
+.btn-gold:hover:not(:disabled) {
+  background: #b7882f;
+  border-color: #b7882f;
+}
+
+.notebook-tab-badge {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: var(--go-1);
+  color: var(--go-ink);
+  border: 1px solid var(--go-border);
+}
+
+/* Modal Tabs (zero endless scroll inside CreateJunteModal) */
+.modal-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--rule);
+  background: var(--linen);
+}
+
+.modal-tab {
+  padding: 11px 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  border-bottom: 2px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.modal-tab.is-active {
+  background: var(--sheet);
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.modal-tab-count {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  padding: 1px 6px;
+  border-radius: 2px;
+  background: var(--brand);
+  color: var(--ink-inverse);
+}
+
+.modal-foot-split {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+/* Checklist "Qué llevar" */
+.bring-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bring-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bring-subcopy {
+  margin-top: 4px;
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+
+.bring-progress-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--linen);
+  overflow: hidden;
+}
+
+.bring-progress-fill {
+  height: 100%;
+  background: var(--brand);
+  transform-origin: left;
+  transition: transform var(--dur-med) var(--ease-out);
+}
+
+.bring-add-form,
+.bring-draft-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+}
+
+.bring-add-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.bring-input-sm {
+  padding: 8px 10px;
+  font-size: var(--text-sm);
+  min-height: 34px;
+}
+
+.bring-input-xs {
+  padding: 6px 10px;
+  font-size: var(--text-xs);
+  min-height: 32px;
+}
+
+.bring-add-meta {
+  display: flex;
+  align-items: center;
+}
+
+.bring-link-btn {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.bring-link-btn:hover {
+  color: var(--ink);
+}
+
+.bring-empty {
+  padding: 14px;
+  background: var(--paper);
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+.bring-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bring-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--sheet);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.bring-row:hover {
+  border-color: var(--rule-strong);
+}
+
+.bring-row.is-checked {
+  background: var(--go-1);
+  border-color: var(--go-border);
+}
+
+.bring-row.is-editing {
+  background: var(--paper);
+  border-color: var(--brand);
+}
+
+.bring-check-trigger {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+  min-height: 28px;
+  touch-action: manipulation;
+}
+
+.bring-box {
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 3px;
+  border: 1.5px solid var(--rule-strong);
+  background: var(--sheet);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--ink-inverse);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.bring-check-trigger:active .bring-box {
+  transform: scale(0.92);
+}
+
+.bring-box.is-checked {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.bring-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bring-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.bring-row.is-checked .bring-label {
+  color: var(--go-ink);
+}
+
+.bring-note {
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  line-height: 1.35;
+}
+
+.bring-checkers {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--go-ink);
+}
+
+.bring-owner-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.bring-mini-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-xs);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-3);
+  border: 1px solid transparent;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.bring-mini-btn:hover {
+  background: var(--linen);
+  color: var(--ink);
+}
+
+.bring-mini-btn.is-danger:hover {
+  background: var(--block-bg);
+  color: var(--block-ink);
+}
+
+.bring-edit-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bring-draft-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.bring-draft-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-xs);
+}
+
+.bring-draft-item strong {
+  display: block;
+  font-size: var(--text-sm);
+}
+
+.bring-draft-item span {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.quick-chip.is-selected {
+  background: var(--go-1);
+  border-color: var(--go-border);
+  color: var(--go-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.owner-bring-shortcut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+}
+
+/* Mobile Sticky Instant Switcher (hidden on desktop, sticky on <=1024px) */
+.mobile-workspace-nav {
+  display: none;
+}
+
+.mobile-quick-day-bar {
+  display: none;
+}
+
+/* Share Confirmed Invite Card Modal */
+.modal-sheet-share {
+  max-width: 820px;
+}
+
+.share-modal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.share-preview-frame {
+  background: var(--linen);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+}
+
+.share-preview-img {
+  width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+  display: block;
+  border-radius: 2px;
+  box-shadow: 0 6px 20px rgba(27, 25, 23, 0.12);
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.share-preview-img.is-updating {
+  opacity: 0.65;
+}
+
+.share-preview-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+
+.share-controls-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.share-info-box {
+  padding: 12px 14px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+}
+
+.share-info-box ul {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  line-height: 1.45;
+  padding-left: 14px;
+  list-style: disc;
+}
+
+.share-actions-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.share-actions-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.share-controls-col kbd {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding: 1px 5px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--paper);
+}
+
+/* Mobile & Tablet Ergonomics — Instant Tab Switching, ZERO endless up/down scrolling */
+@media (max-width: 1024px) {
+  .mobile-workspace-nav {
+    display: flex;
+    position: sticky;
+    top: var(--header-height);
+    z-index: var(--z-sticky);
+    margin-top: var(--s-3);
+    padding: 5px;
+    gap: 4px;
+    background: var(--paper);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-sm);
+  }
+
+  .mobile-nav-btn {
+    flex: 1;
+    min-height: 38px;
+    padding: 6px 6px;
+    border-radius: var(--radius-xs);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--ink-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    touch-action: manipulation;
+    transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  }
+
+  .mobile-nav-btn.is-active {
+    background: var(--brand);
+    color: var(--ink-inverse);
+  }
+
+  .mobile-nav-count {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    padding: 1px 5px;
+    border-radius: 2px;
+    background: rgba(250, 248, 243, 0.2);
+  }
+
+  .mobile-nav-btn:not(.is-active) .mobile-nav-count {
+    background: var(--go-1);
+    color: var(--go-ink);
+  }
+
+  .mobile-quick-day-bar {
+    display: block;
+    margin-top: 10px;
+    padding: 12px 14px;
+    background: var(--sheet);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-md);
+  }
+
+  .mobile-quick-day-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: var(--text-sm);
+  }
+
+  .mobile-quick-day-btns {
+    margin-top: 10px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  /* On mobile/tablet, show ONLY the selected section so user never scrolls past the whole calendar */
+  .workspace-grid.mobile-mode-calendar .notebook-panel {
+    display: none;
+  }
+
+  .workspace-grid.mobile-mode-bring .workspace-calendar-col,
+  .workspace-grid.mobile-mode-group .workspace-calendar-col,
+  .workspace-grid.mobile-mode-settings .workspace-calendar-col {
+    display: none;
+  }
+
+  .workspace-grid {
+    margin-top: var(--s-3);
+  }
+}
+
+@media (max-width: 768px) {
+  .share-modal-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .share-preview-img {
+    max-height: 360px;
+  }
+
+  .junte-hero-compact {
+    padding: 14px 16px;
+  }
+}
+
+@media (max-width: 440px) {
+  .modal-tab {
+    font-size: 0.72rem;
+    padding: 10px 4px;
+  }
+
+  .mobile-nav-btn {
+    font-size: 0.72rem;
+    gap: 3px;
+  }
+
+  .mobile-quick-day-btns .btn-sm {
+    padding: 0 6px;
+    font-size: 0.74rem;
+  }
+}
+

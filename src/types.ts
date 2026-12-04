@@ -50,6 +50,29 @@ export interface JunteVote {
   updated_at: string;
 }
 
+export interface BringItemDraft {
+  label: string;
+  note: string;
+}
+
+export interface JunteBringItem {
+  id: string;
+  junte_id: string;
+  label: string;
+  note: string;
+  sort_order: number;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JunteBringCheck {
+  item_id: string;
+  junte_id: string;
+  user_id: string;
+  checked_at: string;
+}
+
 export type ActivityAction =
   | 'created'
   | 'joined'

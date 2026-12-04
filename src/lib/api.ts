@@ -1,8 +1,11 @@
 import type { RealtimeChannel, Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import type {
+  BringItemDraft,
   Junte,
   JunteActivity,
+  JunteBringCheck,
+  JunteBringItem,
   JunteListItem,
   JunteMember,
   JuntePreview,
@@ -22,6 +25,7 @@ export interface CreateJunteInput {
   red_on_any_unavailable: boolean;
   require_reason_on_unavailable: boolean;
   allow_double_click_reason: boolean;
+  bring_items: BringItemDraft[];
 }
 
 export interface UpdateJunteSettingsInput {
@@ -43,6 +47,8 @@ export interface JunteWorkspaceData {
   members: JunteMember[];
   votes: JunteVote[];
   activity: JunteActivity[];
+  bringItems: JunteBringItem[];
+  bringChecks: JunteBringCheck[];
 }
 
 export async function getCurrentSession(): Promise<Session | null> {
@@ -159,6 +165,7 @@ export async function createJunte(input: CreateJunteInput): Promise<Junte> {
     p_red_on_any_unavailable: input.red_on_any_unavailable,
     p_require_reason_on_unavailable: input.require_reason_on_unavailable,
     p_allow_double_click_reason: input.allow_double_click_reason,
+    p_bring_items: input.bring_items ?? [],
   });
   if (error) throw error;
   return data as Junte;
@@ -189,7 +196,7 @@ export async function joinJunteByCode(code: string): Promise<string> {
 }
 
 export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspaceData> {
-  const [junteRes, membersRes, votesRes, activityRes] = await Promise.all([
+  const [junteRes, membersRes, votesRes, activityRes, bringItemsRes, bringChecksRes] = await Promise.all([
     supabase.from('juntes').select('*').eq('id', junteId).single(),
     supabase
       .from('junte_members')
@@ -207,12 +214,24 @@ export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspa
       .eq('junte_id', junteId)
       .order('created_at', { ascending: false })
       .limit(35),
+    supabase
+      .from('junte_bring_items')
+      .select('*')
+      .eq('junte_id', junteId)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('junte_bring_checks')
+      .select('*')
+      .eq('junte_id', junteId),
   ]);
 
   if (junteRes.error) throw junteRes.error;
   if (membersRes.error) throw membersRes.error;
   if (votesRes.error) throw votesRes.error;
   if (activityRes.error) throw activityRes.error;
+  if (bringItemsRes.error) throw bringItemsRes.error;
+  if (bringChecksRes.error) throw bringChecksRes.error;
 
   const normalizedMembers: JunteMember[] = (membersRes.data ?? []).map((row) => {
     const rawProfile = Array.isArray(row.profile) ? row.profile[0] : row.profile;
@@ -234,7 +253,55 @@ export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspa
     members: normalizedMembers,
     votes: (votesRes.data ?? []) as JunteVote[],
     activity: (activityRes.data ?? []) as JunteActivity[],
+    bringItems: (bringItemsRes.data ?? []) as JunteBringItem[],
+    bringChecks: (bringChecksRes.data ?? []) as JunteBringCheck[],
   };
+}
+
+export async function addBringItem(
+  junteId: string,
+  label: string,
+  note = '',
+): Promise<JunteBringItem> {
+  const { data, error } = await supabase.rpc('add_bring_item', {
+    p_junte_id: junteId,
+    p_label: label,
+    p_note: note,
+  });
+  if (error) throw error;
+  return data as JunteBringItem;
+}
+
+export async function updateBringItem(
+  itemId: string,
+  label: string,
+  note = '',
+): Promise<JunteBringItem> {
+  const { data, error } = await supabase.rpc('update_bring_item', {
+    p_item_id: itemId,
+    p_label: label,
+    p_note: note,
+  });
+  if (error) throw error;
+  return data as JunteBringItem;
+}
+
+export async function deleteBringItem(itemId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('delete_bring_item', {
+    p_item_id: itemId,
+  });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function toggleBringCheck(
+  itemId: string,
+): Promise<{ item_id: string; junte_id: string; user_id: string; checked: boolean }> {
+  const { data, error } = await supabase.rpc('toggle_bring_check', {
+    p_item_id: itemId,
+  });
+  if (error) throw error;
+  return data as { item_id: string; junte_id: string; user_id: string; checked: boolean };
 }
 
 export async function upsertJunteVote(
@@ -353,6 +420,16 @@ export function subscribeToJunteRealtime(junteId: string, onChange: () => void):
     .on(
       'postgres_changes',
       { event: 'INSERT', schema: 'public', table: 'junte_activity', filter: `junte_id=eq.${junteId}` },
+      onChange,
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'junte_bring_items', filter: `junte_id=eq.${junteId}` },
+      onChange,
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'junte_bring_checks', filter: `junte_id=eq.${junteId}` },
       onChange,
     )
     .subscribe();
