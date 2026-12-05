@@ -19,6 +19,14 @@ function baseProps(size = 16, className?: string): SVGProps<SVGSVGElement> {
   };
 }
 
+export function IconPlus({ size = 14, className, ...rest }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
 export function IconLock({ size = 15, className, ...rest }: IconProps) {
   return (
     <svg {...baseProps(size, className)} {...rest}>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { IconLock, IconWallet } from './Icons';
+import { IconLock, IconPlus, IconWallet } from './Icons';
 import {
   addBringItem,
   addBringItemsBulk,
@@ -68,6 +68,7 @@ export function BringChecklistPanel({
   const [evInput, setEvInput] = useState('');
   const [evQty, setEvQty] = useState('');
   const [addingEv, setAddingEv] = useState(false);
+  const [activeComposer, setActiveComposer] = useState<'everyone' | 'shared' | null>(null);
 
   // Right column ("Quién trae qué") add form
   const [shInput, setShInput] = useState('');
@@ -200,7 +201,9 @@ export function BringChecklistPanel({
       }
       setEvInput('');
       setEvQty('');
+      setActiveComposer(null);
       await onRefresh();
+      onToast('Agregado a “Para todos”', 'ok');
     } catch (err) {
       onToast(friendlyErrorMessage(err), 'danger');
     } finally {
@@ -250,7 +253,9 @@ export function BringChecklistPanel({
       setShQty('');
       setShMaxClaims(1);
       setShEstAmount('');
+      setActiveComposer(null);
       await onRefresh();
+      onToast('Agregado a “¿Quién trae qué?”', 'ok');
     } catch (err) {
       onToast(friendlyErrorMessage(err), 'danger');
     } finally {
@@ -381,9 +386,9 @@ export function BringChecklistPanel({
     return (
       <div
         key={item.id}
-        className="bring-item"
-        style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}
+        className="composer-inline-box"
       >
+        <span className="composer-kicker">Editar ítem</span>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 100px', gap: 8 }}>
           <input
             className="input"
@@ -611,14 +616,47 @@ export function BringChecklistPanel({
                 Cada persona marca solo lo suyo. Todos ven quién falta para avisarle.
               </div>
             </div>
-            <span className="badge tabular-nums">{everyoneItemsAll.length}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              <span className="badge tabular-nums">{everyoneItemsAll.length}</span>
+              {canAdd && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setActiveComposer('everyone')}
+                >
+                  <span className="icon-inline">
+                    <IconPlus size={13} />
+                    Añadir
+                  </span>
+                </button>
+              )}
+            </div>
           </div>
 
           {everyoneItems.length === 0 ? (
-            <div className="alert" style={{ fontSize: 13 }}>
-              {everyoneItemsAll.length === 0
-                ? 'Agrega cosas que todos deban traer (ej. Toalla, Vaso, Abrigo).'
-                : 'No hay ítems en este filtro.'}
+            <div className="empty-info-box">
+              <div className="empty-info-title">
+                {everyoneItemsAll.length === 0
+                  ? 'Nada en “Para todos” todavía'
+                  : 'No hay ítems en este filtro'}
+              </div>
+              <div className="empty-info-desc">
+                {everyoneItemsAll.length === 0
+                  ? 'Agrega cosas personales que cada invitado deba llevar (ej. toalla, vaso, abrigo).'
+                  : 'Cambia el filtro arriba para ver el resto.'}
+              </div>
+              {canAdd && everyoneItemsAll.length === 0 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setActiveComposer('everyone')}
+                >
+                  <span className="icon-inline">
+                    <IconPlus size={13} />
+                    Añadir primer ítem
+                  </span>
+                </button>
+              )}
             </div>
           ) : (
             <div className="vote-chip-list">
@@ -703,45 +741,6 @@ export function BringChecklistPanel({
               })}
             </div>
           )}
-
-          {canAdd && (
-            <form
-              onSubmit={handleAddEveryone}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 6,
-                paddingTop: 8,
-                borderTop: '1px solid var(--border-subtle)',
-              }}
-            >
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 84px', gap: 6 }}>
-                <input
-                  className="input"
-                  type="text"
-                  maxLength={240}
-                  value={evInput}
-                  onChange={(e) => setEvInput(e.target.value)}
-                  placeholder="Ej. Toalla, Vaso, Silla (separa con comas)"
-                />
-                <input
-                  className="input"
-                  type="text"
-                  maxLength={40}
-                  value={evQty}
-                  onChange={(e) => setEvQty(e.target.value)}
-                  placeholder="Cant."
-                />
-              </div>
-              <button
-                type="submit"
-                className="btn btn-secondary btn-sm"
-                disabled={addingEv || !evInput.trim()}
-              >
-                {addingEv ? 'Agregando…' : '+ Agregar a “Para todos”'}
-              </button>
-            </form>
-          )}
         </div>
 
         {/* RIGHT COLUMN: ¿QUIÉN TRAE QUÉ? (FIRST-COME SLOTS + MULTI-PERSON + EST COST + VAQUITA) */}
@@ -755,16 +754,49 @@ export function BringChecklistPanel({
                 El primero que pica se lo queda hasta llenar el cupo. Nadie pisa tu elección.
               </div>
             </div>
-            <span className="badge badge-ok tabular-nums">
-              {sharedCoveredCount}/{sharedItemsAll.length}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              <span className="badge badge-ok tabular-nums">
+                {sharedCoveredCount}/{sharedItemsAll.length}
+              </span>
+              {canAdd && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => setActiveComposer('shared')}
+                >
+                  <span className="icon-inline">
+                    <IconPlus size={13} />
+                    Añadir
+                  </span>
+                </button>
+              )}
+            </div>
           </div>
 
           {sharedItems.length === 0 ? (
-            <div className="alert" style={{ fontSize: 13 }}>
-              {sharedItemsAll.length === 0
-                ? 'Agrega lo que se reparte entre el grupo (ej. Chorizo, Carne, Soda, Casa, Parrilla).'
-                : 'No hay ítems en este filtro.'}
+            <div className="empty-info-box">
+              <div className="empty-info-title">
+                {sharedItemsAll.length === 0
+                  ? 'Todavía no hay ítems por repartir'
+                  : 'No hay ítems en este filtro'}
+              </div>
+              <div className="empty-info-desc">
+                {sharedItemsAll.length === 0
+                  ? 'Agrega carne, bebidas, parlante o lo que se reparta entre una o varias personas.'
+                  : 'Cambia el filtro arriba para ver el resto.'}
+              </div>
+              {canAdd && sharedItemsAll.length === 0 && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => setActiveComposer('shared')}
+                >
+                  <span className="icon-inline">
+                    <IconPlus size={13} />
+                    Añadir primer ítem
+                  </span>
+                </button>
+              )}
             </div>
           ) : (
             <div className="vote-chip-list">
@@ -925,31 +957,36 @@ export function BringChecklistPanel({
                     )}
 
                     {editingClaimItemId === item.id && myCheck && (
-                      <div style={{ display: 'flex', gap: 6, paddingLeft: 28 }}>
-                        <input
-                          className="input"
-                          type="text"
-                          maxLength={120}
-                          value={claimNoteDraft}
-                          onChange={(e) => setClaimNoteDraft(e.target.value)}
-                          placeholder="Ej. Traigo 2 kg de costilla"
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          onClick={() => handleSaveClaimNote(item.id)}
-                        >
-                          Guardar
-                        </button>
+                      <div className="composer-inline-box" style={{ marginLeft: 28 }}>
+                        <span className="composer-kicker">Tu nota sobre este ítem</span>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <input
+                            className="input"
+                            type="text"
+                            maxLength={120}
+                            value={claimNoteDraft}
+                            onChange={(e) => setClaimNoteDraft(e.target.value)}
+                            placeholder="Ej. Traigo 2 kg de costilla"
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => handleSaveClaimNote(item.id)}
+                          >
+                            Guardar
+                          </button>
+                        </div>
                       </div>
                     )}
 
                     {vaquitaItemId === item.id && myCheck && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, paddingLeft: 28 }}>
-                        <input
-                          className="input"
-                          style={{ flex: 1, minWidth: 110 }}
-                          type="number"
+                      <div className="composer-inline-box" style={{ marginLeft: 28 }}>
+                        <span className="composer-kicker">Registrar en la Vaquita</span>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                          <input
+                            className="input"
+                            style={{ flex: 1, minWidth: 110 }}
+                            type="number"
                           step="0.01"
                           min="0.01"
                           value={vaquitaAmount}
@@ -976,6 +1013,7 @@ export function BringChecklistPanel({
                         >
                           {sendingVaquita ? '…' : 'Registrar'}
                         </button>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -983,81 +1021,219 @@ export function BringChecklistPanel({
               })}
             </div>
           )}
+        </div>
+      </div>
 
-          {canAdd && (
-            <form
-              onSubmit={handleAddShared}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 6,
-                paddingTop: 8,
-                borderTop: '1px solid var(--border-subtle)',
-              }}
-            >
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 84px', gap: 6 }}>
+      {/* ─── DEDICATED SLATE-GRAY CREATION MODALS FOR QUÉ LLEVAR ─── */}
+      {activeComposer === 'everyone' && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Añadir a Para todos"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActiveComposer(null);
+          }}
+        >
+          <form className="composer-sheet" onSubmit={handleAddEveryone}>
+            <div className="composer-header">
+              <div>
+                <span className="composer-kicker">
+                  <IconPlus size={12} /> Columna izquierda · Para todos
+                </span>
+                <h3 className="composer-title">Añadir a “{bringEveryoneTitle || 'Para todos'}”</h3>
+                <p className="composer-desc">
+                  Cosas que cada invitado debe traer por su cuenta. Cada uno marcará solo su propio check.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon btn-sm"
+                onClick={() => setActiveComposer(null)}
+                aria-label="Cerrar"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="composer-body">
+              <label className="field">
+                <span className="field-label">
+                  ¿Qué debe traer cada persona?{' '}
+                  <span className="field-hint">(puedes separar varios con comas)</span>
+                </span>
                 <input
                   className="input"
                   type="text"
+                  required
+                  autoFocus
                   maxLength={240}
-                  value={shInput}
-                  onChange={(e) => setShInput(e.target.value)}
-                  placeholder="Ej. Carne, Chorizo, Soda, Casa, Parrilla"
+                  value={evInput}
+                  onChange={(e) => setEvInput(e.target.value)}
+                  placeholder="Ej. Toalla, Vaso, Abrigo"
                 />
+              </label>
+              <label className="field">
+                <span className="field-label">
+                  Cantidad sugerida <span className="field-hint">(opcional, si agregas 1 ítem)</span>
+                </span>
                 <input
                   className="input"
                   type="text"
                   maxLength={40}
-                  value={shQty}
-                  onChange={(e) => setShQty(e.target.value)}
-                  placeholder="Cant."
+                  value={evQty}
+                  onChange={(e) => setEvQty(e.target.value)}
+                  placeholder="Ej. 1 por persona"
                 />
+              </label>
+            </div>
+            <div className="composer-footer">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setActiveComposer(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="btn btn-primary btn-sm"
+                disabled={addingEv || !evInput.trim()}
+              >
+                {addingEv ? 'Agregando…' : 'Guardar en “Para todos”'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {activeComposer === 'shared' && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Añadir a Quién trae qué"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActiveComposer(null);
+          }}
+        >
+          <form className="composer-sheet" onSubmit={handleAddShared}>
+            <div className="composer-header">
+              <div>
+                <span className="composer-kicker">
+                  <IconPlus size={12} /> Columna derecha · Repartido
+                </span>
+                <h3 className="composer-title">
+                  Añadir a “{bringTitle || '¿Quién trae qué?'}”
+                </h3>
+                <p className="composer-desc">
+                  Ítems que se reparten en el grupo. Quien los toma primero bloquea su cupo para evitar duplicados.
+                </p>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 78px', gap: 6 }}>
-                <select
-                  className="select"
-                  value={shMaxClaims}
-                  onChange={(e) => setShMaxClaims(Number(e.target.value))}
-                  title="Cuántas personas se reparten este ítem"
-                >
-                  {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => (
-                    <option key={n} value={n}>
-                      {n} {n === 1 ? 'persona' : 'personas'}
-                    </option>
-                  ))}
-                </select>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon btn-sm"
+                onClick={() => setActiveComposer(null)}
+                aria-label="Cerrar"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="composer-body">
+              <label className="field">
+                <span className="field-label">
+                  ¿Qué se necesita llevar?{' '}
+                  <span className="field-hint">(puedes separar varios con comas)</span>
+                </span>
                 <input
                   className="input"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={shEstAmount}
-                  onChange={(e) => setShEstAmount(e.target.value)}
-                  placeholder="Costo est. (opc.)"
+                  type="text"
+                  required
+                  autoFocus
+                  maxLength={240}
+                  value={shInput}
+                  onChange={(e) => setShInput(e.target.value)}
+                  placeholder="Ej. Carne, Chorizo, Soda, Hielo, Parrilla"
                 />
-                <select
-                  className="select"
-                  value={shCurrency}
-                  onChange={(e) => setShCurrency(e.target.value as ExpenseCurrency)}
-                >
-                  {CURRENCIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+              </label>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <label className="field">
+                  <span className="field-label">
+                    Cantidad <span className="field-hint">(opcional)</span>
+                  </span>
+                  <input
+                    className="input"
+                    type="text"
+                    maxLength={40}
+                    value={shQty}
+                    onChange={(e) => setShQty(e.target.value)}
+                    placeholder="Ej. 3 kg / 2 packs"
+                  />
+                </label>
+
+                <label className="field">
+                  <span className="field-label">¿Cuántas personas lo cubren?</span>
+                  <select
+                    className="select"
+                    value={shMaxClaims}
+                    onChange={(e) => setShMaxClaims(Number(e.target.value))}
+                  >
+                    {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => (
+                      <option key={n} value={n}>
+                        {n} {n === 1 ? 'persona' : 'personas'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
+
+              <div className="field">
+                <span className="field-label">
+                  Costo estimado <span className="field-hint">(opcional, ayuda a planear la vaquita)</span>
+                </span>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 96px', gap: 8 }}>
+                  <input
+                    className="input"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={shEstAmount}
+                    onChange={(e) => setShEstAmount(e.target.value)}
+                    placeholder="Ej. 120"
+                  />
+                  <select
+                    className="select"
+                    value={shCurrency}
+                    onChange={(e) => setShCurrency(e.target.value as ExpenseCurrency)}
+                  >
+                    {CURRENCIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div className="composer-footer">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setActiveComposer(null)}
+              >
+                Cancelar
+              </button>
               <button
                 type="submit"
                 className="btn btn-primary btn-sm"
                 disabled={addingSh || !shInput.trim()}
               >
-                {addingSh ? 'Agregando…' : '+ Agregar a “¿Quién trae qué?”'}
+                {addingSh ? 'Agregando…' : 'Guardar en “¿Quién trae qué?”'}
               </button>
-            </form>
-          )}
+            </div>
+          </form>
         </div>
-      </div>
+      )}
     </section>
   );
 }

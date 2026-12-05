@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { IconPin } from './Icons';
+import { IconPin, IconPlus } from './Icons';
 import {
   addJunteExpense,
   addJunteNote,
@@ -48,6 +48,7 @@ interface PlanHubPanelProps {
 }
 
 type PlanSubTab = 'polls' | 'vaquita' | 'tasks' | 'notes';
+type ActiveComposer = PlanSubTab | null;
 
 const CURRENCIES: ExpenseCurrency[] = ['BOB', 'USD', 'ARS', 'CLP', 'PEN', 'MXN', 'EUR'];
 
@@ -67,6 +68,7 @@ export function PlanHubPanel({
   onToast,
 }: PlanHubPanelProps) {
   const [subTab, setSubTab] = useState<PlanSubTab>('polls');
+  const [activeComposer, setActiveComposer] = useState<ActiveComposer>(null);
 
   // Polls form
   const [pollQuestion, setPollQuestion] = useState('');
@@ -102,6 +104,14 @@ export function PlanHubPanel({
     [expenses, expenseSettlements],
   );
 
+  function openComposer(kind: PlanSubTab) {
+    if (kind === 'vaquita') {
+      setExpPaidBy(currentUserId);
+      setExpSplitIds(members.map((m) => m.user_id));
+    }
+    setActiveComposer(kind);
+  }
+
   async function handleCreatePoll(e: React.FormEvent) {
     e.preventDefault();
     const opts = pollOptionsText
@@ -118,7 +128,9 @@ export function PlanHubPanel({
       setPollQuestion('');
       setPollOptionsText('');
       setPollAllowMultiple(false);
+      setActiveComposer(null);
       await onRefresh();
+      onToast('Encuesta creada', 'ok');
     } catch (err) {
       onToast(friendlyErrorMessage(err), 'danger');
     } finally {
@@ -147,6 +159,7 @@ export function PlanHubPanel({
       });
       setExpTitle('');
       setExpAmount('');
+      setActiveComposer(null);
       await onRefresh();
       onToast('Gasto registrado en la vaquita', 'ok');
     } catch (err) {
@@ -164,7 +177,9 @@ export function PlanHubPanel({
       await addJunteTask(junteId, taskTitle.trim(), taskAssignee || null);
       setTaskTitle('');
       setTaskAssignee('');
+      setActiveComposer(null);
       await onRefresh();
+      onToast('Tarea agregada', 'ok');
     } catch (err) {
       onToast(friendlyErrorMessage(err), 'danger');
     } finally {
@@ -179,7 +194,9 @@ export function PlanHubPanel({
     try {
       await addJunteNote(junteId, noteBody.trim());
       setNoteBody('');
+      setActiveComposer(null);
       await onRefresh();
+      onToast('Nota publicada', 'ok');
     } catch (err) {
       onToast(friendlyErrorMessage(err), 'danger');
     } finally {
@@ -230,11 +247,42 @@ export function PlanHubPanel({
         </button>
       </div>
 
+      {/* ─── ENCUESTAS (SOLO INFO) ─── */}
       {subTab === 'polls' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="section-head-bar">
+            <div>
+              <div className="section-head-title">Encuestas del grupo</div>
+              <div className="section-head-sub">Voten comida, lugar o plan rápido.</div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => openComposer('polls')}
+            >
+              <span className="icon-inline">
+                <IconPlus size={13} />
+                Añadir
+              </span>
+            </button>
+          </div>
+
           {polls.length === 0 ? (
-            <div className="alert">
-              Decidan comida, lugar o temática con una encuesta rápida.
+            <div className="empty-info-box">
+              <div className="empty-info-title">Todavía no hay encuestas</div>
+              <div className="empty-info-desc">
+                Crea una encuesta si necesitan decidir comida, horario o lugar entre todos.
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => openComposer('polls')}
+              >
+                <span className="icon-inline">
+                  <IconPlus size={13} />
+                  Crear primera encuesta
+                </span>
+              </button>
             </div>
           ) : (
             polls.map((poll) => {
@@ -347,305 +395,252 @@ export function PlanHubPanel({
               );
             })
           )}
-
-          <form
-            onSubmit={handleCreatePoll}
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-              paddingTop: 8,
-              borderTop: '1px solid var(--border-subtle)',
-            }}
-          >
-            <input
-              className="input"
-              type="text"
-              maxLength={160}
-              required
-              value={pollQuestion}
-              onChange={(e) => setPollQuestion(e.target.value)}
-              placeholder="Nueva pregunta (ej. ¿Qué comemos?)"
-            />
-            <textarea
-              className="textarea"
-              style={{ minHeight: 74 }}
-              required
-              value={pollOptionsText}
-              onChange={(e) => setPollOptionsText(e.target.value)}
-              placeholder={'Una opción por línea:\nChurrasco\nPizzas\nHamburguesas'}
-            />
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <label className="consent-check" style={{ fontSize: 12.5 }}>
-                <input
-                  type="checkbox"
-                  checked={pollAllowMultiple}
-                  onChange={(e) => setPollAllowMultiple(e.target.checked)}
-                />
-                <span>Permitir varias opciones</span>
-              </label>
-              <button type="submit" className="btn btn-primary btn-sm" disabled={creatingPoll}>
-                {creatingPoll ? 'Creando…' : 'Crear encuesta'}
-              </button>
-            </div>
-          </form>
         </div>
       )}
 
+      {/* ─── VAQUITA (SOLO INFO) ─── */}
       {subTab === 'vaquita' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {settlements.length > 0 && (
-            <div
-              style={{
-                padding: 12,
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--ok-bg)',
-                border: '1px solid var(--ok-border)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-              }}
+          <div className="section-head-bar">
+            <div>
+              <div className="section-head-title">Vaquita y cuentas</div>
+              <div className="section-head-sub">Resumen de gastos y quién debe a quién.</div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => openComposer('vaquita')}
             >
-              <span className="section-kicker" style={{ color: 'var(--ok-text)' }}>
-                Resumen para saldar la vaquita
+              <span className="icon-inline">
+                <IconPlus size={13} />
+                Añadir gasto
               </span>
-              {settlements.map((s) => (
-                <div key={s.currency} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 600 }} className="tabular-nums">
-                    Total: {formatMoneyCents(s.totalCents, s.currency)}
-                  </div>
-                  {s.transfers.length === 0 ? (
-                    <span style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-                      Cuentas cuadradas. Nadie debe nada.
-                    </span>
-                  ) : (
-                    s.transfers.map((t, idx) => {
-                      const canMarkPaid =
-                        isOwner ||
-                        t.fromUserId === currentUserId ||
-                        t.toUserId === currentUserId;
-                      return (
-                        <div
-                          key={idx}
-                          style={{
-                            fontSize: 13,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 8,
-                            flexWrap: 'wrap',
-                          }}
-                          className="tabular-nums"
-                        >
-                          <span>
-                            <strong>{memberName(t.fromUserId)}</strong> →{' '}
-                            <strong>{memberName(t.toUserId)}</strong>:{' '}
-                            <span className="badge badge-ok">
-                              {formatMoneyCents(t.amountCents, s.currency)}
-                            </span>
-                          </span>
-                          {canMarkPaid && (
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() =>
-                                markVaquitaSettlement({
-                                  junteId,
-                                  fromUserId: t.fromUserId,
-                                  toUserId: t.toUserId,
-                                  amountCents: t.amountCents,
-                                  currency: s.currency,
-                                })
-                                  .then(() => {
-                                    onToast('Pago marcado como saldado ✓', 'ok');
-                                    return onRefresh();
-                                  })
-                                  .catch((err) => onToast(friendlyErrorMessage(err), 'danger'))
-                              }
+            </button>
+          </div>
+
+          {expenses.length === 0 ? (
+            <div className="empty-info-box">
+              <div className="empty-info-title">Sin gastos registrados</div>
+              <div className="empty-info-desc">
+                Anota lo que alguien compró para el grupo y calculamos automáticamente cuánto le toca a cada uno.
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => openComposer('vaquita')}
+              >
+                <span className="icon-inline">
+                  <IconPlus size={13} />
+                  Registrar primer gasto
+                </span>
+              </button>
+            </div>
+          ) : (
+            <>
+              {settlements.length > 0 && (
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 'var(--radius-md)',
+                    background: 'var(--ok-bg)',
+                    border: '1px solid var(--ok-border)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <span className="section-kicker" style={{ color: 'var(--ok-text)' }}>
+                    Resumen para saldar
+                  </span>
+                  {settlements.map((s) => (
+                    <div key={s.currency} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 600 }} className="tabular-nums">
+                        Total gastado: {formatMoneyCents(s.totalCents, s.currency)}
+                      </div>
+                      {s.transfers.length === 0 ? (
+                        <span style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
+                          Cuentas cuadradas. Nadie debe nada.
+                        </span>
+                      ) : (
+                        s.transfers.map((t, idx) => {
+                          const canMarkPaid =
+                            isOwner ||
+                            t.fromUserId === currentUserId ||
+                            t.toUserId === currentUserId;
+                          return (
+                            <div
+                              key={idx}
+                              style={{
+                                fontSize: 13,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 8,
+                                flexWrap: 'wrap',
+                              }}
+                              className="tabular-nums"
                             >
-                              ✓ Pagado
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })
+                              <span>
+                                <strong>{memberName(t.fromUserId)}</strong> →{' '}
+                                <strong>{memberName(t.toUserId)}</strong>:{' '}
+                                <span className="badge badge-ok">
+                                  {formatMoneyCents(t.amountCents, s.currency)}
+                                </span>
+                              </span>
+                              {canMarkPaid && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-sm"
+                                  onClick={() =>
+                                    markVaquitaSettlement({
+                                      junteId,
+                                      fromUserId: t.fromUserId,
+                                      toUserId: t.toUserId,
+                                      amountCents: t.amountCents,
+                                      currency: s.currency,
+                                    })
+                                      .then(() => {
+                                        onToast('Pago marcado como saldado', 'ok');
+                                        return onRefresh();
+                                      })
+                                      .catch((err) => onToast(friendlyErrorMessage(err), 'danger'))
+                                  }
+                                >
+                                  ✓ Pagado
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  ))}
+                  {expenseSettlements.length > 0 && (
+                    <div style={{ borderTop: '1px solid var(--ok-border)', paddingTop: 6, marginTop: 4 }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--ok-text)' }}>
+                        Pagos ya saldados ({expenseSettlements.length}):
+                      </span>
+                      {expenseSettlements.map((ps) => {
+                        const canUndo =
+                          isOwner ||
+                          ps.from_user_id === currentUserId ||
+                          ps.to_user_id === currentUserId ||
+                          ps.paid_by_actor === currentUserId;
+                        return (
+                          <div
+                            key={ps.id}
+                            style={{
+                              fontSize: 12,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 6,
+                              marginTop: 4,
+                            }}
+                          >
+                            <span>
+                              ✓ {memberName(ps.from_user_id)} pagó{' '}
+                              {formatMoneyCents(ps.amount_cents, ps.currency)} a{' '}
+                              {memberName(ps.to_user_id)}
+                            </span>
+                            {canUndo && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() =>
+                                  deleteVaquitaSettlement(ps.id)
+                                    .then(() => onRefresh())
+                                    .catch((err) => onToast(friendlyErrorMessage(err), 'danger'))
+                                }
+                              >
+                                Deshacer
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
-              ))}
-              {expenseSettlements.length > 0 && (
-                <div style={{ borderTop: '1px solid var(--ok-border)', paddingTop: 6, marginTop: 4 }}>
-                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--ok-text)' }}>
-                    Pagos registrados ({expenseSettlements.length}):
-                  </span>
-                  {expenseSettlements.map((ps) => {
-                    const canUndo =
-                      isOwner ||
-                      ps.from_user_id === currentUserId ||
-                      ps.to_user_id === currentUserId ||
-                      ps.paid_by_actor === currentUserId;
-                    return (
-                      <div
-                        key={ps.id}
-                        style={{
-                          fontSize: 12,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 6,
-                          marginTop: 4,
-                        }}
-                      >
-                        <span>
-                          ✓ {memberName(ps.from_user_id)} pagó{' '}
-                          {formatMoneyCents(ps.amount_cents, ps.currency)} a{' '}
-                          {memberName(ps.to_user_id)}
-                        </span>
-                        {canUndo && (
+              )}
+
+              <span className="info-group-label">Gastos registrados ({expenses.length})</span>
+              <div className="vote-chip-list">
+                {expenses.map((exp) => {
+                  const canDel = isOwner || exp.paid_by === currentUserId;
+                  return (
+                    <div key={exp.id} className="vote-row">
+                      <div>
+                        <div className="vote-row-name">{exp.title}</div>
+                        <div className="vote-row-reason tabular-nums">
+                          Pagó {memberName(exp.paid_by)} · Se divide entre {exp.split_between.length}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <strong style={{ fontSize: 13.5 }} className="tabular-nums">
+                          {formatMoneyCents(exp.amount_cents, exp.currency)}
+                        </strong>
+                        {canDel && (
                           <button
                             type="button"
                             className="btn btn-ghost btn-sm"
+                            title="Eliminar gasto"
                             onClick={() =>
-                              deleteVaquitaSettlement(ps.id)
+                              deleteJunteExpense(exp.id)
                                 .then(() => onRefresh())
                                 .catch((err) => onToast(friendlyErrorMessage(err), 'danger'))
                             }
                           >
-                            Deshacer
+                            ✕
                           </button>
                         )}
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {expenses.length > 0 && (
-            <div className="vote-chip-list">
-              {expenses.map((exp) => {
-                const canDel = isOwner || exp.paid_by === currentUserId;
-                return (
-                  <div key={exp.id} className="vote-row">
-                    <div>
-                      <div className="vote-row-name">{exp.title}</div>
-                      <div className="vote-row-reason tabular-nums">
-                        Pagó {memberName(exp.paid_by)} · Entre {exp.split_between.length}
-                      </div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <strong style={{ fontSize: 13.5 }} className="tabular-nums">
-                        {formatMoneyCents(exp.amount_cents, exp.currency)}
-                      </strong>
-                      {canDel && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() =>
-                            deleteJunteExpense(exp.id)
-                              .then(() => onRefresh())
-                              .catch((err) => onToast(friendlyErrorMessage(err), 'danger'))
-                          }
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          <form
-            onSubmit={handleAddExpense}
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-              paddingTop: 8,
-              borderTop: '1px solid var(--border-subtle)',
-            }}
-          >
-            <input
-              className="input"
-              type="text"
-              required
-              maxLength={100}
-              value={expTitle}
-              onChange={(e) => setExpTitle(e.target.value)}
-              placeholder="Concepto (ej. Carne, bebidas, cancha)"
-            />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: 8 }}>
-              <input
-                className="input"
-                type="number"
-                step="0.01"
-                min="0.01"
-                required
-                value={expAmount}
-                onChange={(e) => setExpAmount(e.target.value)}
-                placeholder="Monto (ej. 180)"
-              />
-              <select
-                className="select"
-                value={expCurrency}
-                onChange={(e) => setExpCurrency(e.target.value as ExpenseCurrency)}
-              >
-                {CURRENCIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <label className="field">
-              <span className="field-label">Pagó</span>
-              <select
-                className="select"
-                value={expPaidBy}
-                onChange={(e) => setExpPaidBy(e.target.value)}
-              >
-                {members.map((m) => (
-                  <option key={m.user_id} value={m.user_id}>
-                    {m.profile.display_name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <div className="field">
-              <span className="field-label">Dividir entre</span>
-              <div className="drp-presets">
-                {members.map((m) => {
-                  const active = expSplitIds.includes(m.user_id);
-                  return (
-                    <button
-                      key={m.user_id}
-                      type="button"
-                      className={`drp-preset-btn ${active ? 'is-slot-active' : ''}`}
-                      onClick={() => toggleSplitMember(m.user_id)}
-                    >
-                      {active ? '✓ ' : ''}
-                      {m.profile.display_name}
-                    </button>
                   );
                 })}
               </div>
-            </div>
-
-            <button type="submit" className="btn btn-primary btn-sm" disabled={addingExpense}>
-              {addingExpense ? 'Guardando…' : 'Agregar gasto'}
-            </button>
-          </form>
+            </>
+          )}
         </div>
       )}
 
+      {/* ─── TAREAS (SOLO INFO) ─── */}
       {subTab === 'tasks' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="section-head-bar">
+            <div>
+              <div className="section-head-title">Tareas pendientes</div>
+              <div className="section-head-sub">Reservas, encargos o cosas por coordinar antes.</div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => openComposer('tasks')}
+            >
+              <span className="icon-inline">
+                <IconPlus size={13} />
+                Añadir
+              </span>
+            </button>
+          </div>
+
           {tasks.length === 0 ? (
-            <div className="alert">Agrega pendientes como reservar cancha o confirmar transporte.</div>
+            <div className="empty-info-box">
+              <div className="empty-info-title">Sin tareas pendientes</div>
+              <div className="empty-info-desc">
+                Agrega pendientes como reservar la cancha, confirmar transporte o pedir presupuesto.
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => openComposer('tasks')}
+              >
+                <span className="icon-inline">
+                  <IconPlus size={13} />
+                  Agregar primera tarea
+                </span>
+              </button>
+            </div>
           ) : (
             <div className="vote-chip-list">
               {tasks.map((task) => {
@@ -685,6 +680,7 @@ export function PlanHubPanel({
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
+                        title="Eliminar tarea"
                         onClick={() =>
                           deleteJunteTask(task.id)
                             .then(() => onRefresh())
@@ -699,51 +695,46 @@ export function PlanHubPanel({
               })}
             </div>
           )}
-
-          <form
-            onSubmit={handleAddTask}
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-              paddingTop: 8,
-              borderTop: '1px solid var(--border-subtle)',
-            }}
-          >
-            <input
-              className="input"
-              type="text"
-              required
-              maxLength={120}
-              value={taskTitle}
-              onChange={(e) => setTaskTitle(e.target.value)}
-              placeholder="Nueva tarea (ej. Reservar mesa)"
-            />
-            <div style={{ display: 'flex', gap: 8 }}>
-              <select
-                className="select"
-                value={taskAssignee}
-                onChange={(e) => setTaskAssignee(e.target.value)}
-              >
-                <option value="">Sin responsable</option>
-                {members.map((m) => (
-                  <option key={m.user_id} value={m.user_id}>
-                    {m.profile.display_name}
-                  </option>
-                ))}
-              </select>
-              <button type="submit" className="btn btn-primary btn-sm" disabled={addingTask}>
-                {addingTask ? '…' : 'Agregar'}
-              </button>
-            </div>
-          </form>
         </div>
       )}
 
+      {/* ─── NOTAS (SOLO INFO) ─── */}
       {subTab === 'notes' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="section-head-bar">
+            <div>
+              <div className="section-head-title">Avisos y notas</div>
+              <div className="section-head-sub">Información útil que el grupo debe tener a mano.</div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => openComposer('notes')}
+            >
+              <span className="icon-inline">
+                <IconPlus size={13} />
+                Añadir
+              </span>
+            </button>
+          </div>
+
           {notes.length === 0 ? (
-            <div className="alert">Deja avisos, direcciones o datos importantes para el grupo.</div>
+            <div className="empty-info-box">
+              <div className="empty-info-title">Sin notas todavía</div>
+              <div className="empty-info-desc">
+                Publica avisos importantes, reglas del lugar o datos que no quieran perder en el chat.
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => openComposer('notes')}
+              >
+                <span className="icon-inline">
+                  <IconPlus size={13} />
+                  Publicar primera nota
+                </span>
+              </button>
+            </div>
           ) : (
             <div className="vote-chip-list">
               {notes.map((note) => {
@@ -785,6 +776,7 @@ export function PlanHubPanel({
                           <button
                             type="button"
                             className="btn btn-ghost btn-sm"
+                            title="Eliminar nota"
                             onClick={() =>
                               deleteJunteNote(note.id)
                                 .then(() => onRefresh())
@@ -802,27 +794,351 @@ export function PlanHubPanel({
               })}
             </div>
           )}
+        </div>
+      )}
 
-          <form
-            onSubmit={handleAddNote}
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-              paddingTop: 8,
-              borderTop: '1px solid var(--border-subtle)',
-            }}
-          >
-            <textarea
-              className="textarea"
-              style={{ minHeight: 72 }}
-              required
-              maxLength={600}
-              value={noteBody}
-              onChange={(e) => setNoteBody(e.target.value)}
-              placeholder="Escribe un aviso para el grupo…"
-            />
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+      {/* ─── DEDICATED SLATE-GRAY CREATION MODALS (SEPARATE FROM INFO) ─── */}
+      {activeComposer === 'polls' && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Nueva encuesta"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActiveComposer(null);
+          }}
+        >
+          <form className="composer-sheet" onSubmit={handleCreatePoll}>
+            <div className="composer-header">
+              <div>
+                <span className="composer-kicker">
+                  <IconPlus size={12} /> Añadir encuesta
+                </span>
+                <h3 className="composer-title">Nueva encuesta para el grupo</h3>
+                <p className="composer-desc">
+                  Todos los invitados podrán votar en vivo para decidir rápido.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon btn-sm"
+                onClick={() => setActiveComposer(null)}
+                aria-label="Cerrar"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="composer-body">
+              <label className="field">
+                <span className="field-label">Pregunta</span>
+                <input
+                  className="input"
+                  type="text"
+                  maxLength={160}
+                  required
+                  autoFocus
+                  value={pollQuestion}
+                  onChange={(e) => setPollQuestion(e.target.value)}
+                  placeholder="Ej. ¿Qué comemos ese día?"
+                />
+              </label>
+              <label className="field">
+                <span className="field-label">
+                  Opciones <span className="field-hint">(escribe una por línea, mínimo 2)</span>
+                </span>
+                <textarea
+                  className="textarea"
+                  style={{ minHeight: 96 }}
+                  required
+                  value={pollOptionsText}
+                  onChange={(e) => setPollOptionsText(e.target.value)}
+                  placeholder={'Churrasco\nPizzas\nHamburguesas'}
+                />
+              </label>
+              <label className="consent-check" style={{ fontSize: 13 }}>
+                <input
+                  type="checkbox"
+                  checked={pollAllowMultiple}
+                  onChange={(e) => setPollAllowMultiple(e.target.checked)}
+                />
+                <span>Permitir elegir varias opciones a la vez</span>
+              </label>
+            </div>
+            <div className="composer-footer">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setActiveComposer(null)}
+              >
+                Cancelar
+              </button>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={creatingPoll}>
+                {creatingPoll ? 'Creando…' : 'Crear encuesta'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {activeComposer === 'vaquita' && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Registrar gasto en la vaquita"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActiveComposer(null);
+          }}
+        >
+          <form className="composer-sheet" onSubmit={handleAddExpense}>
+            <div className="composer-header">
+              <div>
+                <span className="composer-kicker">
+                  <IconPlus size={12} /> Añadir gasto
+                </span>
+                <h3 className="composer-title">Nuevo gasto en la Vaquita</h3>
+                <p className="composer-desc">
+                  Registra qué se compró, quién puso la plata y entre quiénes se divide.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon btn-sm"
+                onClick={() => setActiveComposer(null)}
+                aria-label="Cerrar"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="composer-body">
+              <label className="field">
+                <span className="field-label">¿Qué se compró o pagó?</span>
+                <input
+                  className="input"
+                  type="text"
+                  required
+                  autoFocus
+                  maxLength={100}
+                  value={expTitle}
+                  onChange={(e) => setExpTitle(e.target.value)}
+                  placeholder="Ej. Carne, bebidas, alquiler de cancha"
+                />
+              </label>
+
+              <div className="field">
+                <span className="field-label">Monto total y moneda</span>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 96px', gap: 8 }}>
+                  <input
+                    className="input"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    value={expAmount}
+                    onChange={(e) => setExpAmount(e.target.value)}
+                    placeholder="Ej. 180"
+                  />
+                  <select
+                    className="select"
+                    value={expCurrency}
+                    onChange={(e) => setExpCurrency(e.target.value as ExpenseCurrency)}
+                  >
+                    {CURRENCIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <label className="field">
+                <span className="field-label">¿Quién pagó este gasto?</span>
+                <select
+                  className="select"
+                  value={expPaidBy}
+                  onChange={(e) => setExpPaidBy(e.target.value)}
+                >
+                  {members.map((m) => (
+                    <option key={m.user_id} value={m.user_id}>
+                      {m.profile.display_name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="field">
+                <span className="field-label">
+                  ¿Entre quiénes se divide?{' '}
+                  <span className="field-hint">({expSplitIds.length} seleccionados)</span>
+                </span>
+                <div className="drp-presets">
+                  {members.map((m) => {
+                    const active = expSplitIds.includes(m.user_id);
+                    return (
+                      <button
+                        key={m.user_id}
+                        type="button"
+                        className={`drp-preset-btn ${active ? 'is-slot-active' : ''}`}
+                        onClick={() => toggleSplitMember(m.user_id)}
+                      >
+                        {active ? '✓ ' : ''}
+                        {m.profile.display_name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+            <div className="composer-footer">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setActiveComposer(null)}
+              >
+                Cancelar
+              </button>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={addingExpense}>
+                {addingExpense ? 'Guardando…' : 'Guardar gasto'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {activeComposer === 'tasks' && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Nueva tarea"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActiveComposer(null);
+          }}
+        >
+          <form className="composer-sheet" onSubmit={handleAddTask}>
+            <div className="composer-header">
+              <div>
+                <span className="composer-kicker">
+                  <IconPlus size={12} /> Añadir tarea
+                </span>
+                <h3 className="composer-title">Nueva tarea pendiente</h3>
+                <p className="composer-desc">
+                  Asigna algo concreto por hacer antes del día del evento.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon btn-sm"
+                onClick={() => setActiveComposer(null)}
+                aria-label="Cerrar"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="composer-body">
+              <label className="field">
+                <span className="field-label">¿Qué hay que hacer?</span>
+                <input
+                  className="input"
+                  type="text"
+                  required
+                  autoFocus
+                  maxLength={120}
+                  value={taskTitle}
+                  onChange={(e) => setTaskTitle(e.target.value)}
+                  placeholder="Ej. Reservar mesa para 10 personas"
+                />
+              </label>
+              <label className="field">
+                <span className="field-label">
+                  Responsable <span className="field-hint">(opcional)</span>
+                </span>
+                <select
+                  className="select"
+                  value={taskAssignee}
+                  onChange={(e) => setTaskAssignee(e.target.value)}
+                >
+                  <option value="">Sin responsable asignado</option>
+                  {members.map((m) => (
+                    <option key={m.user_id} value={m.user_id}>
+                      {m.profile.display_name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="composer-footer">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setActiveComposer(null)}
+              >
+                Cancelar
+              </button>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={addingTask}>
+                {addingTask ? 'Guardando…' : 'Agregar tarea'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {activeComposer === 'notes' && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Nueva nota"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActiveComposer(null);
+          }}
+        >
+          <form className="composer-sheet" onSubmit={handleAddNote}>
+            <div className="composer-header">
+              <div>
+                <span className="composer-kicker">
+                  <IconPlus size={12} /> Añadir nota
+                </span>
+                <h3 className="composer-title">Publicar aviso para el grupo</h3>
+                <p className="composer-desc">
+                  Quedará visible para todos sin perderse en el chat.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon btn-sm"
+                onClick={() => setActiveComposer(null)}
+                aria-label="Cerrar"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="composer-body">
+              <label className="field">
+                <span className="field-label">
+                  Mensaje <span className="field-hint">{noteBody.length}/600</span>
+                </span>
+                <textarea
+                  className="textarea"
+                  style={{ minHeight: 110 }}
+                  required
+                  autoFocus
+                  maxLength={600}
+                  value={noteBody}
+                  onChange={(e) => setNoteBody(e.target.value)}
+                  placeholder="Ej. Hay parqueo interno entrando por el portón lateral."
+                />
+              </label>
+            </div>
+            <div className="composer-footer">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setActiveComposer(null)}
+              >
+                Cancelar
+              </button>
               <button type="submit" className="btn btn-primary btn-sm" disabled={addingNote}>
                 {addingNote ? 'Publicando…' : 'Publicar nota'}
               </button>

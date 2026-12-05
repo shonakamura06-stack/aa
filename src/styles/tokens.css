@@ -56,6 +56,12 @@
   --bm-fg: #f8fafc;
   --bm-muted: #334155;
 
+  /* Distinct Creation / Composer surface (visually separate from white info surfaces) */
+  --composer-bg: #eef2f6;
+  --composer-header: #e2e8f0;
+  --composer-border: #cbd5e1;
+  --composer-input-bg: #ffffff;
+
   /* Typography */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
@@ -127,6 +133,12 @@ html[data-theme='dark'] {
   --bm-bg: #f8fafc;
   --bm-fg: #0f172a;
   --bm-muted: #cbd5e1;
+
+  /* Distinct Creation / Composer surface in Dark mode */
+  --composer-bg: #1b2230;
+  --composer-header: #232c3e;
+  --composer-border: #334155;
+  --composer-input-bg: #0f141e;
 
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
   --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.3);
