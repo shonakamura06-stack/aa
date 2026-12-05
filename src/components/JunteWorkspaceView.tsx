@@ -67,6 +67,7 @@ import { ShareConfirmedModal } from './ShareConfirmedModal';
 interface JunteWorkspaceViewProps {
   junteId: string;
   currentUserId: string;
+  profileVersion?: number;
   onBack: () => void;
   onNotify: (message: string, isError?: boolean) => void;
 }
@@ -107,6 +108,7 @@ function describeActivity(item: JunteActivity): string {
 export function JunteWorkspaceView({
   junteId,
   currentUserId,
+  profileVersion = 0,
   onBack,
   onNotify,
 }: JunteWorkspaceViewProps) {
@@ -190,6 +192,13 @@ export function JunteWorkspaceView({
   useEffect(() => {
     void loadWorkspace(false);
   }, [loadWorkspace]);
+
+  // Immediately reflect local profile edits (name / avatar color) inside the open workspace
+  useEffect(() => {
+    if (profileVersion > 0) {
+      void loadWorkspace(true);
+    }
+  }, [profileVersion, loadWorkspace]);
 
   useEffect(() => {
     const unsubscribe = subscribeToJunteRealtime(junteId, () => {

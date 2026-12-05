@@ -43,8 +43,22 @@ export function OwnerSettingsPanel({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  // Keep local form synchronized when junte changes from another tab/device
+  const isDirty =
+    title !== junte.title ||
+    description !== junte.description ||
+    timeHint !== junte.time_hint ||
+    locationHint !== junte.location_hint ||
+    dateStart !== junte.date_range_start ||
+    dateEnd !== junte.date_range_end ||
+    redOnAnyUnavailable !== junte.red_on_any_unavailable ||
+    requireReason !== junte.require_reason_on_unavailable ||
+    allowDoubleClick !== junte.allow_double_click_reason ||
+    votingLocked !== junte.voting_locked ||
+    allowedWeekdays.join(',') !== [...junte.allowed_weekdays].sort((a, b) => a - b).join(',');
+
+  // Keep local form synchronized when junte changes externally, without wiping unsaved user edits
   useEffect(() => {
+    if (isDirty) return;
     setTitle(junte.title);
     setDescription(junte.description);
     setTimeHint(junte.time_hint);
@@ -56,6 +70,7 @@ export function OwnerSettingsPanel({
     setRequireReason(junte.require_reason_on_unavailable);
     setAllowDoubleClick(junte.allow_double_click_reason);
     setVotingLocked(junte.voting_locked);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [junte.updated_at]);
 
   const toggleWeekday = (dow: number) => {

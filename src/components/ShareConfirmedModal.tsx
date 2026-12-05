@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, Send, Share2, X } from 'lucide-react';
 import { formatFullDateEs } from '../lib/calendar';
 import { renderConfirmedInviteCard } from '../lib/inviteCard';
@@ -28,6 +28,40 @@ export function ShareConfirmedModal({
   const [rendering, setRendering] = useState(true);
   const [copiedImage, setCopiedImage] = useState(false);
 
+  const onNotifyRef = useRef(onNotify);
+  onNotifyRef.current = onNotify;
+  const latestPayloadRef = useRef({ junte, ownerName, memberNames, bringItems, closingMessage });
+  latestPayloadRef.current = { junte, ownerName, memberNames, bringItems, closingMessage };
+
+  // Stable primitive render key so unrelated Realtime ticks (votes / checklist checks) never flicker the canvas
+  const renderKey = useMemo(
+    () =>
+      JSON.stringify({
+        title: junte.title,
+        description: junte.description,
+        confirmed_date: junte.confirmed_date,
+        confirmed_time: junte.confirmed_time,
+        time_hint: junte.time_hint,
+        location_hint: junte.location_hint,
+        ownerName,
+        members: memberNames,
+        bring: bringItems.map((i) => [i.label, i.note]),
+        closingMessage,
+      }),
+    [
+      junte.title,
+      junte.description,
+      junte.confirmed_date,
+      junte.confirmed_time,
+      junte.time_hint,
+      junte.location_hint,
+      ownerName,
+      memberNames,
+      bringItems,
+      closingMessage,
+    ],
+  );
+
   const shareUrl = buildInviteUrl(junte.invite_code);
   const formattedDate = junte.confirmed_date ? formatFullDateEs(junte.confirmed_date) : '';
   const whatsappText = buildWhatsAppShareText(
@@ -56,14 +90,15 @@ export function ShareConfirmedModal({
     let objectUrl: string | null = null;
 
     const timer = window.setTimeout(async () => {
+      const snap = latestPayloadRef.current;
       setRendering(true);
       try {
         const blob = await renderConfirmedInviteCard({
-          junte,
-          ownerName,
-          memberNames,
-          bringItems,
-          closingMessage,
+          junte: snap.junte,
+          ownerName: snap.ownerName,
+          memberNames: snap.memberNames,
+          bringItems: snap.bringItems,
+          closingMessage: snap.closingMessage,
           shareDomain: typeof window !== 'undefined' ? window.location.host : 'junte-agenda.vercel.app',
         });
         if (cancelled) return;
@@ -75,7 +110,7 @@ export function ShareConfirmedModal({
         });
       } catch (err) {
         if (!cancelled) {
-          onNotify(
+          onNotifyRef.current(
             err instanceof Error ? err.message : 'No se pudo generar la imagen de invitación.',
             true,
           );
@@ -89,7 +124,7 @@ export function ShareConfirmedModal({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [junte, ownerName, memberNames, bringItems, closingMessage, onNotify]);
+  }, [renderKey]);
 
   useEffect(() => {
     return () => {

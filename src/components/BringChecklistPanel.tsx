@@ -53,6 +53,7 @@ export function BringChecklistPanel({
   const [editLabel, setEditLabel] = useState('');
   const [editNote, setEditNote] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const checksByItem = new Map<string, string[]>();
   let myCheckedCount = 0;
@@ -308,24 +309,63 @@ export function BringChecklistPanel({
 
                 {isOwner && (
                   <div className="bring-owner-actions">
-                    <button
-                      type="button"
-                      className="bring-mini-btn"
-                      onClick={() => startEditing(item)}
-                      aria-label={`Editar ${item.label}`}
-                      title="Editar"
-                    >
-                      <Pencil size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      className="bring-mini-btn is-danger"
-                      onClick={() => void onDeleteItem(item.id)}
-                      aria-label={`Quitar ${item.label}`}
-                      title="Quitar"
-                    >
-                      <Trash2 size={13} />
-                    </button>
+                    {confirmDeleteId === item.id ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-block is-active btn-sm"
+                          style={{ height: 26, padding: '0 8px', fontSize: '0.7rem' }}
+                          onClick={() => {
+                            setConfirmDeleteId(null);
+                            void onDeleteItem(item.id);
+                          }}
+                        >
+                          Quitar
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          style={{ height: 26, padding: '0 6px', fontSize: '0.7rem' }}
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          No
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="bring-mini-btn"
+                          onClick={() => {
+                            setConfirmDeleteId(null);
+                            startEditing(item);
+                          }}
+                          aria-label={`Editar ${item.label}`}
+                          title="Editar"
+                        >
+                          <Pencil size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="bring-mini-btn is-danger"
+                          onClick={() => {
+                            if (checkerIds.length > 0) {
+                              setConfirmDeleteId(item.id);
+                            } else {
+                              void onDeleteItem(item.id);
+                            }
+                          }}
+                          aria-label={`Quitar ${item.label}`}
+                          title={
+                            checkerIds.length > 0
+                              ? `Quitar (ya tildado por ${checkerIds.length})`
+                              : 'Quitar'
+                          }
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
               </li>

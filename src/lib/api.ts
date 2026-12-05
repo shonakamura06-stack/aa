@@ -136,6 +136,46 @@ export async function updateMyProfile(
   return data as Profile;
 }
 
+export async function exportMyData(userId: string): Promise<Record<string, unknown>> {
+  const [profileRes, membershipsRes, votesRes, checksRes] = await Promise.all([
+    supabase.from('junte_profiles').select('*').eq('id', userId).maybeSingle(),
+    supabase.from('junte_members').select('junte_id, role, joined_at').eq('user_id', userId),
+    supabase.from('junte_votes').select('junte_id, vote_date, status, reason, created_at, updated_at').eq('user_id', userId),
+    supabase.from('junte_bring_checks').select('junte_id, item_id, checked_at').eq('user_id', userId),
+  ]);
+
+  if (profileRes.error) throw profileRes.error;
+  if (membershipsRes.error) throw membershipsRes.error;
+  if (votesRes.error) throw votesRes.error;
+  if (checksRes.error) throw checksRes.error;
+
+  const junteIds = (membershipsRes.data ?? []).map((m) => m.junte_id);
+  const { data: juntesData, error: jErr } =
+    junteIds.length > 0
+      ? await supabase
+          .from('juntes')
+          .select('id, title, description, time_hint, location_hint, date_range_start, date_range_end, confirmed_date, confirmed_time, created_at')
+          .in('id', junteIds)
+      : { data: [], error: null };
+  if (jErr) throw jErr;
+
+  return {
+    exported_at: new Date().toISOString(),
+    service: 'Junte · Agenda de grupo',
+    profile: profileRes.data,
+    memberships: membershipsRes.data ?? [],
+    juntes: juntesData ?? [],
+    votes: votesRes.data ?? [],
+    bring_checks: checksRes.data ?? [],
+  };
+}
+
+export async function deleteMyAccount(): Promise<void> {
+  const { error } = await supabase.rpc('delete_my_account');
+  if (error) throw error;
+  await supabase.auth.signOut();
+}
+
 export async function fetchMyJuntes(userId: string): Promise<JunteListItem[]> {
   const { data: memberships, error: memError } = await supabase
     .from('junte_members')
@@ -456,6 +496,11 @@ export function subscribeToJunteRealtime(junteId: string, onChange: () => void):
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_bring_checks', filter: `junte_id=eq.${junteId}` },
+      onChange,
+    )
+    .on(
+      'postgres_changes',
+      { event: 'UPDATE', schema: 'public', table: 'junte_profiles' },
       onChange,
     )
     .subscribe();

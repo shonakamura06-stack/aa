@@ -15,6 +15,8 @@ import { BrandMark } from './BrandMark';
 import { extractInviteCode, friendlyErrorMessage } from '../lib/security';
 import { sendMagicLink, sendPasswordResetEmail, signInWithEmail, signUpWithEmail } from '../lib/api';
 
+import type { LegalDocKind } from './LegalPageView';
+
 interface AuthViewProps {
   pendingInviteCode?: string | null;
   pendingInviteTitle?: string | null;
@@ -23,6 +25,7 @@ interface AuthViewProps {
   onAuthenticated: () => void;
   onOpenInviteCode: (code: string) => void;
   onClearInvite?: () => void;
+  onOpenLegal?: (doc: LegalDocKind) => void;
 }
 
 type AuthMode = 'login' | 'signup' | 'magic' | 'reset';
@@ -58,11 +61,13 @@ export function AuthView({
   onAuthenticated,
   onOpenInviteCode,
   onClearInvite,
+  onOpenLegal,
 }: AuthViewProps) {
   const [mode, setMode] = useState<AuthMode>(pendingInviteCode ? 'signup' : 'login');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [acceptedPolicies, setAcceptedPolicies] = useState(false);
   const [inviteInput, setInviteInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -161,6 +166,10 @@ export function AuthView({
       }
       if (password.length < 8) {
         setError('Usa una contraseña de al menos 8 caracteres.');
+        return;
+      }
+      if (!acceptedPolicies) {
+        setError('Debes aceptar la Política de Privacidad y los Términos de uso para crear tu cuenta.');
         return;
       }
     }
@@ -477,9 +486,47 @@ export function AuthView({
               </div>
             )}
 
+            {mode === 'signup' && (
+              <label className="consent-check" htmlFor="accept-policies">
+                <input
+                  id="accept-policies"
+                  type="checkbox"
+                  checked={acceptedPolicies}
+                  onChange={(e) => setAcceptedPolicies(e.target.checked)}
+                />
+                <span>
+                  Acepto la{' '}
+                  <button
+                    type="button"
+                    className="auth-inline-link"
+                    onClick={() => onOpenLegal?.('privacidad')}
+                  >
+                    Política de Privacidad
+                  </button>{' '}
+                  y los{' '}
+                  <button
+                    type="button"
+                    className="auth-inline-link"
+                    onClick={() => onOpenLegal?.('terminos')}
+                  >
+                    Términos de uso
+                  </button>{' '}
+                  (tu correo no es visible para otros miembros).
+                </span>
+              </label>
+            )}
+
             {mode === 'magic' && (
               <p style={{ fontSize: 'var(--text-xs)', color: 'var(--ink-2)', lineHeight: 1.5 }}>
                 Te enviamos un enlace directo de un solo uso a tu correo para entrar sin inventar contraseña.
+                Al continuar aceptas nuestra{' '}
+                <button
+                  type="button"
+                  className="auth-inline-link"
+                  onClick={() => onOpenLegal?.('privacidad')}
+                >
+                  Política de Privacidad
+                </button>.
               </p>
             )}
 
@@ -524,6 +571,22 @@ export function AuthView({
                 </div>
               </form>
             </div>
+          )}
+
+          {onOpenLegal && (
+            <footer className="auth-legal-links" aria-label="Información legal">
+              <button type="button" onClick={() => onOpenLegal('privacidad')}>
+                Privacidad
+              </button>
+              <span aria-hidden="true">·</span>
+              <button type="button" onClick={() => onOpenLegal('terminos')}>
+                Términos
+              </button>
+              <span aria-hidden="true">·</span>
+              <button type="button" onClick={() => onOpenLegal('soporte')}>
+                Soporte
+              </button>
+            </footer>
           )}
         </div>
       </main>

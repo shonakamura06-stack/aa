@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { Check, KeyRound, LogOut, Plus, UserCog, X } from 'lucide-react';
+import {
+  Check,
+  Download,
+  KeyRound,
+  LogOut,
+  Plus,
+  Trash2,
+  UserCog,
+  WifiOff,
+  X,
+} from 'lucide-react';
 import { supabase } from './lib/supabase';
 import {
   createJunte,
+  deleteMyAccount,
+  exportMyData,
   fetchMyJuntes,
   fetchMyProfile,
   getCurrentSession,
@@ -22,11 +34,14 @@ import { CreateJunteModal } from './components/CreateJunteModal';
 import { DashboardView } from './components/DashboardView';
 import { InviteLandingView } from './components/InviteLandingView';
 import { JunteWorkspaceView } from './components/JunteWorkspaceView';
+import { LegalPageView, type LegalDocKind } from './components/LegalPageView';
 
 type RouteState =
   | { kind: 'dashboard' }
   | { kind: 'junte'; junteId: string }
-  | { kind: 'invite'; code: string };
+  | { kind: 'invite'; code: string }
+  | { kind: 'legal'; doc: LegalDocKind }
+  | { kind: 'not_found'; path: string };
 
 interface ToastItem {
   id: number;
@@ -45,6 +60,12 @@ const AVATAR_TONES: Array<{ value: AvatarTone; label: string }> = [
 
 function parseRouteFromLocation(): RouteState {
   const path = window.location.pathname;
+  const normalized = path.replace(/\/+$/, '') || '/';
+
+  if (normalized === '/privacidad') return { kind: 'legal', doc: 'privacidad' };
+  if (normalized === '/terminos') return { kind: 'legal', doc: 'terminos' };
+  if (normalized === '/soporte') return { kind: 'legal', doc: 'soporte' };
+
   const inviteMatch = path.match(/^\/j\/([a-fA-F0-9]{24})\/?$/);
   if (inviteMatch && isValidInviteCode(inviteMatch[1])) {
     return { kind: 'invite', code: inviteMatch[1].toLowerCase() };
@@ -55,21 +76,28 @@ function parseRouteFromLocation(): RouteState {
     return { kind: 'junte', junteId: junteMatch[1].toLowerCase() };
   }
 
-  // Fallback query param ?j=<code>
-  const params = new URLSearchParams(window.location.search);
-  const queryCode = extractInviteCode(params.get('j') ?? '');
-  if (queryCode) {
-    return { kind: 'invite', code: queryCode };
+  // Fallback query param ?j=<code> on root
+  if (normalized === '/') {
+    const params = new URLSearchParams(window.location.search);
+    const queryCode = extractInviteCode(params.get('j') ?? '');
+    if (queryCode) {
+      return { kind: 'invite', code: queryCode };
+    }
+    return { kind: 'dashboard' };
   }
 
-  return { kind: 'dashboard' };
+  return { kind: 'not_found', path };
 }
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileVersion, setProfileVersion] = useState(0);
   const [route, setRoute] = useState<RouteState>(() => parseRouteFromLocation());
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true,
+  );
 
   const [juntes, setJuntes] = useState<JunteListItem[]>([]);
   const [loadingJuntes, setLoadingJuntes] = useState(false);
@@ -98,12 +126,45 @@ export function App() {
         ? '/'
         : next.kind === 'junte'
           ? `/junte/${next.junteId}`
-          : `/j/${next.code}`;
+          : next.kind === 'invite'
+            ? `/j/${next.code}`
+            : next.kind === 'legal'
+              ? `/${next.doc}`
+              : next.path;
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath);
     }
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
+
+  // Online / offline status indicator
+  useEffect(() => {
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
+
+  // Dynamically enforce noindex/nofollow on private group/invite/404 routes
+  useEffect(() => {
+    const isPrivateOrError =
+      route.kind === 'invite' || route.kind === 'junte' || route.kind === 'not_found';
+    let meta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+    if (isPrivateOrError) {
+      if (!meta) {
+        meta = document.createElement('meta');
+        meta.name = 'robots';
+        document.head.appendChild(meta);
+      }
+      meta.content = 'noindex, nofollow, noarchive';
+    } else if (meta) {
+      meta.remove();
+    }
+  }, [route]);
 
   // Browser back/forward sync
   useEffect(() => {
@@ -133,7 +194,6 @@ export function App() {
         setShowRecoveryModal(true);
       }
       if (event === 'SIGNED_OUT') {
-        // Clear all client-side user state to prevent cross-account leakage
         setProfile(null);
         setJuntes([]);
         setShowCreateModal(false);
@@ -150,7 +210,7 @@ export function App() {
     };
   }, []);
 
-  // Load user profile & dashboard juntes when signed in (clears old account state immediately on user change)
+  // Load user profile & dashboard juntes when signed in
   const refreshDashboard = useCallback(
     async (userId: string) => {
       setLoadingJuntes(true);
@@ -249,6 +309,16 @@ export function App() {
     }
   };
 
+  const handleAccountDeleted = () => {
+    setProfile(null);
+    setJuntes([]);
+    setShowProfileModal(false);
+    setShowCreateModal(false);
+    setShowRecoveryModal(false);
+    navigate({ kind: 'dashboard' });
+    notify('Tu cuenta y todos tus datos fueron eliminados permanentemente.');
+  };
+
   if (!authReady) {
     return (
       <div className="loading-center" style={{ minHeight: '100dvh' }}>
@@ -258,10 +328,66 @@ export function App() {
     );
   }
 
+  // Public Legal & Support routes work both signed-out and signed-in
+  if (route.kind === 'legal') {
+    return (
+      <>
+        {!isOnline && <OfflineBanner />}
+        <LegalPageView
+          doc={route.doc}
+          onNavigateDoc={(doc) => navigate({ kind: 'legal', doc })}
+          onBack={() => navigate({ kind: 'dashboard' })}
+        />
+        <ToastStack toasts={toasts} onDismiss={(id) => setToasts((p) => p.filter((t) => t.id !== id))} />
+      </>
+    );
+  }
+
+  // Dedicated 404 screen for unknown paths
+  if (route.kind === 'not_found') {
+    return (
+      <>
+        {!isOnline && <OfflineBanner />}
+        <main className="page-wrap" style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center' }}>
+          <div className="invite-card" style={{ maxWidth: 460, textAlign: 'center' }}>
+            <div style={{ display: 'inline-flex', marginBottom: 12 }}>
+              <BrandMark size={28} />
+            </div>
+            <div className="eyebrow">Error 404</div>
+            <h1 className="font-serif" style={{ fontSize: '1.65rem', fontWeight: 500, marginTop: 6 }}>
+              Esta dirección no existe
+            </h1>
+            <p style={{ marginTop: 10, fontSize: 'var(--text-sm)', color: 'var(--ink-2)', lineHeight: 1.55 }}>
+              Verifica que copiaste bien el enlace de invitación o vuelve al inicio de Junte.
+            </p>
+            <div style={{ marginTop: 18, display: 'flex', justifyContent: 'center', gap: 10 }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => navigate({ kind: 'dashboard' })}
+              >
+                Ir a Junte
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => navigate({ kind: 'legal', doc: 'soporte' })}
+              >
+                Soporte
+              </button>
+            </div>
+          </div>
+        </main>
+        <ToastStack toasts={toasts} onDismiss={(id) => setToasts((p) => p.filter((t) => t.id !== id))} />
+      </>
+    );
+  }
+
   // Unauthenticated state
   if (!session?.user) {
     return (
       <>
+        {!isOnline && <OfflineBanner />}
         <AuthView
           pendingInviteCode={route.kind === 'invite' ? route.code : null}
           pendingInviteTitle={invitePreview?.title ?? null}
@@ -272,6 +398,7 @@ export function App() {
           }}
           onOpenInviteCode={(code) => navigate({ kind: 'invite', code })}
           onClearInvite={() => navigate({ kind: 'dashboard' })}
+          onOpenLegal={(doc) => navigate({ kind: 'legal', doc })}
         />
         <ToastStack toasts={toasts} onDismiss={(id) => setToasts((p) => p.filter((t) => t.id !== id))} />
       </>
@@ -286,6 +413,8 @@ export function App() {
 
   return (
     <div className="app-shell">
+      {!isOnline && <OfflineBanner />}
+
       <header className="topbar">
         <div className="topbar-inner">
           <button
@@ -316,7 +445,7 @@ export function App() {
             <button
               type="button"
               className="user-chip user-chip-btn"
-              title="Editar mi nombre y color"
+              title="Editar mi perfil y datos"
               onClick={() => setShowProfileModal(true)}
             >
               <Avatar name={displayName} tone={profile?.avatar_tone ?? 'olive'} />
@@ -363,6 +492,7 @@ export function App() {
           key={`${session.user.id}:${route.junteId}`}
           junteId={route.junteId}
           currentUserId={session.user.id}
+          profileVersion={profileVersion}
           onBack={() => {
             navigate({ kind: 'dashboard' });
             void refreshDashboard(session.user.id);
@@ -370,6 +500,25 @@ export function App() {
           onNotify={notify}
         />
       )}
+
+      <footer className="app-footer">
+        <div className="app-footer-inner">
+          <span>Junte · Agenda privada de grupo</span>
+          <nav className="app-footer-links" aria-label="Enlaces legales">
+            <button type="button" onClick={() => navigate({ kind: 'legal', doc: 'privacidad' })}>
+              Política de Privacidad
+            </button>
+            <span aria-hidden="true">·</span>
+            <button type="button" onClick={() => navigate({ kind: 'legal', doc: 'terminos' })}>
+              Términos
+            </button>
+            <span aria-hidden="true">·</span>
+            <button type="button" onClick={() => navigate({ kind: 'legal', doc: 'soporte' })}>
+              Soporte
+            </button>
+          </nav>
+        </div>
+      </footer>
 
       {showCreateModal && (
         <CreateJunteModal
@@ -387,9 +536,12 @@ export function App() {
           onClose={() => setShowProfileModal(false)}
           onSaved={(updated) => {
             setProfile(updated);
+            setProfileVersion((v) => v + 1);
             setShowProfileModal(false);
             notify('Perfil actualizado.');
           }}
+          onNotify={notify}
+          onAccountDeleted={handleAccountDeleted}
         />
       )}
 
@@ -408,6 +560,15 @@ export function App() {
   );
 }
 
+function OfflineBanner() {
+  return (
+    <div className="offline-banner" role="status" aria-live="polite">
+      <WifiOff size={14} />
+      <span>Sin conexión a internet. Los cambios volverán a sincronizarse al reconectar.</span>
+    </div>
+  );
+}
+
 function ProfileEditModal({
   userId,
   initialName,
@@ -415,6 +576,8 @@ function ProfileEditModal({
   email,
   onClose,
   onSaved,
+  onNotify,
+  onAccountDeleted,
 }: {
   userId: string;
   initialName: string;
@@ -422,11 +585,25 @@ function ProfileEditModal({
   email: string;
   onClose: () => void;
   onSaved: (profile: Profile) => void;
+  onNotify: (message: string, isError?: boolean) => void;
+  onAccountDeleted: () => void;
 }) {
   const [name, setName] = useState(initialName);
   const [tone, setTone] = useState<AvatarTone>(initialTone);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [showDeleteZone, setShowDeleteZone] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -446,18 +623,61 @@ function ProfileEditModal({
     }
   };
 
+  const handleExportData = async () => {
+    setExporting(true);
+    setError(null);
+    try {
+      const payload = await exportMyData(userId);
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `junte-mis-datos-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      onNotify('Copia de tus datos descargada en JSON.');
+    } catch (err) {
+      setError(friendlyErrorMessage(err));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR') return;
+    setDeleting(true);
+    setError(null);
+    try {
+      await deleteMyAccount();
+      onAccountDeleted();
+    } catch (err) {
+      setError(friendlyErrorMessage(err));
+      setDeleting(false);
+    }
+  };
+
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
-      <div className="modal-card" style={{ maxWidth: 440 }}>
-        <div className="modal-header">
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="profile-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="modal-sheet modal-sheet-sm">
+        <div className="modal-head">
           <div>
-            <div className="eyebrow">Tu perfil</div>
-            <h2 id="profile-modal-title" className="font-serif" style={{ fontSize: '1.35rem', fontWeight: 500 }}>
-              Nombre y color
+            <div className="eyebrow">Tu perfil y privacidad</div>
+            <h2 id="profile-modal-title" className="modal-title">
+              Nombre, color y datos
             </h2>
           </div>
           <button type="button" className="btn-icon" onClick={onClose} aria-label="Cerrar">
-            <X size={16} />
+            <X size={18} />
           </button>
         </div>
 
@@ -473,7 +693,7 @@ function ProfileEditModal({
               <Avatar name={name || 'A'} tone={tone} />
               <div style={{ fontSize: 'var(--text-xs)', color: 'var(--ink-2)' }}>
                 <strong style={{ color: 'var(--ink)', display: 'block' }}>{name || 'Tu nombre'}</strong>
-                <span>{email}</span>
+                <span>{email} (privado, no visible para otros)</span>
               </div>
             </div>
 
@@ -510,9 +730,59 @@ function ProfileEditModal({
                 ))}
               </div>
             </div>
+
+            <div className="danger-zone-box">
+              <div className="eyebrow">Tus datos personales (Derechos ARCO)</div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => void handleExportData()}
+                  disabled={exporting}
+                >
+                  <Download size={14} />
+                  {exporting ? 'Preparando...' : 'Descargar mis datos (JSON)'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={() => setShowDeleteZone((v) => !v)}
+                >
+                  <Trash2 size={14} />
+                  Eliminar mi cuenta
+                </button>
+              </div>
+
+              {showDeleteZone && (
+                <div className="alert-bar" style={{ marginTop: 10, flexDirection: 'column', gap: 8 }}>
+                  <span>
+                    Esta acción es irreversible: borra tu cuenta, tus juntes creados, todos tus votos
+                    y marcas del checklist. Escribe <strong>ELIMINAR</strong> para confirmar.
+                  </span>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      type="text"
+                      className="input"
+                      style={{ height: 34, fontSize: '0.8rem' }}
+                      placeholder="Escribe ELIMINAR"
+                      value={deleteConfirmText}
+                      onChange={(e) => setDeleteConfirmText(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-block is-active btn-sm"
+                      disabled={deleting || deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR'}
+                      onClick={() => void handleDeleteAccount()}
+                    >
+                      {deleting ? 'Borrando...' : 'Confirmar'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="modal-footer">
+          <div className="modal-foot">
             <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
               Cancelar
             </button>
@@ -539,6 +809,14 @@ function PasswordRecoveryModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -562,17 +840,25 @@ function PasswordRecoveryModal({
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="recovery-modal-title">
-      <div className="modal-card" style={{ maxWidth: 420 }}>
-        <div className="modal-header">
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="recovery-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="modal-sheet modal-sheet-sm">
+        <div className="modal-head">
           <div>
             <div className="eyebrow">Seguridad de cuenta</div>
-            <h2 id="recovery-modal-title" className="font-serif" style={{ fontSize: '1.35rem', fontWeight: 500 }}>
+            <h2 id="recovery-modal-title" className="modal-title">
               Elige tu nueva contraseña
             </h2>
           </div>
           <button type="button" className="btn-icon" onClick={onClose} aria-label="Cerrar">
-            <X size={16} />
+            <X size={18} />
           </button>
         </div>
 
@@ -618,7 +904,7 @@ function PasswordRecoveryModal({
             </div>
           </div>
 
-          <div className="modal-footer">
+          <div className="modal-foot">
             <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
               Más tarde
             </button>
