@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { IconClock } from './Icons';
 
 interface ClockTimePickerProps {
   value: string;
@@ -170,7 +171,10 @@ export function ClockTimePicker({
         title="Elegir hora con reloj"
         aria-label="Abrir selector de reloj"
       >
-        🕒 Reloj
+        <span className="icon-inline">
+          <IconClock size={14} />
+          Reloj
+        </span>
       </button>
 
       {open && (

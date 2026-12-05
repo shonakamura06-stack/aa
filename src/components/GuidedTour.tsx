@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
+import { IconLock } from './Icons';
 
 interface GuidedTourProps {
   open: boolean;
@@ -223,7 +224,14 @@ function StepMiniDemo({ demo, isTouch }: { demo: TourStep['demo']; isTouch: bool
         <div className="tour-bring-col" style={{ position: 'relative' }}>
           <strong>Quién trae qué</strong>
           <span className={`tour-bring-row ${claimed ? 'is-claimed' : ''}`}>
-            {claimed ? '🔒 Soda · Tú' : '○ Soda · Libre'}
+            {claimed ? (
+              <span className="icon-inline">
+                <IconLock size={11} />
+                Soda · Tú
+              </span>
+            ) : (
+              '○ Soda · Libre'
+            )}
           </span>
           {claimed && (
             <span className="tour-demo-pointer is-pill">

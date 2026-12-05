@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { addDaysISO, todayISODate, WEEKDAY_LABELS } from '../lib/calendar';
+import { IconCompass, IconFlame, IconGift, IconLock, IconSport } from './Icons';
 import { createJunte } from '../lib/api';
 import { formatMoneyCents } from '../lib/expenses';
 import { friendlyErrorMessage } from '../lib/security';
@@ -42,7 +43,7 @@ const JUNTE_TEMPLATES: {
 }[] = [
   {
     id: 'churrasco',
-    label: '🔥 Churrasco',
+    label: 'Churrasco',
     title: 'Churrasco con el grupo',
     timeHint: 'Desde las 12:30',
     weekdays: [5, 6, 0],
@@ -56,7 +57,7 @@ const JUNTE_TEMPLATES: {
   },
   {
     id: 'futbol',
-    label: '⚽ Fútbol / Deporte',
+    label: 'Fútbol / Deporte',
     title: 'Partido de fútbol 7',
     timeHint: 'Desde las 20:00',
     weekdays: [1, 2, 3, 4, 5],
@@ -68,7 +69,7 @@ const JUNTE_TEMPLATES: {
   },
   {
     id: 'cena',
-    label: '🎂 Cumple / Cena',
+    label: 'Cumple / Cena',
     title: 'Cena de cumpleaños',
     timeHint: 'Desde las 20:30',
     weekdays: [4, 5, 6],
@@ -80,7 +81,7 @@ const JUNTE_TEMPLATES: {
   },
   {
     id: 'escapada',
-    label: '🏕️ Escapada',
+    label: 'Escapada',
     title: 'Escapada de fin de semana',
     timeHint: 'Salida por la mañana',
     weekdays: [5, 6, 0],
@@ -312,7 +313,13 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
                         setBringItems(tpl.bring);
                       }}
                     >
-                      {tpl.label}
+                      <span className="icon-inline">
+                        {tpl.id === 'churrasco' && <IconFlame size={13} />}
+                        {tpl.id === 'futbol' && <IconSport size={13} />}
+                        {tpl.id === 'cena' && <IconGift size={13} />}
+                        {tpl.id === 'escapada' && <IconCompass size={13} />}
+                        {tpl.label}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -418,7 +425,7 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                  <span aria-hidden="true" style={{ fontSize: 15 }}>🔒</span>
+                  <IconLock size={15} style={{ marginTop: 2 }} />
                   <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', lineHeight: 1.45 }}>
                     <strong style={{ color: 'var(--ink-primary)' }}>
                       Ubicación privada y segura:

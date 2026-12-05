@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { IconNote, WeatherGlyph } from './Icons';
 import {
   buildMonthMatrix,
   formatMonthHeading,
@@ -435,7 +436,7 @@ export function CalendarGrid({
                   className="day-weather"
                   title={`${weather.label} (${weather.minTemp}°/${weather.maxTemp}°)${weatherPlace ? ` · ${weatherPlace}` : ''}`}
                 >
-                  {weather.icon} {weather.maxTemp}°
+                  <WeatherGlyph kind={weather.icon} size={11} /> {weather.maxTemp}°
                 </span>
               )}
 
@@ -454,7 +455,7 @@ export function CalendarGrid({
                     <span className="day-emoji-row">
                       {reasons.slice(0, 4).map((r, idx) => (
                         <span key={`${r.userId}-${idx}`} className="day-emoji-pill">
-                          {r.emoji || '📝'}
+                          {r.emoji || <IconNote size={11} />}
                         </span>
                       ))}
                       {reasons.length > 4 && (

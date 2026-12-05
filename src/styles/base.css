@@ -75,6 +75,27 @@ p {
   fill: var(--bm-muted);
 }
 
+.ui-icon {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+  color: var(--ink-muted);
+}
+
+.btn-primary .ui-icon,
+.btn-ok .ui-icon,
+.btn-accent .ui-icon,
+.btn-danger .ui-icon,
+.mobile-tab-btn.is-active .ui-icon {
+  color: currentColor;
+}
+
+.icon-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 /* Focus rings */
 :focus-visible {
   outline: 2px solid var(--border-focus);

@@ -189,59 +189,43 @@ export function buildFullEventWhatsAppSummary(input: {
     claimers: string[];
   }>;
 }): string {
-  const { junte, shareUrl, formattedDate, goingNames, everyoneItems, sharedItems } = input;
-  const lines: string[] = [];
+  const { junte, shareUrl, formattedDate, everyoneItems } = input;
+  const blocks: string[] = [];
 
-  lines.push(`*${junte.title}*`);
+  blocks.push(`*${junte.title}*`);
+
+  const details: string[] = [];
   if (junte.confirmed_date && formattedDate) {
-    const timePart = junte.confirmed_time || junte.time_hint;
-    lines.push(`📅 ${formattedDate}${timePart ? ` · ${timePart}` : ''}`);
-  } else if (junte.time_hint) {
-    lines.push(`🕒 Horario tentativo: ${junte.time_hint}`);
+    details.push(`*Fecha:* ${formattedDate}`);
   }
-
-  if (junte.location_hint) lines.push(`📍 Lugar: ${junte.location_hint}`);
-  if (junte.location_address) lines.push(`🏠 Dirección: ${junte.location_address}`);
+  const timeText = junte.confirmed_time || junte.time_hint;
+  if (timeText) {
+    details.push(`*Hora:* ${timeText}`);
+  }
+  if (junte.location_hint || junte.location_address) {
+    const place = [junte.location_hint, junte.location_address].filter(Boolean).join(' — ');
+    details.push(`*Lugar:* ${place}`);
+  }
   if (junte.location_url?.startsWith('https://')) {
-    lines.push(`🗺️ Mapa: ${junte.location_url}`);
+    details.push(`*Ubicación:* ${junte.location_url}`);
   }
-  if (junte.confirmed_note) lines.push(`📝 ${junte.confirmed_note}`);
-
-  if (goingNames.length > 0) {
-    lines.push(`\n✅ Confirman (${goingNames.length}): ${goingNames.join(', ')}`);
+  if (details.length > 0) {
+    blocks.push(details.join('\n'));
   }
 
   if (everyoneItems.length > 0) {
-    lines.push(`\n*${junte.bring_everyone_title || 'Para todos (cada uno trae lo suyo)'}:*`);
-    for (const item of everyoneItems) {
+    const listLines = everyoneItems.map((item) => {
       const qty = item.quantity ? ` (${item.quantity})` : '';
-      const miss =
-        item.missingNames.length > 0
-          ? ` — faltan: ${item.missingNames.join(', ')}`
-          : ' — ¡todos listos!';
-      lines.push(`• ${item.label}${qty}${miss}`);
-    }
-  }
-
-  if (sharedItems.length > 0) {
-    lines.push(`\n*${junte.bring_title || 'Quién trae qué'}:*`);
-    for (const item of sharedItems) {
-      const qty = item.quantity ? ` (${item.quantity})` : '';
-      const status =
-        item.claimers.length >= item.maxClaims
-          ? `✓ ${item.claimers.join(', ')}`
-          : item.claimers.length > 0
-            ? `${item.claimers.join(', ')} (faltan ${item.maxClaims - item.claimers.length})`
-            : `❗ FALTA (${item.maxClaims} ${item.maxClaims === 1 ? 'persona' : 'personas'})`;
-      lines.push(`• ${item.label}${qty}: ${status}`);
-    }
+      return `- ${item.label}${qty}`;
+    });
+    blocks.push(`*No te olvides de llevar (para todos):*\n${listLines.join('\n')}`);
   }
 
   if (shareUrl) {
-    lines.push(`\n🔗 Abrir en Junte: ${shareUrl}`);
+    blocks.push(`*Mira todos los detalles, quién trae qué y la vaquita aquí:*\n${shareUrl}`);
   }
 
-  return lines.join('\n');
+  return blocks.join('\n\n');
 }
 
 export function buildWhatsAppShareText(

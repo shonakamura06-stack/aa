@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { IconLock, IconWallet } from './Icons';
 import {
   addBringItem,
   addBringItemsBulk,
@@ -792,7 +793,7 @@ export function BringChecklistPanel({
                         style={{ opacity: lockedForMe ? 0.85 : 1, cursor: lockedForMe ? 'default' : 'pointer' }}
                       >
                         <span className={`bring-box ${myCheck ? 'is-checked' : ''}`}>
-                          {myCheck ? '✓' : isFull ? '🔒' : ''}
+                          {myCheck ? '✓' : isFull ? <IconLock size={12} /> : ''}
                         </span>
                         <span style={{ minWidth: 0 }}>
                           <span className="bring-label" style={{ display: 'block' }}>
@@ -907,7 +908,10 @@ export function BringChecklistPanel({
                             setVaquitaCurrency(item.estimated_currency ?? 'BOB');
                           }}
                         >
-                          💸 Pasar a Vaquita
+                          <span className="icon-inline">
+                            <IconWallet size={13} />
+                            Pasar a Vaquita
+                          </span>
                         </button>
                         <button
                           type="button"

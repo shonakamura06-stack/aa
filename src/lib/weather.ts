@@ -3,13 +3,13 @@ import type { DailyWeather } from '../types';
 const weatherCache = new Map<string, Map<string, DailyWeather>>();
 
 function mapWmoCode(code: number): { icon: string; label: string } {
-  if (code === 0) return { icon: '☀', label: 'Despejado' };
-  if (code <= 3) return { icon: '⛅', label: 'Parcialmente nublado' };
-  if (code <= 48) return { icon: '🌫', label: 'Neblina' };
-  if (code <= 67) return { icon: '🌧', label: 'Lluvia' };
-  if (code <= 77) return { icon: '❄', label: 'Nieve' };
-  if (code <= 82) return { icon: '🌦', label: 'Chubascos' };
-  return { icon: '⛈', label: 'Tormenta' };
+  if (code === 0) return { icon: 'sun', label: 'Despejado' };
+  if (code <= 3) return { icon: 'partly-cloudy', label: 'Parcialmente nublado' };
+  if (code <= 48) return { icon: 'fog', label: 'Neblina' };
+  if (code <= 67) return { icon: 'rain', label: 'Lluvia' };
+  if (code <= 77) return { icon: 'snow', label: 'Nieve' };
+  if (code <= 82) return { icon: 'showers', label: 'Chubascos' };
+  return { icon: 'storm', label: 'Tormenta' };
 }
 
 function extractCityCandidate(locationHint: string): string | null {

@@ -10,16 +10,29 @@ export function BrandMark({ size = 26 }: { size?: number }) {
       aria-hidden="true"
       className="brand-mark-svg"
     >
-      <rect width="64" height="64" rx="16" className="bm-bg" />
-      <rect x="14" y="16" width="36" height="34" rx="8" className="bm-stroke" strokeWidth="3.2" />
-      <path d="M14 25H50" className="bm-stroke" strokeWidth="2.6" />
-      <rect x="21" y="11" width="4" height="9" rx="2" className="bm-fg" />
-      <rect x="39" y="11" width="4" height="9" rx="2" className="bm-fg" />
-      <rect x="21" y="31" width="6" height="6" rx="2" fill="#22C55E" />
-      <rect x="30" y="31" width="6" height="6" rx="2" fill="#3B82F6" />
-      <rect x="39" y="31" width="6" height="6" rx="2" className="bm-muted" />
-      <rect x="21" y="40" width="6" height="6" rx="2" className="bm-muted" />
-      <rect x="30" y="40" width="15" height="6" rx="2" className="bm-fg" />
+      {/* Minimal monochrome slate/graphite calendar tile */}
+      <rect width="64" height="64" rx="15" className="bm-bg" />
+      <rect
+        x="15"
+        y="17"
+        width="34"
+        height="32"
+        rx="7"
+        className="bm-stroke"
+        strokeWidth="2.8"
+      />
+      <path d="M15 26H49" className="bm-stroke" strokeWidth="2.4" />
+      <path
+        d="M24 12.5V19.5M40 12.5V19.5"
+        className="bm-stroke"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+      />
+      {/* Subtle monochrome grid dots + confirmed check bar */}
+      <circle cx="24" cy="34" r="2.2" className="bm-muted" />
+      <circle cx="32" cy="34" r="2.2" className="bm-muted" />
+      <circle cx="40" cy="34" r="2.2" className="bm-fg" />
+      <rect x="22" y="40.5" width="20" height="3.2" rx="1.6" className="bm-fg" />
     </svg>
   );
 }

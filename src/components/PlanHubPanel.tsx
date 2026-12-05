@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { IconPin } from './Icons';
 import {
   addJunteExpense,
   addJunteNote,
@@ -757,8 +758,13 @@ export function PlanHubPanel({
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: 8 }}>
-                      <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
-                        {note.is_pinned ? '📌 Fijado · ' : ''}
+                      <span className="icon-inline" style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+                        {note.is_pinned && (
+                          <>
+                            <IconPin size={12} />
+                            <span>Fijado ·</span>
+                          </>
+                        )}
                         {memberName(note.author_id)} · {formatRelativeTime(note.created_at)}
                       </span>
                       <div style={{ display: 'flex', gap: 4 }}>

@@ -18,6 +18,7 @@ import { applyTheme, getInitialTheme, type ThemeMode } from './lib/theme';
 import type { AvatarTone, JunteListItem, JuntePreview, Profile } from './types';
 import { AuthView } from './components/AuthView';
 import { Avatar, BrandMark } from './components/BrandMark';
+import { IconMoon, IconSun } from './components/Icons';
 import { CreateJunteModal } from './components/CreateJunteModal';
 import { DashboardView } from './components/DashboardView';
 import { InviteLandingView } from './components/InviteLandingView';
@@ -785,7 +786,7 @@ export function App() {
               aria-label={theme === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro'}
               title={theme === 'light' ? 'Modo oscuro' : 'Modo claro'}
             >
-              {theme === 'light' ? '☾' : '☀'}
+              {theme === 'light' ? <IconMoon size={16} /> : <IconSun size={16} />}
             </button>
 
             {session && profile && (

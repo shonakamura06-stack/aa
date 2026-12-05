@@ -48,6 +48,16 @@ import { BringChecklistPanel } from './BringChecklistPanel';
 import { CalendarGrid } from './CalendarGrid';
 import { ConfirmDateModal } from './ConfirmDateModal';
 import { GuidedTour } from './GuidedTour';
+import {
+  IconCalendar,
+  IconCheckSquare,
+  IconClock,
+  IconEdit,
+  IconLayers,
+  IconMapPin,
+  IconSettings,
+  IconUsers,
+} from './Icons';
 import { ReasonModal } from './ReasonModal';
 
 const TOUR_STORAGE_KEY = 'junte_guided_tour_v1_seen';
@@ -1197,8 +1207,9 @@ export function JunteWorkspaceView({
                 {junte.location_hint || 'Lugar por confirmar'}
               </span>
               {junte.location_address && (
-                <span style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-                  🏠 {junte.location_address}
+                <span className="icon-inline" style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
+                  <IconMapPin size={13} />
+                  <span>{junte.location_address}</span>
                 </span>
               )}
               <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
@@ -1240,7 +1251,10 @@ export function JunteWorkspaceView({
                   className={`btn btn-sm ${myRsvp?.status === 'late' ? 'btn-accent' : 'btn-secondary'}`}
                   onClick={() => handleRsvp('late')}
                 >
-                  ⏱ Tarde ({rsvpLateCount})
+                  <span className="icon-inline">
+                    <IconClock size={13} />
+                    Tarde ({rsvpLateCount})
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -1811,7 +1825,7 @@ export function JunteWorkspaceView({
           className={`mobile-tab-btn ${mobileSection === 'calendar' ? 'is-active' : ''}`}
           onClick={() => setMobileSection('calendar')}
         >
-          <span aria-hidden="true">📅</span>
+          <IconCalendar size={18} />
           <span>Evento</span>
         </button>
         <button
@@ -1822,7 +1836,7 @@ export function JunteWorkspaceView({
             bringSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }}
         >
-          <span aria-hidden="true">✓</span>
+          <IconCheckSquare size={18} />
           <span>Llevar ({bringItems.length})</span>
         </button>
         <button
@@ -1830,7 +1844,7 @@ export function JunteWorkspaceView({
           className={`mobile-tab-btn ${mobileSection === 'plan' ? 'is-active' : ''}`}
           onClick={() => setMobileSection('plan')}
         >
-          <span aria-hidden="true">⚡</span>
+          <IconLayers size={18} />
           <span>Plan</span>
         </button>
         <button
@@ -1838,7 +1852,7 @@ export function JunteWorkspaceView({
           className={`mobile-tab-btn ${mobileSection === 'group' ? 'is-active' : ''}`}
           onClick={() => setMobileSection('group')}
         >
-          <span aria-hidden="true">👥</span>
+          <IconUsers size={18} />
           <span>Grupo</span>
         </button>
         {isOwner && (
@@ -1847,7 +1861,7 @@ export function JunteWorkspaceView({
             className={`mobile-tab-btn ${mobileSection === 'settings' ? 'is-active' : ''}`}
             onClick={() => setMobileSection('settings')}
           >
-            <span aria-hidden="true">⚙</span>
+            <IconSettings size={18} />
             <span>Ajustes</span>
           </button>
         )}
@@ -1901,7 +1915,10 @@ export function JunteWorkspaceView({
                     openReasonFor(selectedDate);
                   }}
                 >
-                  ✎ Voto / nota / emoji
+                  <span className="icon-inline">
+                    <IconEdit size={13} />
+                    Voto / nota / emoji
+                  </span>
                 </button>
               )}
               {isOwner && selectedSummary.selectable && junte.confirmed_date !== selectedDate && (
