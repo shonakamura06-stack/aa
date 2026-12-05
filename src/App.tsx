@@ -735,6 +735,10 @@ export function App() {
             void refreshProfileAndJuntes(session.user.id);
             navigate('/');
           }}
+          onOpenJunte={(newId) => {
+            void refreshProfileAndJuntes(session.user.id);
+            navigate(`/junte/${newId}`);
+          }}
           onToast={addToast}
         />
       );

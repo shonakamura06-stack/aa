@@ -42,6 +42,11 @@ export function OwnerSettingsPanel({
   const [allowMemberShareInvite, setAllowMemberShareInvite] = useState(
     junte.allow_member_share_invite,
   );
+  const [allowMemberBringItems, setAllowMemberBringItems] = useState(
+    junte.allow_member_bring_items ?? true,
+  );
+  const [locationUrl, setLocationUrl] = useState(junte.location_url ?? '');
+  const [photosUrl, setPhotosUrl] = useState(junte.photos_url ?? '');
   const [timeMode, setTimeMode] = useState<TimeMode>(junte.time_mode ?? 'full_day');
   const [quorumMode, setQuorumMode] = useState<QuorumMode>(junte.quorum_mode ?? 'strict');
   const [quorumValue, setQuorumValue] = useState<number>(junte.quorum_value ?? 1);
@@ -70,6 +75,9 @@ export function OwnerSettingsPanel({
     setAllowDoubleClickReason(junte.allow_double_click_reason);
     setVotingLocked(junte.voting_locked);
     setAllowMemberShareInvite(junte.allow_member_share_invite);
+    setAllowMemberBringItems(junte.allow_member_bring_items ?? true);
+    setLocationUrl(junte.location_url ?? '');
+    setPhotosUrl(junte.photos_url ?? '');
     setTimeMode(junte.time_mode ?? 'full_day');
     setQuorumMode(junte.quorum_mode ?? 'strict');
     setQuorumValue(junte.quorum_value ?? 1);
@@ -105,6 +113,9 @@ export function OwnerSettingsPanel({
         allow_double_click_reason: allowDoubleClickReason,
         voting_locked: votingLocked,
         allow_member_share_invite: allowMemberShareInvite,
+        allow_member_bring_items: allowMemberBringItems,
+        location_url: locationUrl.trim(),
+        photos_url: photosUrl.trim(),
         time_mode: timeMode,
         quorum_mode: quorumMode,
         quorum_value: quorumMode === 'strict' ? 1 : quorumValue,
@@ -388,6 +399,27 @@ export function OwnerSettingsPanel({
 
         <div className="switch-row">
           <div>
+            <div className="switch-title">Lista “Qué llevar” colaborativa</div>
+            <div className="switch-desc">
+              Permite que todos los integrantes agreguen nuevos elementos a la lista.
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={allowMemberBringItems}
+            className="switch"
+            onClick={() => {
+              setAllowMemberBringItems((v) => !v);
+              setIsDirty(true);
+            }}
+          >
+            <span className="switch-thumb" />
+          </button>
+        </div>
+
+        <div className="switch-row">
+          <div>
             <div className="switch-title">Cerrar votación</div>
             <div className="switch-desc">Congela los votos actuales para evitar más cambios.</div>
           </div>
@@ -405,6 +437,40 @@ export function OwnerSettingsPanel({
           </button>
         </div>
       </div>
+
+      <label className="field">
+        <span className="field-label">
+          Enlace de mapa <span className="field-hint">(https:// Google Maps, Waze, etc.)</span>
+        </span>
+        <input
+          className="input"
+          type="url"
+          maxLength={300}
+          value={locationUrl}
+          onChange={(e) => {
+            setLocationUrl(e.target.value);
+            setIsDirty(true);
+          }}
+          placeholder="https://maps.google.com/..."
+        />
+      </label>
+
+      <label className="field">
+        <span className="field-label">
+          Álbum de fotos post-junte <span className="field-hint">(https:// opcional)</span>
+        </span>
+        <input
+          className="input"
+          type="url"
+          maxLength={300}
+          value={photosUrl}
+          onChange={(e) => {
+            setPhotosUrl(e.target.value);
+            setIsDirty(true);
+          }}
+          placeholder="https://photos.app.goo.gl/..."
+        />
+      </label>
 
       {error && <div className="alert alert-danger">{error}</div>}
 

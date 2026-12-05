@@ -12,6 +12,7 @@ import {
 } from '../lib/calendar';
 import {
   bulkUpsertJunteVotes,
+  duplicateJunte,
   fetchJunteWorkspace,
   kickJunteMember,
   leaveJunte,
@@ -19,6 +20,7 @@ import {
   setConfirmedDate,
   setMemberRequired,
   subscribeToJunteRealtime,
+  upsertJunteRsvp,
   upsertJunteVote,
   type JunteWorkspaceData,
 } from '../lib/api';
@@ -31,12 +33,20 @@ import {
   isAccessLostError,
 } from '../lib/security';
 import { fetchForecastForLocation } from '../lib/weather';
-import type { CalendarClickMode, DailyWeather, JunteVote, TimeSlot, VoteStatus } from '../types';
+import type {
+  CalendarClickMode,
+  DailyWeather,
+  JunteVote,
+  RsvpStatus,
+  TimeSlot,
+  VoteStatus,
+} from '../types';
 import { Avatar } from './BrandMark';
 import { BringChecklistPanel } from './BringChecklistPanel';
 import { CalendarGrid } from './CalendarGrid';
 import { ConfirmDateModal } from './ConfirmDateModal';
 import { OwnerSettingsPanel } from './OwnerSettingsPanel';
+import { PlanHubPanel } from './PlanHubPanel';
 import { ReasonModal } from './ReasonModal';
 
 const ShareConfirmedModal = lazy(() =>
@@ -48,11 +58,12 @@ interface JunteWorkspaceViewProps {
   currentUserId: string;
   profileVersion: number;
   onBack: () => void;
+  onOpenJunte?: (junteId: string) => void;
   onToast: (msg: string, tone?: 'default' | 'ok' | 'danger') => void;
 }
 
-type DesktopTab = 'detail' | 'top' | 'bring' | 'group' | 'settings';
-type MobileSection = 'calendar' | 'top' | 'bring' | 'group' | 'settings';
+type DesktopTab = 'detail' | 'top' | 'bring' | 'plan' | 'group' | 'settings';
+type MobileSection = 'calendar' | 'top' | 'bring' | 'plan' | 'group' | 'settings';
 
 function describeActivity(action: string, actorName: string, targetDate: string | null, detail: string): string {
   const datePart = targetDate ? ` (${formatShortDate(targetDate)})` : '';
@@ -93,6 +104,7 @@ export function JunteWorkspaceView({
   currentUserId,
   profileVersion,
   onBack,
+  onOpenJunte,
   onToast,
 }: JunteWorkspaceViewProps) {
   const [data, setData] = useState<JunteWorkspaceData | null>(null);
@@ -420,7 +432,20 @@ export function JunteWorkspaceView({
     );
   }
 
-  const { junte, members, activity, bringItems, bringChecks } = data;
+  const {
+    junte,
+    members,
+    activity,
+    bringItems,
+    bringChecks,
+    rsvps,
+    polls,
+    pollOptions,
+    pollVotes,
+    expenses,
+    tasks,
+    notes,
+  } = data;
   const isOwner = junte.owner_id === currentUserId;
   const isDeadlineExpired = Boolean(
     junte.voting_deadline && new Date(junte.voting_deadline).getTime() < Date.now(),
@@ -428,6 +453,51 @@ export function JunteWorkspaceView({
   const effectiveVotingLocked = junte.voting_locked || isDeadlineExpired;
   const selectedSummary = selectedDate ? daySummaries.get(selectedDate) ?? null : null;
   const googleCalUrl = buildGoogleCalendarUrl(junte);
+  const safeLocationUrl = junte.location_url?.startsWith('https://') ? junte.location_url : '';
+  const safePhotosUrl = junte.photos_url?.startsWith('https://') ? junte.photos_url : '';
+  const mapsSearchUrl = safeLocationUrl
+    ? safeLocationUrl
+    : junte.location_hint
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(junte.location_hint)}`
+      : '';
+  const wazeSearchUrl = junte.location_hint
+    ? `https://waze.com/ul?q=${encodeURIComponent(junte.location_hint)}`
+    : '';
+  const myRsvp = rsvps.find((r) => r.user_id === currentUserId) ?? null;
+  const rsvpGoingCount = rsvps.filter((r) => r.status === 'going').length;
+  const rsvpLateCount = rsvps.filter((r) => r.status === 'late').length;
+  const rsvpNotGoingCount = rsvps.filter((r) => r.status === 'not_going').length;
+
+  async function handleRsvp(status: RsvpStatus) {
+    try {
+      const saved = await upsertJunteRsvp(junte.id, status, '');
+      setData((prev) => {
+        if (!prev) return prev;
+        const others = prev.rsvps.filter((r) => r.user_id !== currentUserId);
+        return { ...prev, rsvps: [...others, saved] };
+      });
+      onToast(
+        status === 'going'
+          ? 'Asistencia confirmada'
+          : status === 'late'
+            ? 'Marcado: llegas un poco tarde'
+            : 'Marcado: no podrás asistir',
+        'ok',
+      );
+    } catch (err) {
+      onToast(friendlyErrorMessage(err), 'danger');
+    }
+  }
+
+  async function handleDuplicateJunte() {
+    try {
+      const copy = await duplicateJunte(junte.id);
+      onToast('Junte duplicado listo para votar', 'ok');
+      if (onOpenJunte) onOpenJunte(copy.id);
+    } catch (err) {
+      onToast(friendlyErrorMessage(err), 'danger');
+    }
+  }
 
   async function saveVote(dateISO: string, status: VoteStatus, reason = '') {
     try {
@@ -732,6 +802,36 @@ export function JunteWorkspaceView({
             </span>
             {junte.time_hint && <span>· {junte.time_hint}</span>}
             {junte.location_hint && <span>· {junte.location_hint}</span>}
+            {mapsSearchUrl && (
+              <a
+                href={mapsSearchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: 'var(--accent-brand)', fontWeight: 500 }}
+              >
+                · Mapa ↗
+              </a>
+            )}
+            {wazeSearchUrl && (
+              <a
+                href={wazeSearchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: 'var(--ink-secondary)' }}
+              >
+                · Waze ↗
+              </a>
+            )}
+            {safePhotosUrl && (
+              <a
+                href={safePhotosUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: 'var(--accent-brand)', fontWeight: 500 }}
+              >
+                · Fotos ↗
+              </a>
+            )}
           </div>
           {junte.description && (
             <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', maxWidth: '68ch' }}>
@@ -755,6 +855,14 @@ export function JunteWorkspaceView({
               </button>
             </>
           )}
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={handleDuplicateJunte}
+            title="Crear una nueva copia de este junte con la misma configuración y lista"
+          >
+            Duplicar
+          </button>
           {junte.confirmed_date && (
             <button
               type="button"
@@ -782,6 +890,30 @@ export function JunteWorkspaceView({
                 {junte.confirmed_note}
               </span>
             )}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8, alignItems: 'center' }}>
+              <span style={{ fontSize: 12, fontWeight: 600, opacity: 0.9 }}>Tu asistencia:</span>
+              <button
+                type="button"
+                className={`btn btn-sm ${myRsvp?.status === 'going' ? 'btn-ok' : 'btn-secondary'}`}
+                onClick={() => handleRsvp('going')}
+              >
+                ✓ Voy ({rsvpGoingCount})
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${myRsvp?.status === 'late' ? 'btn-accent' : 'btn-secondary'}`}
+                onClick={() => handleRsvp('late')}
+              >
+                ⏱ Llego tarde ({rsvpLateCount})
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${myRsvp?.status === 'not_going' ? 'btn-danger' : 'btn-secondary'}`}
+                onClick={() => handleRsvp('not_going')}
+              >
+                ✕ No voy ({rsvpNotGoingCount})
+              </button>
+            </div>
           </div>
           <div className="confirmed-banner-actions">
             {googleCalUrl && (
@@ -927,6 +1059,15 @@ export function JunteWorkspaceView({
               onClick={() => setDesktopTab('bring')}
             >
               Llevar ({bringItems.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={desktopTab === 'plan'}
+              className={`side-tab-btn ${desktopTab === 'plan' ? 'is-active' : ''}`}
+              onClick={() => setDesktopTab('plan')}
+            >
+              Plan
             </button>
             <button
               type="button"
@@ -1154,10 +1295,28 @@ export function JunteWorkspaceView({
             <BringChecklistPanel
               junteId={junte.id}
               isOwner={isOwner}
+              allowMemberBringItems={junte.allow_member_bring_items ?? true}
               currentUserId={currentUserId}
               items={bringItems}
               checks={bringChecks}
               members={members}
+              onRefresh={() => loadWorkspace(true)}
+              onToast={onToast}
+            />
+          )}
+
+          {activeSidePanel === 'plan' && (
+            <PlanHubPanel
+              junteId={junte.id}
+              isOwner={isOwner}
+              currentUserId={currentUserId}
+              members={members}
+              polls={polls}
+              pollOptions={pollOptions}
+              pollVotes={pollVotes}
+              expenses={expenses}
+              tasks={tasks}
+              notes={notes}
               onRefresh={() => loadWorkspace(true)}
               onToast={onToast}
             />
@@ -1306,6 +1465,14 @@ export function JunteWorkspaceView({
         >
           <span aria-hidden="true">✓</span>
           <span>Llevar</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-tab-btn ${mobileSection === 'plan' ? 'is-active' : ''}`}
+          onClick={() => setMobileSection('plan')}
+        >
+          <span aria-hidden="true">⚡</span>
+          <span>Plan</span>
         </button>
         <button
           type="button"

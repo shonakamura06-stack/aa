@@ -23,6 +23,67 @@ const QUICK_BRING_SUGGESTIONS = [
   'Parlante',
 ];
 
+const JUNTE_TEMPLATES: {
+  id: string;
+  label: string;
+  title: string;
+  timeHint: string;
+  weekdays: number[];
+  bring: BringItemDraft[];
+}[] = [
+  {
+    id: 'churrasco',
+    label: '🔥 Churrasco',
+    title: 'Churrasco con el grupo',
+    timeHint: 'Desde las 12:30',
+    weekdays: [5, 6, 0],
+    bring: [
+      { label: 'Carbón', note: '' },
+      { label: 'Hielo', note: '' },
+      { label: 'Bebidas', note: '' },
+      { label: 'Ensalada', note: '' },
+      { label: 'Pan y chorizos', note: '' },
+    ],
+  },
+  {
+    id: 'futbol',
+    label: '⚽ Fútbol / Deporte',
+    title: 'Partido de fútbol 7',
+    timeHint: 'Desde las 20:00',
+    weekdays: [1, 2, 3, 4, 5],
+    bring: [
+      { label: 'Pelota', note: '' },
+      { label: 'Chalecos', note: '' },
+      { label: 'Agua / Hidratación', note: '' },
+    ],
+  },
+  {
+    id: 'cena',
+    label: '🎂 Cumple / Cena',
+    title: 'Cena de cumpleaños',
+    timeHint: 'Desde las 20:30',
+    weekdays: [4, 5, 6],
+    bring: [
+      { label: 'Torta', note: '' },
+      { label: 'Bebidas', note: '' },
+      { label: 'Velitas', note: '' },
+    ],
+  },
+  {
+    id: 'escapada',
+    label: '🏕️ Escapada',
+    title: 'Escapada de fin de semana',
+    timeHint: 'Salida por la mañana',
+    weekdays: [5, 6, 0],
+    bring: [
+      { label: 'Conservadora + hielo', note: '' },
+      { label: 'Botiquín', note: '' },
+      { label: 'Parlante', note: '' },
+      { label: 'Snacks para el camino', note: '' },
+    ],
+  },
+];
+
 export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) {
   const today = todayISODate();
   const [tab, setTab] = useState<CreateTab>('plan');
@@ -179,6 +240,29 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
 
           {tab === 'plan' && (
             <>
+              <div className="field">
+                <span className="field-label">
+                  Plantillas rápidas <span className="field-hint">(1 clic)</span>
+                </span>
+                <div className="drp-presets">
+                  {JUNTE_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      className="drp-preset-btn"
+                      onClick={() => {
+                        setTitle(tpl.title);
+                        setTimeHint(tpl.timeHint);
+                        setAllowedWeekdays(tpl.weekdays);
+                        setBringItems(tpl.bring);
+                      }}
+                    >
+                      {tpl.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <label className="field">
                 <span className="field-label">Nombre del encuentro</span>
                 <input

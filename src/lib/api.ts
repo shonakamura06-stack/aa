@@ -4,16 +4,25 @@ import { supabase } from './supabase';
 import type {
   AvatarTone,
   BringItemDraft,
+  ExpenseCurrency,
   Junte,
   JunteActivity,
   JunteBringCheck,
   JunteBringItem,
+  JunteExpense,
   JunteListItem,
   JunteMember,
+  JunteNote,
+  JuntePoll,
+  JuntePollOption,
+  JuntePollVote,
   JuntePreview,
+  JunteRsvp,
+  JunteTask,
   JunteVote,
   Profile,
   QuorumMode,
+  RsvpStatus,
   SupportCategory,
   TimeMode,
   TimeSlot,
@@ -21,7 +30,7 @@ import type {
 } from '../types';
 
 const JUNTE_PUBLIC_COLUMNS =
-  'id, owner_id, title, description, time_hint, location_hint, allow_member_share_invite, date_range_start, date_range_end, allowed_weekdays, red_on_any_unavailable, require_reason_on_unavailable, allow_double_click_reason, voting_locked, time_mode, quorum_mode, quorum_value, voting_deadline, confirmed_date, confirmed_time, confirmed_note, created_at, updated_at';
+  'id, owner_id, title, description, time_hint, location_hint, location_url, photos_url, allow_member_share_invite, allow_member_bring_items, date_range_start, date_range_end, allowed_weekdays, red_on_any_unavailable, require_reason_on_unavailable, allow_double_click_reason, voting_locked, time_mode, quorum_mode, quorum_value, voting_deadline, confirmed_date, confirmed_time, confirmed_note, created_at, updated_at';
 
 export const IS_GOOGLE_AUTH_ENABLED =
   String(import.meta.env.VITE_ENABLE_GOOGLE_AUTH ?? '').toLowerCase() === 'true';
@@ -57,6 +66,9 @@ export interface UpdateJunteSettingsInput {
   allow_double_click_reason: boolean;
   voting_locked: boolean;
   allow_member_share_invite: boolean;
+  allow_member_bring_items?: boolean;
+  location_url?: string;
+  photos_url?: string;
   time_mode?: TimeMode;
   quorum_mode?: QuorumMode;
   quorum_value?: number;
@@ -70,6 +82,13 @@ export interface JunteWorkspaceData {
   activity: JunteActivity[];
   bringItems: JunteBringItem[];
   bringChecks: JunteBringCheck[];
+  rsvps: JunteRsvp[];
+  polls: JuntePoll[];
+  pollOptions: JuntePollOption[];
+  pollVotes: JuntePollVote[];
+  expenses: JunteExpense[];
+  tasks: JunteTask[];
+  notes: JunteNote[];
 }
 
 export async function getCurrentSession(): Promise<Session | null> {
@@ -320,36 +339,78 @@ export async function joinJunteByCode(code: string): Promise<string> {
 }
 
 export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspaceData> {
-  const [junteRes, inviteCodeRes, membersRes, votesRes, activityRes, bringItemsRes, bringChecksRes] =
-    await Promise.all([
-      supabase.from('juntes').select(JUNTE_PUBLIC_COLUMNS).eq('id', junteId).single(),
-      supabase.rpc('get_junte_invite_code', { p_junte_id: junteId }),
-      supabase
-        .from('junte_members')
-        .select(
-          'junte_id, user_id, role, is_required, joined_at, profile:junte_profiles(id, display_name, avatar_tone)',
-        )
-        .eq('junte_id', junteId)
-        .order('joined_at', { ascending: true }),
-      supabase
-        .from('junte_votes')
-        .select('*')
-        .eq('junte_id', junteId)
-        .order('vote_date', { ascending: true }),
-      supabase
-        .from('junte_activity')
-        .select('*')
-        .eq('junte_id', junteId)
-        .order('created_at', { ascending: false })
-        .limit(35),
-      supabase
-        .from('junte_bring_items')
-        .select('*')
-        .eq('junte_id', junteId)
-        .order('sort_order', { ascending: true })
-        .order('created_at', { ascending: true }),
-      supabase.from('junte_bring_checks').select('*').eq('junte_id', junteId),
-    ]);
+  const [
+    junteRes,
+    inviteCodeRes,
+    membersRes,
+    votesRes,
+    activityRes,
+    bringItemsRes,
+    bringChecksRes,
+    rsvpsRes,
+    pollsRes,
+    pollOptionsRes,
+    pollVotesRes,
+    expensesRes,
+    tasksRes,
+    notesRes,
+  ] = await Promise.all([
+    supabase.from('juntes').select(JUNTE_PUBLIC_COLUMNS).eq('id', junteId).single(),
+    supabase.rpc('get_junte_invite_code', { p_junte_id: junteId }),
+    supabase
+      .from('junte_members')
+      .select(
+        'junte_id, user_id, role, is_required, joined_at, profile:junte_profiles(id, display_name, avatar_tone)',
+      )
+      .eq('junte_id', junteId)
+      .order('joined_at', { ascending: true }),
+    supabase
+      .from('junte_votes')
+      .select('*')
+      .eq('junte_id', junteId)
+      .order('vote_date', { ascending: true }),
+    supabase
+      .from('junte_activity')
+      .select('*')
+      .eq('junte_id', junteId)
+      .order('created_at', { ascending: false })
+      .limit(35),
+    supabase
+      .from('junte_bring_items')
+      .select('*')
+      .eq('junte_id', junteId)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true }),
+    supabase.from('junte_bring_checks').select('*').eq('junte_id', junteId),
+    supabase.from('junte_rsvps').select('*').eq('junte_id', junteId),
+    supabase
+      .from('junte_polls')
+      .select('*')
+      .eq('junte_id', junteId)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('junte_poll_options')
+      .select('*')
+      .eq('junte_id', junteId)
+      .order('sort_order', { ascending: true }),
+    supabase.from('junte_poll_votes').select('*').eq('junte_id', junteId),
+    supabase
+      .from('junte_expenses')
+      .select('*')
+      .eq('junte_id', junteId)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('junte_tasks')
+      .select('*')
+      .eq('junte_id', junteId)
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('junte_notes')
+      .select('*')
+      .eq('junte_id', junteId)
+      .order('is_pinned', { ascending: false })
+      .order('created_at', { ascending: false }),
+  ]);
 
   if (junteRes.error) throw junteRes.error;
   if (membersRes.error) throw membersRes.error;
@@ -386,6 +447,13 @@ export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspa
     activity: (activityRes.data ?? []) as JunteActivity[],
     bringItems: (bringItemsRes.data ?? []) as JunteBringItem[],
     bringChecks: (bringChecksRes.data ?? []) as JunteBringCheck[],
+    rsvps: (rsvpsRes.data ?? []) as JunteRsvp[],
+    polls: (pollsRes.data ?? []) as JuntePoll[],
+    pollOptions: (pollOptionsRes.data ?? []) as JuntePollOption[],
+    pollVotes: (pollVotesRes.data ?? []) as JuntePollVote[],
+    expenses: (expensesRes.data ?? []) as JunteExpense[],
+    tasks: (tasksRes.data ?? []) as JunteTask[],
+    notes: (notesRes.data ?? []) as JunteNote[],
   };
 }
 
@@ -393,11 +461,13 @@ export async function addBringItem(
   junteId: string,
   label: string,
   note = '',
+  quantity = '',
 ): Promise<JunteBringItem> {
   const { data, error } = await supabase.rpc('add_bring_item', {
     p_junte_id: junteId,
     p_label: label,
     p_note: note,
+    p_quantity: quantity,
   });
   if (error) throw error;
   return data as JunteBringItem;
@@ -407,11 +477,13 @@ export async function updateBringItem(
   itemId: string,
   label: string,
   note = '',
+  quantity = '',
 ): Promise<JunteBringItem> {
   const { data, error } = await supabase.rpc('update_bring_item', {
     p_item_id: itemId,
     p_label: label,
     p_note: note,
+    p_quantity: quantity,
   });
   if (error) throw error;
   return data as JunteBringItem;
@@ -427,12 +499,149 @@ export async function deleteBringItem(itemId: string): Promise<boolean> {
 
 export async function toggleBringCheck(
   itemId: string,
+  claimNote = '',
 ): Promise<{ item_id: string; junte_id: string; user_id: string; checked: boolean }> {
   const { data, error } = await supabase.rpc('toggle_bring_check', {
     p_item_id: itemId,
+    p_claim_note: claimNote,
   });
   if (error) throw error;
   return data as { item_id: string; junte_id: string; user_id: string; checked: boolean };
+}
+
+export async function duplicateJunte(junteId: string, newTitle?: string): Promise<Junte> {
+  const { data, error } = await supabase.rpc('duplicate_junte', {
+    p_junte_id: junteId,
+    p_new_title: newTitle ?? null,
+  });
+  if (error) throw error;
+  return data as Junte;
+}
+
+export async function upsertJunteRsvp(
+  junteId: string,
+  status: RsvpStatus,
+  etaNote = '',
+): Promise<JunteRsvp> {
+  const { data, error } = await supabase.rpc('upsert_junte_rsvp', {
+    p_junte_id: junteId,
+    p_status: status,
+    p_eta_note: etaNote,
+  });
+  if (error) throw error;
+  return data as JunteRsvp;
+}
+
+export async function createJuntePoll(
+  junteId: string,
+  question: string,
+  options: string[],
+  allowMultiple = false,
+): Promise<JuntePoll> {
+  const { data, error } = await supabase.rpc('create_junte_poll', {
+    p_junte_id: junteId,
+    p_question: question,
+    p_options: options,
+    p_allow_multiple: allowMultiple,
+  });
+  if (error) throw error;
+  return data as JuntePoll;
+}
+
+export async function togglePollVote(optionId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('toggle_poll_vote', { p_option_id: optionId });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function closeJuntePoll(pollId: string, closed: boolean): Promise<boolean> {
+  const { data, error } = await supabase.rpc('close_junte_poll', {
+    p_poll_id: pollId,
+    p_closed: closed,
+  });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function deleteJuntePoll(pollId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('delete_junte_poll', { p_poll_id: pollId });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function addJunteExpense(input: {
+  junteId: string;
+  title: string;
+  amountCents: number;
+  currency: ExpenseCurrency;
+  paidBy?: string;
+  splitBetween?: string[];
+}): Promise<JunteExpense> {
+  const { data, error } = await supabase.rpc('add_junte_expense', {
+    p_junte_id: input.junteId,
+    p_title: input.title,
+    p_amount_cents: input.amountCents,
+    p_currency: input.currency,
+    p_paid_by: input.paidBy ?? null,
+    p_split_between: input.splitBetween ?? null,
+  });
+  if (error) throw error;
+  return data as JunteExpense;
+}
+
+export async function deleteJunteExpense(expenseId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('delete_junte_expense', {
+    p_expense_id: expenseId,
+  });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function addJunteTask(
+  junteId: string,
+  title: string,
+  assigneeId?: string | null,
+): Promise<JunteTask> {
+  const { data, error } = await supabase.rpc('add_junte_task', {
+    p_junte_id: junteId,
+    p_title: title,
+    p_assignee_id: assigneeId ?? null,
+  });
+  if (error) throw error;
+  return data as JunteTask;
+}
+
+export async function toggleJunteTask(taskId: string): Promise<JunteTask> {
+  const { data, error } = await supabase.rpc('toggle_junte_task', { p_task_id: taskId });
+  if (error) throw error;
+  return data as JunteTask;
+}
+
+export async function deleteJunteTask(taskId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('delete_junte_task', { p_task_id: taskId });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function addJunteNote(junteId: string, body: string): Promise<JunteNote> {
+  const { data, error } = await supabase.rpc('add_junte_note', {
+    p_junte_id: junteId,
+    p_body: body,
+  });
+  if (error) throw error;
+  return data as JunteNote;
+}
+
+export async function togglePinJunteNote(noteId: string): Promise<JunteNote> {
+  const { data, error } = await supabase.rpc('toggle_pin_junte_note', { p_note_id: noteId });
+  if (error) throw error;
+  return data as JunteNote;
+}
+
+export async function deleteJunteNote(noteId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('delete_junte_note', { p_note_id: noteId });
+  if (error) throw error;
+  return Boolean(data);
 }
 
 export async function upsertJunteVote(
@@ -521,6 +730,9 @@ export async function updateJunteSettings(
     p_quorum_mode: input.quorum_mode ?? 'strict',
     p_quorum_value: input.quorum_value ?? 1,
     p_voting_deadline: input.voting_deadline ?? null,
+    p_allow_member_bring_items: input.allow_member_bring_items ?? true,
+    p_location_url: input.location_url ?? '',
+    p_photos_url: input.photos_url ?? '',
   });
   if (error) throw error;
   return data as Junte;
@@ -626,6 +838,36 @@ export function subscribeToJunteRealtime(
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_bring_checks', filter: `junte_id=eq.${junteId}` },
+      handlers.onReload,
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'junte_rsvps', filter: `junte_id=eq.${junteId}` },
+      handlers.onReload,
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'junte_polls', filter: `junte_id=eq.${junteId}` },
+      handlers.onReload,
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'junte_poll_votes', filter: `junte_id=eq.${junteId}` },
+      handlers.onReload,
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'junte_expenses', filter: `junte_id=eq.${junteId}` },
+      handlers.onReload,
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'junte_tasks', filter: `junte_id=eq.${junteId}` },
+      handlers.onReload,
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'junte_notes', filter: `junte_id=eq.${junteId}` },
       handlers.onReload,
     )
     .on(

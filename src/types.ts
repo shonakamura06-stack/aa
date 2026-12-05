@@ -19,8 +19,11 @@ export interface Junte {
   description: string;
   time_hint: string;
   location_hint: string;
+  location_url: string;
+  photos_url: string;
   invite_code: string | null;
   allow_member_share_invite: boolean;
+  allow_member_bring_items: boolean;
   date_range_start: string; // YYYY-MM-DD
   date_range_end: string;   // YYYY-MM-DD
   allowed_weekdays: number[]; // 0=Dom .. 6=Sab
@@ -72,6 +75,7 @@ export interface JunteBringItem {
   junte_id: string;
   label: string;
   note: string;
+  quantity: string;
   sort_order: number;
   created_by: string | null;
   created_at: string;
@@ -82,7 +86,77 @@ export interface JunteBringCheck {
   item_id: string;
   junte_id: string;
   user_id: string;
+  claim_note: string;
   checked_at: string;
+}
+
+export type RsvpStatus = 'going' | 'late' | 'not_going';
+
+export interface JunteRsvp {
+  junte_id: string;
+  user_id: string;
+  status: RsvpStatus;
+  eta_note: string;
+  updated_at: string;
+}
+
+export interface JuntePoll {
+  id: string;
+  junte_id: string;
+  question: string;
+  allow_multiple: boolean;
+  is_closed: boolean;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface JuntePollOption {
+  id: string;
+  poll_id: string;
+  junte_id: string;
+  label: string;
+  sort_order: number;
+}
+
+export interface JuntePollVote {
+  poll_id: string;
+  option_id: string;
+  junte_id: string;
+  user_id: string;
+  created_at: string;
+}
+
+export type ExpenseCurrency = 'BOB' | 'USD' | 'ARS' | 'CLP' | 'PEN' | 'MXN' | 'EUR';
+
+export interface JunteExpense {
+  id: string;
+  junte_id: string;
+  paid_by: string;
+  title: string;
+  amount_cents: number;
+  currency: ExpenseCurrency;
+  split_between: string[];
+  created_at: string;
+}
+
+export interface JunteTask {
+  id: string;
+  junte_id: string;
+  title: string;
+  assignee_id: string | null;
+  is_done: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JunteNote {
+  id: string;
+  junte_id: string;
+  author_id: string | null;
+  body: string;
+  is_pinned: boolean;
+  created_at: string;
 }
 
 export type ActivityAction =
