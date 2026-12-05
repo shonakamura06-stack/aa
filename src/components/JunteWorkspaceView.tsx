@@ -156,6 +156,7 @@ export function JunteWorkspaceView({
   const [calendarSideTab, setCalendarSideTab] = useState<CalendarSideTab>('detail');
   const [mobileCalendarView, setMobileCalendarView] = useState<'month' | 'top'>('month');
   const [confirmedDetailsOpen, setConfirmedDetailsOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [onlineMembers, setOnlineMembers] = useState<OnlineMember[]>([]);
 
   const switchTab = useCallback((tab: WorkspaceTab) => {
@@ -1062,42 +1063,67 @@ export function JunteWorkspaceView({
               </button>
             </>
           )}
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => {
-              switchTab('calendar');
-              setTourOpen(true);
-            }}
-            title="Ver guía interactiva rápida"
-          >
-            ¿Cómo se usa?
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={handleCopyFullWhatsAppSummary}
-            title="Copiar resumen armado para pegar en el chat"
-          >
-            Resumen
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={handleDuplicateJunte}
-            title="Crear una nueva copia de este junte con la misma configuración y lista"
-          >
-            Duplicar
-          </button>
-          {junte.confirmed_date && (
+          <div className="popover-wrap">
             <button
               type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => setShareModalOpen(true)}
+              className="btn btn-ghost btn-sm"
+              aria-expanded={moreMenuOpen}
+              onClick={() => setMoreMenuOpen((v) => !v)}
             >
-              Tarjeta PNG
+              Más ▾
             </button>
-          )}
+            {moreMenuOpen && (
+              <div className="popover-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    handleCopyFullWhatsAppSummary();
+                  }}
+                >
+                  Copiar resumen para WhatsApp
+                </button>
+                {junte.confirmed_date && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="popover-item"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      setShareModalOpen(true);
+                    }}
+                  >
+                    Descargar tarjeta PNG
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    switchTab('calendar');
+                    setTourOpen(true);
+                  }}
+                >
+                  Ver guía rápida (¿Cómo se usa?)
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    handleDuplicateJunte();
+                  }}
+                >
+                  Duplicar este junte
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -1116,6 +1142,7 @@ export function JunteWorkspaceView({
         <button
           type="button"
           role="tab"
+          data-tour="bring-tab"
           aria-selected={activeTab === 'bring'}
           className={`ws-tab-btn ${activeTab === 'bring' ? 'is-active' : ''}`}
           onClick={() => switchTab('bring')}
@@ -1344,7 +1371,7 @@ export function JunteWorkspaceView({
             </div>
           ) : (
             topCandidate && (
-              <div className="winning-banner winning-banner-compact" aria-label="Mejor fecha actual">
+              <div className="winning-banner winning-banner-compact ws-mobile-only-banner" aria-label="Mejor fecha actual">
                 <div className="winning-banner-inline">
                   <span className="winning-banner-title">
                     {topCandidate.meetsQuorum ? '★ Quórum: ' : 'Mejor opción: '}
@@ -1445,6 +1472,46 @@ export function JunteWorkspaceView({
             </div>
 
             <aside className={`side-panel ${mobileCalendarView === 'top' ? '' : 'ws-mobile-hidden'}`}>
+              {!isConfirmed && topCandidate && (
+                <div className="side-top-pick" aria-label="Mejor opción actual">
+                  <div className="side-top-pick-info">
+                    <span className="section-kicker">
+                      {topCandidate.meetsQuorum ? '★ Quórum alcanzado' : 'Mejor opción actual'}
+                    </span>
+                    <strong style={{ fontSize: 14, textTransform: 'capitalize' }}>
+                      {formatLongDate(topCandidate.date)}
+                    </strong>
+                    <span className="tabular-nums" style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                      {topCandidate.availableVotes.length} pueden
+                      {topCandidate.maybeVotes.length > 0
+                        ? ` · ${topCandidate.maybeVotes.length} tal vez`
+                        : ''}
+                      {topCandidate.unavailableVotes.length > 0
+                        ? ` · ${topCandidate.unavailableVotes.length} no`
+                        : ' · sin bloqueos'}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => jumpToDate(topCandidate.date)}
+                    >
+                      Ver
+                    </button>
+                    {isOwner && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => setConfirmModalDate(topCandidate.date)}
+                      >
+                        Confirmar
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div className="desktop-side-tabs" role="tablist" aria-label="Inspector del calendario">
                 <button
                   type="button"

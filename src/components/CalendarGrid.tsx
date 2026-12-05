@@ -68,6 +68,7 @@ export function CalendarGrid({
   const [today, setToday] = useState(() => todayISODate());
   const [dragDates, setDragDates] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const dragActiveRef = useRef(false);
   const dragDatesRef = useRef<string[]>([]);
@@ -287,6 +288,65 @@ export function CalendarGrid({
             Detalle
           </button>
         </div>
+
+        {!votingLocked && (
+          <div className="popover-wrap" data-tour="bulk-bar">
+            <button
+              type="button"
+              className={`btn btn-secondary btn-sm ${shortcutsOpen ? 'is-open' : ''}`}
+              disabled={bulkBusy}
+              aria-expanded={shortcutsOpen}
+              onClick={() => setShortcutsOpen((v) => !v)}
+            >
+              Atajos ▾
+            </button>
+            {shortcutsOpen && (
+              <div className="popover-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  disabled={bulkBusy}
+                  onClick={() => {
+                    setShortcutsOpen(false);
+                    runShortcut('saturdays');
+                  }}
+                >
+                  ✓ Todos los sábados del mes
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  disabled={bulkBusy}
+                  onClick={() => {
+                    setShortcutsOpen(false);
+                    runShortcut('weekends');
+                  }}
+                >
+                  ✓ Todos los fines de semana
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item is-danger"
+                  disabled={bulkBusy}
+                  onClick={() => {
+                    setShortcutsOpen(false);
+                    runShortcut('clear');
+                  }}
+                >
+                  Limpiar mis votos del mes
+                </button>
+                {canDragPaint && (
+                  <div className="popover-hint">
+                    Tip: arrastra sobre varios días para pintar rápido.
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {timeMode === 'slots' && (
@@ -306,41 +366,6 @@ export function CalendarGrid({
               {slot.label}
             </button>
           ))}
-        </div>
-      )}
-
-      {!votingLocked && (
-        <div className="bulk-bar" data-tour="bulk-bar">
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-            <span className="field-hint">Atajos:</span>
-            <button
-              type="button"
-              className="drp-preset-btn"
-              disabled={bulkBusy}
-              onClick={() => runShortcut('saturdays')}
-            >
-              ✓ Sábados del mes
-            </button>
-            <button
-              type="button"
-              className="drp-preset-btn"
-              disabled={bulkBusy}
-              onClick={() => runShortcut('weekends')}
-            >
-              ✓ Fines de semana
-            </button>
-            <button
-              type="button"
-              className="drp-preset-btn"
-              disabled={bulkBusy}
-              onClick={() => runShortcut('clear')}
-            >
-              Limpiar mes
-            </button>
-          </div>
-          {canDragPaint && (
-            <span className="field-hint">Arrastra sobre varios días para pintar</span>
-          )}
         </div>
       )}
 

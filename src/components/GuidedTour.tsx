@@ -33,7 +33,7 @@ const TOUR_STEPS: TourStep[] = [
     id: 'shortcuts',
     selector: '[data-tour="bulk-bar"]',
     title: '3. Atajos rápidos del mes',
-    body: '¿Puedes todos los sábados o fines de semana? Marca todo el mes de golpe con un solo toque o límpialo al instante.',
+    body: 'Toca el botón “Atajos” en la barra del calendario para marcar todos los sábados o fines de semana del mes de golpe, o limpiarlo en un toque.',
     demo: 'shortcuts',
   },
   {
@@ -45,9 +45,9 @@ const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'bring',
-    selector: '[data-tour="bring-canvas"]',
-    title: '5. Qué llevar en 2 columnas',
-    body: 'Izquierda “Para todos” (cada uno marca lo suyo y se ve quién falta). Derecha “¿Quién trae qué?” (quien pica primero se queda el cupo y puede pasarlo a la Vaquita).',
+    selector: '[data-tour="bring-tab"]',
+    title: '5. Pestaña “Llevar” en 2 columnas',
+    body: 'Abre la pestaña “Llevar” para organizar qué lleva cada uno: izquierda “Para todos” y derecha “¿Quién trae qué?” con bloqueo de cupo y pase a la Vaquita.',
     demo: 'bring',
   },
 ];
@@ -268,46 +268,29 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
   useLayoutEffect(() => {
     if (!open || !step) return;
 
-    function updatePosition(shouldScroll: boolean) {
+    function measure() {
       const target = document.querySelector(step.selector) as HTMLElement | null;
       if (!target) {
         setRect(null);
         return;
       }
-      if (shouldScroll) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const r = target.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        setRect(r);
+      } else {
+        setRect(null);
       }
-      const measure = () => {
-        const r = target.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0) {
-          setRect(r);
-        } else {
-          setRect(null);
-        }
-      };
-      measure();
-      const t1 = window.setTimeout(measure, 320);
-      const t2 = window.setTimeout(measure, 650);
-      return () => {
-        window.clearTimeout(t1);
-        window.clearTimeout(t2);
-      };
     }
 
-    const cleanupTimers = updatePosition(true);
-    const onResizeOrScroll = () => {
-      const target = document.querySelector(step.selector) as HTMLElement | null;
-      if (!target) return;
-      const r = target.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) setRect(r);
-    };
-    window.addEventListener('resize', onResizeOrScroll);
-    window.addEventListener('scroll', onResizeOrScroll, true);
+    measure();
+    const t1 = window.setTimeout(measure, 120);
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
 
     return () => {
-      if (cleanupTimers) cleanupTimers();
-      window.removeEventListener('resize', onResizeOrScroll);
-      window.removeEventListener('scroll', onResizeOrScroll, true);
+      window.clearTimeout(t1);
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
     };
   }, [open, stepIndex, step]);
 
@@ -329,36 +312,15 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
   if (!open || !step) return null;
 
   const isLast = stepIndex === TOUR_STEPS.length - 1;
-
-  // Smart rectangular bubble placement so it never overlaps the spotlight target
   const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
   const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1024;
-  const bubbleMaxW = Math.min(370, viewportW - 24);
-  let bubbleTop = Math.max(16, viewportH / 2 - 150);
-  let bubbleLeft = Math.max(12, (viewportW - bubbleMaxW) / 2);
-
-  if (rect) {
-    const spaceBelow = viewportH - rect.bottom;
-    const spaceAbove = rect.top;
-    if (spaceBelow >= 270) {
-      bubbleTop = Math.min(viewportH - 280, rect.bottom + 14);
-    } else if (spaceAbove >= 270) {
-      bubbleTop = Math.max(14, rect.top - 280);
-    } else {
-      bubbleTop = Math.max(14, viewportH - 290);
-    }
-    bubbleLeft = Math.max(
-      12,
-      Math.min(viewportW - bubbleMaxW - 12, rect.left + rect.width / 2 - bubbleMaxW / 2),
-    );
-  }
 
   return (
     <div className="tour-overlay" role="dialog" aria-modal="true" aria-label="Guía rápida de Junte">
       {/* Click outside closes */}
       <div className="tour-backdrop-click" onClick={onClose} />
 
-      {/* Glowing spotlight cutout around the live target */}
+      {/* Spotlight highlight around the live target */}
       {rect && (
         <div
           className="tour-spotlight"
@@ -371,15 +333,8 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
         />
       )}
 
-      {/* Rectangular game-style tutorial bubble */}
-      <div
-        className="tour-bubble"
-        style={{
-          top: bubbleTop,
-          left: bubbleLeft,
-          width: bubbleMaxW,
-        }}
-      >
+      {/* Always centered inside viewport so navigation buttons are never clipped */}
+      <div className="tour-bubble">
         <div className="tour-bubble-head">
           <span className="badge badge-brand tabular-nums">
             Guía · {stepIndex + 1}/{TOUR_STEPS.length}
