@@ -1,5 +1,13 @@
-import { useRef } from 'react';
-import { Check, ChevronLeft, ChevronRight, MessageSquareText, X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  MessageSquareText,
+  Star,
+  X,
+} from 'lucide-react';
 import {
   computeDaySummary,
   formatFullDateEs,
@@ -15,6 +23,7 @@ interface CalendarGridProps {
   votesByDate: Map<string, JunteVote[]>;
   currentUserId: string;
   totalMembers: number;
+  todayISO?: string;
   viewYear: number;
   viewMonth: number;
   canPrevMonth: boolean;
@@ -34,6 +43,7 @@ export function CalendarGrid({
   votesByDate,
   currentUserId,
   totalMembers,
+  todayISO: todayISOProp,
   viewYear,
   viewMonth,
   canPrevMonth,
@@ -47,9 +57,19 @@ export function CalendarGrid({
   onSingleClickAction,
   onDoubleClickDate,
 }: CalendarGridProps) {
-  const todayISO = getTodayISO();
+  const todayISO = todayISOProp || getTodayISO();
   const cells = getMonthGrid(viewYear, viewMonth);
-  const clickTimerRef = useRef<{ iso: string; timer: number } | null>(null);
+  const clickTimerRef = useRef<{ iso: string; timer: number; flush: () => void } | null>(null);
+
+  // Clean up any pending click timer on unmount
+  useEffect(() => {
+    return () => {
+      if (clickTimerRef.current) {
+        window.clearTimeout(clickTimerRef.current.timer);
+        clickTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const handleCellClick = (summary: DaySummary) => {
     if (!summary.selectable) {
@@ -59,15 +79,29 @@ export function CalendarGrid({
 
     onSelectDate(summary.date);
 
-    // If double-click reason is disabled or voting is locked, handle immediately
-    if (!junte.allow_double_click_reason || junte.voting_locked || clickMode === 'inspect') {
-      if (clickMode !== 'inspect' && !junte.voting_locked) {
-        onSingleClickAction(summary);
-      }
+    // If voting is locked or inspecting, never schedule a vote
+    if (junte.voting_locked || clickMode === 'inspect') {
       return;
     }
 
-    // Disambiguate single-click vote vs double-click reason dialog cleanly (210ms)
+    // In rapid marking modes ('available' / 'unavailable') or when double-click reason is off,
+    // fire immediately with 0ms delay so rapid multi-day tapping is instant and never drops votes!
+    if (
+      !junte.allow_double_click_reason ||
+      clickMode === 'available' ||
+      clickMode === 'unavailable'
+    ) {
+      if (clickTimerRef.current) {
+        const pending = clickTimerRef.current;
+        window.clearTimeout(pending.timer);
+        clickTimerRef.current = null;
+        pending.flush();
+      }
+      onSingleClickAction(summary);
+      return;
+    }
+
+    // In 'cycle' mode with double-click enabled: disambiguate same-day double click
     if (clickTimerRef.current && clickTimerRef.current.iso === summary.date) {
       window.clearTimeout(clickTimerRef.current.timer);
       clickTimerRef.current = null;
@@ -75,17 +109,21 @@ export function CalendarGrid({
       return;
     }
 
+    // If user rapidly clicked a DIFFERENT day within 210ms, flush the previous day's vote instead of dropping it!
     if (clickTimerRef.current) {
-      window.clearTimeout(clickTimerRef.current.timer);
+      const pending = clickTimerRef.current;
+      window.clearTimeout(pending.timer);
       clickTimerRef.current = null;
+      pending.flush();
     }
 
+    const flush = () => onSingleClickAction(summary);
     const timer = window.setTimeout(() => {
       clickTimerRef.current = null;
-      onSingleClickAction(summary);
+      flush();
     }, 210);
 
-    clickTimerRef.current = { iso: summary.date, timer };
+    clickTimerRef.current = { iso: summary.date, timer, flush };
   };
 
   return (
@@ -126,17 +164,17 @@ export function CalendarGrid({
             type="button"
             className={`mode-btn ${clickMode === 'available' ? 'is-active-go' : ''}`}
             onClick={() => onChangeClickMode('available')}
-            title="Marca rápido los días que puedes en verde"
+            title="Marca al instante los días que puedes (✓)"
           >
-            Puedo
+            ✓ Puedo
           </button>
           <button
             type="button"
             className={`mode-btn ${clickMode === 'unavailable' ? 'is-active-block' : ''}`}
             onClick={() => onChangeClickMode('unavailable')}
-            title="Marca rápido los días que no puedes en rojo"
+            title="Marca al instante los días que no puedes (✕)"
           >
-            No puedo
+            ✕ No puedo
           </button>
           <button
             type="button"
@@ -153,28 +191,32 @@ export function CalendarGrid({
         <div className="legend-items">
           <span className="legend-item">
             <span className="legend-swatch legend-swatch-go" aria-hidden="true" />
-            Pueden
+            ✓ Pueden
           </span>
           <span className="legend-item">
             <span className="legend-swatch legend-swatch-block" aria-hidden="true" />
-            {junte.red_on_any_unavailable ? 'Alguien no puede' : 'Nadie puede'}
+            ✕ {junte.red_on_any_unavailable ? 'Alguien no puede' : 'Nadie puede'}
           </span>
           {!junte.red_on_any_unavailable && (
             <span className="legend-item">
               <span className="legend-swatch legend-swatch-warn" aria-hidden="true" />
-              Parcial
+              ! Parcial
             </span>
           )}
           {junte.confirmed_date && (
             <span className="legend-item">
               <span className="legend-swatch legend-swatch-confirmed" aria-hidden="true" />
-              Fijado
+              ★ Fijado
             </span>
           )}
         </div>
 
         {junte.allow_double_click_reason && !junte.voting_locked && (
-          <span className="calendar-hint">Doble clic en un día = anotar motivo</span>
+          <span className="calendar-hint">
+            {clickMode === 'cycle'
+              ? 'Doble clic o botón Motivo = explicar causa'
+              : 'Toque rápido activo · usa el botón Motivo para notas'}
+          </span>
         )}
       </div>
 
@@ -224,7 +266,7 @@ export function CalendarGrid({
                       ? `En verde: ${summary.availableVotes.length} pueden`
                       : summary.visualState === 'noted'
                         ? 'Tiene un aviso del grupo'
-                        : 'Sin votos';
+                        : 'Sin votos aún';
 
           return (
             <button
@@ -249,9 +291,9 @@ export function CalendarGrid({
                     }`}
                     title={
                       summary.myVote.status === 'available'
-                        ? 'Tu voto: Puedo'
+                        ? 'Tu voto: Puedo (✓)'
                         : summary.myVote.status === 'unavailable'
-                          ? 'Tu voto: No puedo'
+                          ? 'Tu voto: No puedo (✕)'
                           : 'Tu nota en este día'
                     }
                   />
@@ -260,7 +302,17 @@ export function CalendarGrid({
 
               <div className="cal-cell-body">
                 {summary.visualState === 'confirmed' && (
-                  <span className="cal-confirmed-tag">Fijado</span>
+                  <span className="cal-confirmed-tag">
+                    <Star size={9} strokeWidth={2.4} style={{ marginRight: 2, verticalAlign: '-1px' }} />
+                    Fijado
+                  </span>
+                )}
+
+                {summary.visualState === 'conflict' && (
+                  <span className="cal-conflict-tag" title="Conflicto parcial">
+                    <AlertTriangle size={9} strokeWidth={2.3} />
+                    Parcial
+                  </span>
                 )}
 
                 {(summary.availableVotes.length > 0 ||

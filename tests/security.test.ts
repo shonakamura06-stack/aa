@@ -5,6 +5,7 @@ import {
   escapeIcsText,
   extractInviteCode,
   friendlyErrorMessage,
+  isAccessLostError,
   isValidInviteCode,
   sanitizeText,
 } from '../src/lib/security';
@@ -86,6 +87,12 @@ describe('Security & Anti-Hack Defenses', () => {
     expect(friendlyErrorMessage(new Error('LIMIT_REACHED: Máximo 60 cosas recomendadas.'))).toBe(
       'Máximo 60 cosas recomendadas.',
     );
+    expect(
+      friendlyErrorMessage(new Error('new row violates check constraint "chk_confirmed_date_in_range"')),
+    ).toContain('fecha confirmada queda fuera del nuevo rango');
+    expect(isAccessLostError({ code: 'PGRST116', message: 'The result contains 0 rows' })).toBe(true);
+    expect(isAccessLostError({ code: '42501', message: 'permission denied' })).toBe(true);
+    expect(isAccessLostError(new Error('NetworkError failed to fetch'))).toBe(false);
   });
 
   it('formats confirmed WhatsApp message including bring checklist and closing message', () => {

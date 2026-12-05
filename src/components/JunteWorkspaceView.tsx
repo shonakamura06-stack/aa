@@ -36,6 +36,7 @@ import {
   buildInviteUrl,
   buildWhatsAppShareText,
   friendlyErrorMessage,
+  isAccessLostError,
 } from '../lib/security';
 import {
   addBringItem,
@@ -119,6 +120,9 @@ export function JunteWorkspaceView({
   const [mobileSection, setMobileSection] = useState<MobileSection>('calendar');
   const [monthIdx, setMonthIdx] = useState(0);
   const [showShareModal, setShowShareModal] = useState(false);
+  const [todayISO, setTodayISO] = useState<string>(() => getTodayISO());
+  const [confirmKickId, setConfirmKickId] = useState<string | null>(null);
+  const [confirmLeave, setConfirmLeave] = useState(false);
 
   const [reasonModalState, setReasonModalState] = useState<{
     isoDate: string;
@@ -128,21 +132,59 @@ export function JunteWorkspaceView({
 
   const calendarSectionRef = useRef<HTMLDivElement | null>(null);
   const refreshTimerRef = useRef<number | null>(null);
+  const kickedHandledRef = useRef(false);
+
+  // Keep todayISO fresh if the tab stays open past midnight
+  useEffect(() => {
+    const syncToday = () => {
+      const next = getTodayISO();
+      setTodayISO((prev) => (prev === next ? prev : next));
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncToday();
+    };
+    window.addEventListener('focus', syncToday);
+    document.addEventListener('visibilitychange', onVisibility);
+    const interval = window.setInterval(syncToday, 60_000);
+    return () => {
+      window.removeEventListener('focus', syncToday);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(interval);
+    };
+  }, []);
 
   const loadWorkspace = useCallback(
     async (silent = false) => {
       if (!silent) setLoading(true);
       try {
         const ws = await fetchJunteWorkspace(junteId);
+        // If current user is no longer in members (e.g. kicked in real time), exit cleanly
+        const stillMember = ws.members.some((m) => m.user_id === currentUserId);
+        if (!stillMember) {
+          if (!kickedHandledRef.current) {
+            kickedHandledRef.current = true;
+            onNotify('Ya no eres parte de este junte.', true);
+            onBack();
+          }
+          return;
+        }
         setData(ws);
         setError(null);
       } catch (err) {
+        if (silent && isAccessLostError(err)) {
+          if (!kickedHandledRef.current) {
+            kickedHandledRef.current = true;
+            onNotify('Ya no tienes acceso a este junte (fue eliminado o fuiste retirado).', true);
+            onBack();
+          }
+          return;
+        }
         if (!silent) setError(friendlyErrorMessage(err));
       } finally {
         if (!silent) setLoading(false);
       }
     },
-    [junteId],
+    [junteId, currentUserId, onBack, onNotify],
   );
 
   useEffect(() => {
@@ -185,23 +227,29 @@ export function JunteWorkspaceView({
 
   useEffect(() => {
     if (!junte || selectedDate) return;
-    const todayISO = getTodayISO();
     if (junte.confirmed_date) {
       setSelectedDate(junte.confirmed_date);
       return;
     }
     const candidateStart = junte.date_range_start > todayISO ? junte.date_range_start : todayISO;
     const startDate = parseISODate(candidateStart);
-    for (let offset = 0; offset < 45; offset++) {
+    const endDate = parseISODate(junte.date_range_end);
+    const maxSpan = Math.min(
+      366,
+      Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / 86_400_000) + 1),
+    );
+    for (let offset = 0; offset < maxSpan; offset++) {
       const d = new Date(startDate);
       d.setDate(startDate.getDate() + offset);
       const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       if (isDateSelectable(junte, iso, todayISO)) {
         setSelectedDate(iso);
-        break;
+        return;
       }
     }
-  }, [junte, selectedDate]);
+    // Always fall back to range start so the "Día" tab is never blank
+    setSelectedDate(junte.date_range_start);
+  }, [junte, selectedDate, todayISO]);
 
   const memberMap = useMemo(() => {
     const map = new Map<
@@ -242,20 +290,35 @@ export function JunteWorkspaceView({
       votesByDate.get(selectedDate) ?? [],
       currentUserId,
       members.length,
+      todayISO,
     );
-  }, [junte, selectedDate, votesByDate, currentUserId, members.length]);
+  }, [junte, selectedDate, votesByDate, currentUserId, members.length, todayISO]);
+
+  const pendingMembersForSelectedDay = useMemo(() => {
+    if (!selectedSummary) return [];
+    const votedIds = new Set([
+      ...selectedSummary.availableVotes.map((v) => v.user_id),
+      ...selectedSummary.unavailableVotes.map((v) => v.user_id),
+    ]);
+    return members.filter((m) => !votedIds.has(m.user_id));
+  }, [selectedSummary, members]);
 
   const bestDays = useMemo(() => {
     if (!junte) return [];
-    return computeBestDays(junte, votes);
-  }, [junte, votes]);
+    return computeBestDays(junte, votes, todayISO);
+  }, [junte, votes, todayISO]);
 
   const groupNotices = useMemo(() => {
-    const todayISO = getTodayISO();
+    if (!junte) return [];
     return votes
-      .filter((v) => v.reason.trim().length > 0 && v.vote_date >= todayISO)
+      .filter(
+        (v) =>
+          v.reason.trim().length > 0 &&
+          v.vote_date >= todayISO &&
+          isDateSelectable(junte, v.vote_date, todayISO),
+      )
       .sort((a, b) => a.vote_date.localeCompare(b.vote_date));
-  }, [votes]);
+  }, [junte, votes, todayISO]);
 
   const jumpToDate = (iso: string) => {
     setSelectedDate(iso);
@@ -333,23 +396,24 @@ export function JunteWorkspaceView({
   const handleSingleClickVote = (summary: DaySummary) => {
     if (!junte || junte.voting_locked) return;
     const currentStatus = summary.myVote?.status ?? null;
+    const existingReason = summary.myVote?.reason ?? '';
 
     if (clickMode === 'available') {
       if (currentStatus === 'available') void clearMyVote(summary.date);
-      else void applyVote(summary.date, 'available', '');
+      else void applyVote(summary.date, 'available', existingReason);
       return;
     }
 
     if (clickMode === 'unavailable') {
       if (currentStatus === 'unavailable') void clearMyVote(summary.date);
-      else void applyVote(summary.date, 'unavailable', summary.myVote?.reason ?? '');
+      else void applyVote(summary.date, 'unavailable', existingReason);
       return;
     }
 
     if (!currentStatus || currentStatus === 'note') {
-      void applyVote(summary.date, 'available', '');
+      void applyVote(summary.date, 'available', existingReason);
     } else if (currentStatus === 'available') {
-      void applyVote(summary.date, 'unavailable', '');
+      void applyVote(summary.date, 'unavailable', existingReason);
     } else {
       void clearMyVote(summary.date);
     }
@@ -771,6 +835,7 @@ export function JunteWorkspaceView({
             votesByDate={votesByDate}
             currentUserId={currentUserId}
             totalMembers={members.length}
+            todayISO={todayISO}
             viewYear={currentMonth.year}
             viewMonth={currentMonth.month}
             canPrevMonth={safeMonthIdx > 0}
@@ -794,7 +859,7 @@ export function JunteWorkspaceView({
               <div className="mobile-quick-day-top">
                 <strong>{formatFullDateEs(selectedSummary.date)}</strong>
                 <span className="font-mono" style={{ fontSize: '0.72rem', color: 'var(--ink-3)' }}>
-                  {selectedSummary.availableVotes.length}✓ · {selectedSummary.unavailableVotes.length}✕
+                  {selectedSummary.availableVotes.length}✓ · {selectedSummary.unavailableVotes.length}✕ · {pendingMembersForSelectedDay.length}?
                 </span>
               </div>
               {selectedSummary.selectable && !junte.voting_locked && (
@@ -802,7 +867,13 @@ export function JunteWorkspaceView({
                   <button
                     type="button"
                     className={`btn btn-sm btn-go ${selectedSummary.myVote?.status === 'available' ? 'is-active' : ''}`}
-                    onClick={() => void applyVote(selectedSummary.date, 'available', '')}
+                    onClick={() =>
+                      void applyVote(
+                        selectedSummary.date,
+                        'available',
+                        selectedSummary.myVote?.reason ?? '',
+                      )
+                    }
                   >
                     <Check size={13} />
                     Puedo
@@ -994,7 +1065,13 @@ export function JunteWorkspaceView({
                       <button
                         type="button"
                         className={`btn btn-sm btn-go ${selectedSummary.myVote?.status === 'available' ? 'is-active' : ''}`}
-                        onClick={() => void applyVote(selectedSummary.date, 'available', '')}
+                        onClick={() =>
+                          void applyVote(
+                            selectedSummary.date,
+                            'available',
+                            selectedSummary.myVote?.reason ?? '',
+                          )
+                        }
                       >
                         <Check size={14} />
                         Este día puedo
@@ -1134,6 +1211,22 @@ export function JunteWorkspaceView({
                   )}
                 </div>
 
+                {pendingMembersForSelectedDay.length > 0 && (
+                  <div className="voter-group">
+                    <div className="eyebrow">
+                      Sin respuesta aún ({pendingMembersForSelectedDay.length})
+                    </div>
+                    <div className="pending-chips">
+                      {pendingMembersForSelectedDay.map((m) => (
+                        <span key={m.user_id} className="pending-chip">
+                          {m.profile.display_name}
+                          {m.user_id === currentUserId ? ' (tú)' : ''}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {selectedSummary.noteVotes.length > 0 && (
                   <div className="voter-group">
                     <div className="eyebrow">Avisos del grupo</div>
@@ -1250,15 +1343,37 @@ export function JunteWorkspaceView({
                       </div>
 
                       {isOwner && m.role !== 'owner' && (
-                        <button
-                          type="button"
-                          className="btn-icon"
-                          title={`Retirar a ${m.profile.display_name}`}
-                          aria-label={`Retirar a ${m.profile.display_name}`}
-                          onClick={() => void handleKickMember(m.user_id, m.profile.display_name)}
-                        >
-                          <UserMinus size={14} />
-                        </button>
+                        confirmKickId === m.user_id ? (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <button
+                              type="button"
+                              className="btn btn-block is-active btn-sm"
+                              onClick={() => {
+                                setConfirmKickId(null);
+                                void handleKickMember(m.user_id, m.profile.display_name);
+                              }}
+                            >
+                              Retirar
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => setConfirmKickId(null)}
+                            >
+                              No
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn-icon"
+                            title={`Retirar a ${m.profile.display_name}`}
+                            aria-label={`Retirar a ${m.profile.display_name}`}
+                            onClick={() => setConfirmKickId(m.user_id)}
+                          >
+                            <UserMinus size={14} />
+                          </button>
+                        )
                       )}
                     </div>
                   ))}
@@ -1266,15 +1381,42 @@ export function JunteWorkspaceView({
 
                 {!isOwner && (
                   <div style={{ marginTop: 12 }}>
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      style={{ width: '100%' }}
-                      onClick={() => void handleLeaveJunte()}
-                    >
-                      <LogOut size={14} />
-                      Salir de este junte
-                    </button>
+                    {!confirmLeave ? (
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        style={{ width: '100%' }}
+                        onClick={() => setConfirmLeave(true)}
+                      >
+                        <LogOut size={14} />
+                        Salir de este junte
+                      </button>
+                    ) : (
+                      <div className="alert-bar" style={{ flexDirection: 'column', gap: 10 }}>
+                        <span>
+                          ¿Salir de este junte? Se borrarán tus votos y marcas de la lista &ldquo;Qué llevar&rdquo;.
+                        </span>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            className="btn btn-block is-active btn-sm"
+                            onClick={() => {
+                              setConfirmLeave(false);
+                              void handleLeaveJunte();
+                            }}
+                          >
+                            Sí, salir
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => setConfirmLeave(false)}
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 

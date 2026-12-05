@@ -353,6 +353,21 @@
   color: var(--ink-inverse);
 }
 
+.cal-conflict-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  align-self: flex-start;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
 .cal-reason-preview {
   font-size: 0.69rem;
   line-height: 1.25;

@@ -1,6 +1,7 @@
 import type { RealtimeChannel, Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import type {
+  AvatarTone,
   BringItemDraft,
   Junte,
   JunteActivity,
@@ -85,6 +86,31 @@ export async function signOut(): Promise<void> {
   if (error) throw error;
 }
 
+export async function sendPasswordResetEmail(email: string): Promise<void> {
+  const redirectTo = `${window.location.origin}/`;
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+    redirectTo,
+  });
+  if (error) throw error;
+}
+
+export async function updateMyPassword(newPassword: string): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) throw error;
+}
+
+export async function sendMagicLink(email: string, displayName?: string, redirectPath = '/'): Promise<void> {
+  const safePath = redirectPath.startsWith('/') ? redirectPath : '/';
+  const { error } = await supabase.auth.signInWithOtp({
+    email: email.trim().toLowerCase(),
+    options: {
+      emailRedirectTo: `${window.location.origin}${safePath}`,
+      data: displayName && displayName.trim().length >= 2 ? { display_name: displayName.trim() } : undefined,
+    },
+  });
+  if (error) throw error;
+}
+
 export async function fetchMyProfile(userId: string): Promise<Profile | null> {
   const { data, error } = await supabase
     .from('junte_profiles')
@@ -95,10 +121,14 @@ export async function fetchMyProfile(userId: string): Promise<Profile | null> {
   return data as Profile | null;
 }
 
-export async function updateMyDisplayName(userId: string, displayName: string): Promise<Profile> {
+export async function updateMyProfile(
+  userId: string,
+  displayName: string,
+  avatarTone: AvatarTone,
+): Promise<Profile> {
   const { data, error } = await supabase
     .from('junte_profiles')
-    .update({ display_name: displayName.trim() })
+    .update({ display_name: displayName.trim(), avatar_tone: avatarTone })
     .eq('id', userId)
     .select('*')
     .single();
@@ -333,24 +363,20 @@ export async function updateJunteSettings(
   junteId: string,
   input: UpdateJunteSettingsInput,
 ): Promise<Junte> {
-  const { data, error } = await supabase
-    .from('juntes')
-    .update({
-      title: input.title,
-      description: input.description,
-      time_hint: input.time_hint,
-      location_hint: input.location_hint,
-      date_range_start: input.date_range_start,
-      date_range_end: input.date_range_end,
-      allowed_weekdays: input.allowed_weekdays,
-      red_on_any_unavailable: input.red_on_any_unavailable,
-      require_reason_on_unavailable: input.require_reason_on_unavailable,
-      allow_double_click_reason: input.allow_double_click_reason,
-      voting_locked: input.voting_locked,
-    })
-    .eq('id', junteId)
-    .select('*')
-    .single();
+  const { data, error } = await supabase.rpc('update_junte_settings', {
+    p_junte_id: junteId,
+    p_title: input.title,
+    p_description: input.description,
+    p_time_hint: input.time_hint,
+    p_location_hint: input.location_hint,
+    p_date_range_start: input.date_range_start,
+    p_date_range_end: input.date_range_end,
+    p_allowed_weekdays: input.allowed_weekdays,
+    p_red_on_any_unavailable: input.red_on_any_unavailable,
+    p_require_reason_on_unavailable: input.require_reason_on_unavailable,
+    p_allow_double_click_reason: input.allow_double_click_reason,
+    p_voting_locked: input.voting_locked,
+  });
   if (error) throw error;
   return data as Junte;
 }

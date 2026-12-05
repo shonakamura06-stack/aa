@@ -19,7 +19,8 @@ export const supabase: SupabaseClient = createClient(
     auth: {
       persistSession: true,
       autoRefreshToken: true,
-      detectSessionInUrl: false, // Prevents URL fragment token injection / open redirect issues
+      detectSessionInUrl: true, // Required for PKCE password recovery & magic links (uri_allow_list locked to prod domain)
+      flowType: 'pkce',
       storageKey: 'junte-auth-session',
     },
     realtime: {

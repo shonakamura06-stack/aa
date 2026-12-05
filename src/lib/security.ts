@@ -206,6 +206,15 @@ export function friendlyErrorMessage(err: unknown): string {
   if (lower.includes('password should be at least')) {
     return 'La contraseña debe tener al menos 8 caracteres.';
   }
+  if (lower.includes('same_password') || lower.includes('different from the old password')) {
+    return 'Elige una contraseña distinta a la anterior.';
+  }
+  if (lower.includes('email rate limit') || lower.includes('over_email_send_rate_limit')) {
+    return 'Se alcanzó el límite temporal de correos. Espera unos minutos o inicia sesión con contraseña.';
+  }
+  if (lower.includes('chk_confirmed_date_in_range')) {
+    return 'La fecha confirmada queda fuera del nuevo rango. Quita la confirmación primero o amplía el rango.';
+  }
   if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('load failed')) {
     return 'No hay conexión con el servidor en este momento. Verifica tu internet e intenta otra vez.';
   }
@@ -214,4 +223,22 @@ export function friendlyErrorMessage(err: unknown): string {
   }
 
   return 'Ocurrió un problema inesperado. Intenta de nuevo en unos segundos.';
+}
+
+/**
+ * Detects whether a Supabase/PostgREST error indicates the current user lost access
+ * to a junte (kicked, left, or deleted by owner).
+ */
+export function isAccessLostError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = 'code' in err ? String((err as { code?: unknown }).code ?? '') : '';
+  const msg = 'message' in err ? String((err as { message?: unknown }).message ?? '').toLowerCase() : '';
+  return (
+    code === 'PGRST116' ||
+    code === '42501' ||
+    msg.includes('0 rows') ||
+    msg.includes('row-level security') ||
+    msg.includes('permission denied') ||
+    msg.includes('not_found:')
+  );
 }

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { LogOut, Plus, X } from 'lucide-react';
+import { Check, KeyRound, LogOut, Plus, UserCog, X } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import {
   createJunte,
@@ -10,10 +10,12 @@ import {
   getJuntePreviewByCode,
   joinJunteByCode,
   signOut,
+  updateMyPassword,
+  updateMyProfile,
   type CreateJunteInput,
 } from './lib/api';
 import { extractInviteCode, friendlyErrorMessage, isValidInviteCode } from './lib/security';
-import type { JunteListItem, JuntePreview, Profile } from './types';
+import type { AvatarTone, JunteListItem, JuntePreview, Profile } from './types';
 import { Avatar, BrandMark } from './components/BrandMark';
 import { AuthView } from './components/AuthView';
 import { CreateJunteModal } from './components/CreateJunteModal';
@@ -31,6 +33,15 @@ interface ToastItem {
   message: string;
   isError?: boolean;
 }
+
+const AVATAR_TONES: Array<{ value: AvatarTone; label: string }> = [
+  { value: 'olive', label: 'Oliva' },
+  { value: 'terracotta', label: 'Terracota' },
+  { value: 'ochre', label: 'Ocre' },
+  { value: 'slate', label: 'Pizarra' },
+  { value: 'plum', label: 'Ciruela' },
+  { value: 'pine', label: 'Pino' },
+];
 
 function parseRouteFromLocation(): RouteState {
   const path = window.location.pathname;
@@ -63,6 +74,8 @@ export function App() {
   const [juntes, setJuntes] = useState<JunteListItem[]>([]);
   const [loadingJuntes, setLoadingJuntes] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showRecoveryModal, setShowRecoveryModal] = useState(false);
 
   const [invitePreview, setInvitePreview] = useState<JuntePreview | null>(null);
   const [loadingInvite, setLoadingInvite] = useState(false);
@@ -113,9 +126,22 @@ export function App() {
         if (mounted) setAuthReady(true);
       });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
       setAuthReady(true);
+      if (event === 'PASSWORD_RECOVERY') {
+        setShowRecoveryModal(true);
+      }
+      if (event === 'SIGNED_OUT') {
+        // Clear all client-side user state to prevent cross-account leakage
+        setProfile(null);
+        setJuntes([]);
+        setShowCreateModal(false);
+        setShowProfileModal(false);
+        setShowRecoveryModal(false);
+        setInvitePreview(null);
+        setInviteError(null);
+      }
     });
 
     return () => {
@@ -124,24 +150,27 @@ export function App() {
     };
   }, []);
 
-  // Load user profile & dashboard juntes when signed in
-  const refreshDashboard = useCallback(async (userId: string) => {
-    setLoadingJuntes(true);
-    try {
-      const [prof, list] = await Promise.all([fetchMyProfile(userId), fetchMyJuntes(userId)]);
-      setProfile(prof);
-      setJuntes(list);
-    } catch (err) {
-      notify(friendlyErrorMessage(err), true);
-    } finally {
-      setLoadingJuntes(false);
-    }
-  }, [notify]);
+  // Load user profile & dashboard juntes when signed in (clears old account state immediately on user change)
+  const refreshDashboard = useCallback(
+    async (userId: string) => {
+      setLoadingJuntes(true);
+      try {
+        const [prof, list] = await Promise.all([fetchMyProfile(userId), fetchMyJuntes(userId)]);
+        setProfile(prof);
+        setJuntes(list);
+      } catch (err) {
+        notify(friendlyErrorMessage(err), true);
+      } finally {
+        setLoadingJuntes(false);
+      }
+    },
+    [notify],
+  );
 
   useEffect(() => {
+    setProfile(null);
+    setJuntes([]);
     if (!session?.user?.id) {
-      setProfile(null);
-      setJuntes([]);
       return;
     }
     void refreshDashboard(session.user.id);
@@ -152,6 +181,7 @@ export function App() {
     if (route.kind !== 'invite') {
       setInvitePreview(null);
       setInviteError(null);
+      setLoadingInvite(false);
       return;
     }
 
@@ -207,6 +237,11 @@ export function App() {
   const handleSignOut = async () => {
     try {
       await signOut();
+      setProfile(null);
+      setJuntes([]);
+      setShowCreateModal(false);
+      setShowProfileModal(false);
+      setShowRecoveryModal(false);
       navigate({ kind: 'dashboard' });
       notify('Sesión cerrada.');
     } catch (err) {
@@ -230,10 +265,13 @@ export function App() {
         <AuthView
           pendingInviteCode={route.kind === 'invite' ? route.code : null}
           pendingInviteTitle={invitePreview?.title ?? null}
+          pendingInviteError={route.kind === 'invite' ? inviteError : null}
+          pendingInviteLoading={route.kind === 'invite' ? loadingInvite : false}
           onAuthenticated={() => {
             notify('Bienvenido a Junte.');
           }}
           onOpenInviteCode={(code) => navigate({ kind: 'invite', code })}
+          onClearInvite={() => navigate({ kind: 'dashboard' })}
         />
         <ToastStack toasts={toasts} onDismiss={(id) => setToasts((p) => p.filter((t) => t.id !== id))} />
       </>
@@ -275,10 +313,15 @@ export function App() {
               </button>
             )}
 
-            <div className="user-chip" title={session.user.email ?? displayName}>
+            <button
+              type="button"
+              className="user-chip user-chip-btn"
+              title="Editar mi nombre y color"
+              onClick={() => setShowProfileModal(true)}
+            >
               <Avatar name={displayName} tone={profile?.avatar_tone ?? 'olive'} />
               <span className="user-chip-name">{displayName}</span>
-            </div>
+            </button>
 
             <button
               type="button"
@@ -317,6 +360,7 @@ export function App() {
 
       {route.kind === 'junte' && (
         <JunteWorkspaceView
+          key={`${session.user.id}:${route.junteId}`}
           junteId={route.junteId}
           currentUserId={session.user.id}
           onBack={() => {
@@ -334,7 +378,261 @@ export function App() {
         />
       )}
 
+      {showProfileModal && (
+        <ProfileEditModal
+          userId={session.user.id}
+          initialName={displayName}
+          initialTone={profile?.avatar_tone ?? 'olive'}
+          email={session.user.email ?? ''}
+          onClose={() => setShowProfileModal(false)}
+          onSaved={(updated) => {
+            setProfile(updated);
+            setShowProfileModal(false);
+            notify('Perfil actualizado.');
+          }}
+        />
+      )}
+
+      {showRecoveryModal && (
+        <PasswordRecoveryModal
+          onClose={() => setShowRecoveryModal(false)}
+          onUpdated={() => {
+            setShowRecoveryModal(false);
+            notify('Tu contraseña se actualizó correctamente.');
+          }}
+        />
+      )}
+
       <ToastStack toasts={toasts} onDismiss={(id) => setToasts((p) => p.filter((t) => t.id !== id))} />
+    </div>
+  );
+}
+
+function ProfileEditModal({
+  userId,
+  initialName,
+  initialTone,
+  email,
+  onClose,
+  onSaved,
+}: {
+  userId: string;
+  initialName: string;
+  initialTone: AvatarTone;
+  email: string;
+  onClose: () => void;
+  onSaved: (profile: Profile) => void;
+}) {
+  const [name, setName] = useState(initialName);
+  const [tone, setTone] = useState<AvatarTone>(initialTone);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (name.trim().length < 2) {
+      setError('Tu nombre debe tener al menos 2 caracteres.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const updated = await updateMyProfile(userId, name, tone);
+      onSaved(updated);
+    } catch (err) {
+      setError(friendlyErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
+      <div className="modal-card" style={{ maxWidth: 440 }}>
+        <div className="modal-header">
+          <div>
+            <div className="eyebrow">Tu perfil</div>
+            <h2 id="profile-modal-title" className="font-serif" style={{ fontSize: '1.35rem', fontWeight: 500 }}>
+              Nombre y color
+            </h2>
+          </div>
+          <button type="button" className="btn-icon" onClick={onClose} aria-label="Cerrar">
+            <X size={16} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {error && (
+              <div className="alert-bar" role="alert">
+                <span>{error}</span>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <Avatar name={name || 'A'} tone={tone} />
+              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--ink-2)' }}>
+                <strong style={{ color: 'var(--ink)', display: 'block' }}>{name || 'Tu nombre'}</strong>
+                <span>{email}</span>
+              </div>
+            </div>
+
+            <div className="field">
+              <label className="field-label" htmlFor="profile-name">
+                Nombre visible para el grupo
+              </label>
+              <input
+                id="profile-name"
+                className="input"
+                type="text"
+                required
+                minLength={2}
+                maxLength={48}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+
+            <div className="field">
+              <span className="field-label">Color de tu inicial</span>
+              <div className="tone-picker">
+                {AVATAR_TONES.map((t) => (
+                  <button
+                    key={t.value}
+                    type="button"
+                    aria-pressed={tone === t.value}
+                    className={`tone-option ${tone === t.value ? 'is-active' : ''}`}
+                    onClick={() => setTone(t.value)}
+                  >
+                    <Avatar name={name || 'A'} tone={t.value} />
+                    <span>{t.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="modal-footer">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+              Cancelar
+            </button>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+              <UserCog size={14} />
+              {saving ? 'Guardando...' : 'Guardar cambios'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function PasswordRecoveryModal({
+  onClose,
+  onUpdated,
+}: {
+  onClose: () => void;
+  onUpdated: () => void;
+}) {
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (newPassword.length < 8) {
+      setError('La nueva contraseña debe tener al menos 8 caracteres.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError('Las contraseñas no coinciden.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await updateMyPassword(newPassword);
+      onUpdated();
+    } catch (err) {
+      setError(friendlyErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="recovery-modal-title">
+      <div className="modal-card" style={{ maxWidth: 420 }}>
+        <div className="modal-header">
+          <div>
+            <div className="eyebrow">Seguridad de cuenta</div>
+            <h2 id="recovery-modal-title" className="font-serif" style={{ fontSize: '1.35rem', fontWeight: 500 }}>
+              Elige tu nueva contraseña
+            </h2>
+          </div>
+          <button type="button" className="btn-icon" onClick={onClose} aria-label="Cerrar">
+            <X size={16} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {error && (
+              <div className="alert-bar" role="alert">
+                <span>{error}</span>
+              </div>
+            )}
+            <div className="field">
+              <label className="field-label" htmlFor="new-password">
+                Nueva contraseña
+                <span className="field-hint">Mínimo 8 caracteres</span>
+              </label>
+              <input
+                id="new-password"
+                className="input"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                placeholder="••••••••"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label className="field-label" htmlFor="confirm-password">
+                Repite tu contraseña
+              </label>
+              <input
+                id="confirm-password"
+                className="input"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                placeholder="••••••••"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="modal-footer">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+              Más tarde
+            </button>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+              {saving ? 'Actualizando...' : (
+                <>
+                  <KeyRound size={14} />
+                  Guardar contraseña
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }
@@ -351,7 +649,10 @@ function ToastStack({
     <div className="toast-region" role="status" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className={`toast ${t.isError ? 'toast-error' : ''}`}>
-          <span>{t.message}</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            {!t.isError && <Check size={14} />}
+            {t.message}
+          </span>
           <button
             type="button"
             onClick={() => onDismiss(t.id)}

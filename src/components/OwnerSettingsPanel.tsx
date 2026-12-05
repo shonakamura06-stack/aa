@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { RefreshCw, Trash2 } from 'lucide-react';
 import {
   addDaysISO,
@@ -42,6 +42,21 @@ export function OwnerSettingsPanel({
   const [rotating, setRotating] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  // Keep local form synchronized when junte changes from another tab/device
+  useEffect(() => {
+    setTitle(junte.title);
+    setDescription(junte.description);
+    setTimeHint(junte.time_hint);
+    setLocationHint(junte.location_hint);
+    setDateStart(junte.date_range_start);
+    setDateEnd(junte.date_range_end);
+    setAllowedWeekdays(junte.allowed_weekdays);
+    setRedOnAnyUnavailable(junte.red_on_any_unavailable);
+    setRequireReason(junte.require_reason_on_unavailable);
+    setAllowDoubleClick(junte.allow_double_click_reason);
+    setVotingLocked(junte.voting_locked);
+  }, [junte.updated_at]);
 
   const toggleWeekday = (dow: number) => {
     setAllowedWeekdays((prev) => {
