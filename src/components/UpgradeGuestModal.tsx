@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { upgradeGuestAccount } from '../lib/api';
 import { friendlyErrorMessage } from '../lib/security';
 
@@ -29,17 +30,25 @@ export function UpgradeGuestModal({ onUpgraded, onClose }: UpgradeGuestModalProp
     }
   }
 
+  const sheetRef = useAccessibleModal<HTMLFormElement>(true, onClose);
+
   return (
     <div
       className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="upgrade-guest-title"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <form className="modal-sheet modal-sheet-sm" onSubmit={handleSubmit}>
+      <form
+        ref={sheetRef}
+        noValidate
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="upgrade-guest-title"
+        tabIndex={-1}
+        className="modal-sheet modal-sheet-sm"
+        onSubmit={handleSubmit}
+      >
         <div className="modal-header">
           <div>
             <p className="section-kicker">Guardar tu acceso</p>

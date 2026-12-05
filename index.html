@@ -11,36 +11,77 @@
     <meta name="apple-mobile-web-app-title" content="Junte" />
     <meta
       name="description"
-      content="Junte — Comparte un enlace, cada quien marca cuándo puede y el grupo confirma el día que mejor les queda. Después, acuerdan qué lleva cada persona."
+      content="Crea un calendario privado, comparte el enlace y descubre qué día pueden todos. Reparte qué llevar y confirma por WhatsApp. Gratis y sin publicidad."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/favicon.svg" />
     <link rel="canonical" href="https://junte-agenda.vercel.app/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Junte" />
-    <meta property="og:title" content="Junte · Pónganle fecha al próximo junte" />
+    <meta property="og:locale" content="es_BO" />
+    <meta property="og:title" content="Junte · Elige la fecha para juntarte con tu grupo" />
     <meta
       property="og:description"
-      content="Comparte un enlace, cada quien marca cuándo puede y el grupo confirma el día que mejor les queda."
+      content="Vota días, reparte qué llevar y confirma por WhatsApp. Gratis y privado por enlace."
     />
     <meta property="og:url" content="https://junte-agenda.vercel.app/" />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Junte · Calendario grupal" />
+    <meta property="og:image" content="https://junte-agenda.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Calendario de Junte con los días votados por el grupo y lista de qué llevar"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Junte · Elige la fecha para juntarte con tu grupo" />
     <meta
       name="twitter:description"
-      content="Calendario privado para coordinar fechas y organizar qué lleva cada persona con tu grupo."
+      content="Comparte un enlace, cada quien marca cuándo puede y confirman el día + qué lleva cada persona."
     />
-    <title>Junte · Pónganle fecha al próximo junte</title>
+    <meta name="twitter:image" content="https://junte-agenda.vercel.app/og.png" />
+    <title>Junte · Elige la fecha para juntarte con tu grupo</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Junte",
+        "url": "https://junte-agenda.vercel.app/",
+        "applicationCategory": "LifestyleApplication",
+        "operatingSystem": "Web",
+        "inLanguage": "es",
+        "description": "Calendario privado para grupos: votar fechas, repartir qué llevar y confirmar por WhatsApp.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "creator": {
+          "@type": "Person",
+          "name": "Sho Nakamura"
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:720px;margin:48px auto;padding:0 20px;font-family:system-ui,sans-serif;color:#1c1917">
+        <h1>Junte · Pónganle fecha al próximo junte</h1>
+        <p>
+          Crea un calendario privado, comparte el enlace por WhatsApp y descubre qué día pueden todos.
+          Después, acuerdan qué lleva cada persona y dividen la vaquita en el mismo lugar.
+        </p>
+        <p>Activa JavaScript en tu navegador para usar Junte.</p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,6 +1,8 @@
 import type { DailyWeather } from '../types';
 
-const weatherCache = new Map<string, Map<string, DailyWeather>>();
+const weatherCache = new Map<string, { placeLabel: string; days: Map<string, DailyWeather> }>();
+const STORAGE_PREFIX = 'junte_weather_v1:';
+const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 function mapWmoCode(code: number): { icon: string; label: string } {
   if (code === 0) return { icon: 'sun', label: 'Despejado' };
@@ -18,10 +20,47 @@ function extractCityCandidate(locationHint: string): string | null {
     .replace(/[()]/g, ' ')
     .trim();
   if (cleaned.length < 3) return null;
-  // Take last comma-separated part if present (e.g., "Cancha Norte, Santa Cruz" -> "Santa Cruz")
   const parts = cleaned.split(',').map((p) => p.trim()).filter(Boolean);
   const candidate = parts.length > 1 ? parts[parts.length - 1] : parts[0];
   return candidate && candidate.length >= 3 ? candidate.slice(0, 60) : null;
+}
+
+function readPersistentCache(
+  cacheKey: string,
+): { placeLabel: string; days: Map<string, DailyWeather> } | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${cacheKey}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      ts: number;
+      placeLabel: string;
+      entries: Array<[string, DailyWeather]>;
+    };
+    if (!parsed || Date.now() - parsed.ts > CACHE_TTL_MS || !Array.isArray(parsed.entries)) {
+      window.localStorage.removeItem(`${STORAGE_PREFIX}${cacheKey}`);
+      return null;
+    }
+    return { placeLabel: parsed.placeLabel, days: new Map(parsed.entries) };
+  } catch {
+    return null;
+  }
+}
+
+function writePersistentCache(
+  cacheKey: string,
+  placeLabel: string,
+  days: Map<string, DailyWeather>,
+) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      `${STORAGE_PREFIX}${cacheKey}`,
+      JSON.stringify({ ts: Date.now(), placeLabel, entries: Array.from(days.entries()) }),
+    );
+  } catch {
+    // Ignore quota/private-mode storage errors
+  }
 }
 
 export async function fetchForecastForLocation(
@@ -31,9 +70,13 @@ export async function fetchForecastForLocation(
   if (!query) return null;
 
   const cacheKey = query.toLowerCase();
-  const cached = weatherCache.get(cacheKey);
-  if (cached) {
-    return { placeLabel: query, days: cached };
+  const memCached = weatherCache.get(cacheKey);
+  if (memCached) return memCached;
+
+  const diskCached = readPersistentCache(cacheKey);
+  if (diskCached) {
+    weatherCache.set(cacheKey, diskCached);
+    return diskCached;
   }
 
   try {
@@ -75,8 +118,10 @@ export async function fetchForecastForLocation(
       });
     }
 
-    weatherCache.set(cacheKey, map);
-    return { placeLabel: match.name, days: map };
+    const result = { placeLabel: match.name, days: map };
+    weatherCache.set(cacheKey, result);
+    writePersistentCache(cacheKey, match.name, map);
+    return result;
   } catch {
     return null;
   }

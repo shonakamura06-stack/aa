@@ -1,3 +1,4 @@
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { SupportForm } from './SupportForm';
 
 interface FeedbackModalProps {
@@ -6,17 +7,22 @@ interface FeedbackModalProps {
 }
 
 export function FeedbackModal({ defaultName = '', onClose }: FeedbackModalProps) {
+  const sheetRef = useAccessibleModal<HTMLDivElement>(true, onClose);
   return (
     <div
       className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="feedback-modal-title"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-sheet modal-sheet-sm">
+      <div
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="feedback-modal-title"
+        tabIndex={-1}
+        className="modal-sheet modal-sheet-sm"
+      >
         <div className="modal-header">
           <div>
             <p className="section-kicker">Feedback directo</p>

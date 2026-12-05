@@ -1,8 +1,6 @@
 User-agent: *
 Allow: /
-Allow: /sobre
-Allow: /privacidad
-Allow: /terminos
-Allow: /soporte
 Disallow: /j/
 Disallow: /junte/
+
+Sitemap: https://junte-agenda.vercel.app/sitemap.xml

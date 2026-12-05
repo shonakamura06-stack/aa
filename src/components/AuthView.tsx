@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import {
   IS_GOOGLE_AUTH_ENABLED,
   sendMagicLink,
@@ -67,6 +68,14 @@ export function AuthView({
   const [demoDays, setDemoDays] = useState<DemoDay[]>(INITIAL_DEMO_DAYS);
   const [activeDemoIdx, setActiveDemoIdx] = useState<number>(5); // Sáb 14 leading by default
 
+  const authSheetRef = useAccessibleModal<HTMLDivElement>(
+    authModalOpen,
+    () => {
+      if (!pendingInviteTitle) setAuthModalOpen(false);
+    },
+    { allowEscape: !pendingInviteTitle },
+  );
+
   function openAuth(initialMode: AuthMode) {
     setMode(initialMode);
     setError(null);
@@ -111,6 +120,21 @@ export function AuthView({
     e.preventDefault();
     setError(null);
     setNotice(null);
+
+    if ((mode === 'signup' || mode === 'guest') && displayName.trim().length < 2) {
+      setError('Escribe tu nombre (mínimo 2 caracteres).');
+      return;
+    }
+
+    if (mode !== 'guest' && (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))) {
+      setError('Escribe un correo electrónico válido.');
+      return;
+    }
+
+    if ((mode === 'login' || mode === 'signup') && password.length < 8) {
+      setError('La contraseña debe tener al menos 8 caracteres.');
+      return;
+    }
 
     if ((mode === 'signup' || mode === 'magic' || mode === 'guest') && !consentAccepted) {
       setError('Acepta la Política de Privacidad y los Términos para continuar.');
@@ -259,16 +283,17 @@ export function AuthView({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <form noValidate onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {(mode === 'guest' || mode === 'signup' || mode === 'magic') && (
-            <label className="field">
-              <span className="field-label">
+            <div className="field">
+              <label htmlFor="auth-display-name" className="field-label">
                 Tu nombre{' '}
                 {mode === 'magic' && (
                   <span className="field-hint">(opcional si ya tienes cuenta)</span>
                 )}
-              </span>
+              </label>
               <input
+                id="auth-display-name"
                 className="input"
                 type="text"
                 required={mode === 'signup' || mode === 'guest'}
@@ -279,13 +304,16 @@ export function AuthView({
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Ej. Valeria"
               />
-            </label>
+            </div>
           )}
 
           {mode !== 'guest' && (
-            <label className="field">
-              <span className="field-label">Correo electrónico</span>
+            <div className="field">
+              <label htmlFor="auth-email" className="field-label">
+                Correo electrónico
+              </label>
               <input
+                id="auth-email"
                 className="input"
                 type="email"
                 required
@@ -294,18 +322,19 @@ export function AuthView({
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="tu@correo.com"
               />
-            </label>
+            </div>
           )}
 
           {(mode === 'login' || mode === 'signup') && (
-            <label className="field">
-              <span className="field-label">
-                Contraseña
+            <div className="field">
+              <div className="field-label">
+                <label htmlFor="auth-password">Contraseña</label>
                 {mode === 'login' && (
                   <button
                     type="button"
+                    aria-label="Recuperar contraseña"
                     className="footer-link-btn text-link"
-                    style={{ fontSize: 12 }}
+                    style={{ fontSize: 12, minHeight: 28, padding: '2px 4px' }}
                     onClick={() => {
                       setMode('reset');
                       setError(null);
@@ -315,8 +344,9 @@ export function AuthView({
                     ¿La olvidaste?
                   </button>
                 )}
-              </span>
+              </div>
               <input
+                id="auth-password"
                 className="input"
                 type="password"
                 required
@@ -326,7 +356,7 @@ export function AuthView({
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Mínimo 8 caracteres"
               />
-            </label>
+            </div>
           )}
 
           {(mode === 'guest' || mode === 'signup' || mode === 'magic') && (
@@ -366,8 +396,16 @@ export function AuthView({
             </label>
           )}
 
-          {error && <div className="alert alert-danger">{error}</div>}
-          {notice && <div className="alert alert-ok">{notice}</div>}
+          {error && (
+            <div className="alert alert-danger" role="alert">
+              {error}
+            </div>
+          )}
+          {notice && (
+            <div className="alert alert-ok" role="status">
+              {notice}
+            </div>
+          )}
 
           <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>
             {busy
@@ -620,16 +658,20 @@ export function AuthView({
       {authModalOpen && (
         <div
           className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="auth-modal-title"
           onClick={(e) => {
             if (e.target === e.currentTarget && !pendingInviteTitle) {
               setAuthModalOpen(false);
             }
           }}
         >
-          <div className="modal-sheet modal-sheet-sm">
+          <div
+            ref={authSheetRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="auth-modal-title"
+            tabIndex={-1}
+            className="modal-sheet modal-sheet-sm"
+          >
             <div className="modal-header">
               <div>
                 <h2 id="auth-modal-title" className="modal-title">

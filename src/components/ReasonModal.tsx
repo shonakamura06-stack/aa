@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { formatLongDate } from '../lib/calendar';
 import type { VoteStatus } from '../types';
 
@@ -47,6 +48,7 @@ export function ReasonModal({
   const [emoji, setEmoji] = useState(initialEmoji);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const sheetRef = useAccessibleModal<HTMLFormElement>(true, onClose);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -89,18 +91,24 @@ export function ReasonModal({
   return (
     <div
       className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="reason-modal-title"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <form className="modal-sheet modal-sheet-sm" onSubmit={handleSubmit}>
+      <form
+        ref={sheetRef}
+        noValidate
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reason-modal-title"
+        tabIndex={-1}
+        className="modal-sheet modal-sheet-sm"
+        onSubmit={handleSubmit}
+      >
         <div className="modal-header">
           <div>
             <p className="section-kicker">Disponibilidad y asunto</p>
-            <h2 id="reason-modal-title" className="modal-title" style={{ textTransform: 'capitalize' }}>
+            <h2 id="reason-modal-title" className="modal-title">
               {formatLongDate(dateISO)}
             </h2>
           </div>

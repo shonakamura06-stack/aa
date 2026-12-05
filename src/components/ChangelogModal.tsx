@@ -1,12 +1,25 @@
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
+
 interface ChangelogModalProps {
   onClose: () => void;
 }
 
 const RELEASES = [
   {
+    version: 'v2.1',
+    date: 'Diciembre 2026',
+    title: 'Pestañas independientes, calendario compacto en PC y nueva identidad cálida',
+    items: [
+      'Pestañas reales para Calendario, Llevar, Plan, Grupo y Ajustes en PC y celular, sin saltos bruscos.',
+      'Calendario autoajustable al alto de cada monitor en PC con menús compactos de Atajos y Más.',
+      'Guía rápida centrada en pantalla, confirmación en dos pasos y tarjeta PNG con ajuste dinámico.',
+      'Nueva paleta editorial cálida en modo claro y oscuro con contraste WCAG AA verificado.',
+    ],
+  },
+  {
     version: 'v2.0',
     date: 'Diciembre 2026',
-    title: 'Modo invitado, calendario avanzado, logística completa y app instalable',
+    title: 'Calendario avanzado, logística completa y app instalable',
     items: [
       'Acceso como invitado con un solo nombre para votar al instante y convertir tu cuenta después.',
       'Estado “Tal vez”, franjas horarias (mañana, tarde, noche), quórum configurable, fecha límite de votación y asistentes imprescindibles.',
@@ -18,42 +31,33 @@ const RELEASES = [
     ],
   },
   {
-    version: 'v1.4',
-    date: 'Abril 2026',
-    title: 'Nuevo diseño claro/oscuro, privacidad de enlaces y soporte directo',
+    version: 'v1.0',
+    date: 'Diciembre 2026',
+    title: 'Primera versión pública de Junte',
     items: [
-      'Modo claro y modo oscuro automáticos con cambio instantáneo en la barra superior.',
-      'Tarjetas vivas en el panel principal: progreso de votos, día puntero y copia rápida de enlace.',
-      'Selector visual de rango de fechas con atajos (esta semana, 2 semanas, este mes).',
-      'Control para que el organizador decida si otros miembros pueden compartir el enlace de invitación.',
-      'Barra inferior ergonómica en celular y atajos de teclado en escritorio (presiona ?).',
-      'Formulario real de soporte, reporte de fallos y privacidad integrado en la app.',
-    ],
-  },
-  {
-    version: 'v1.2',
-    date: 'Marzo 2026',
-    title: 'Lista de qué llevar, tarjeta PNG y derechos de cuenta',
-    items: [
-      'Checklist grupal en tiempo real para coordinar qué lleva cada persona.',
-      'Generación de tarjeta visual lista para compartir por WhatsApp y archivo .ics para calendario.',
-      'Exportación de datos personales en JSON y eliminación permanente de cuenta.',
+      'Calendario privado por enlace con votos en tiempo real, motivos por casilla y lista de qué llevar.',
+      'Generación de tarjeta PNG, resumen para WhatsApp, archivo .ics y exportación/eliminación de datos personales.',
     ],
   },
 ];
 
 export function ChangelogModal({ onClose }: ChangelogModalProps) {
+  const sheetRef = useAccessibleModal<HTMLDivElement>(true, onClose);
   return (
     <div
       className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="changelog-title"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-sheet">
+      <div
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="changelog-title"
+        tabIndex={-1}
+        className="modal-sheet"
+      >
         <div className="modal-header">
           <div>
             <p className="section-kicker">Novedades</p>

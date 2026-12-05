@@ -109,6 +109,25 @@ export function isDateSelectable(junte: Junte, isoDate: string, todayISO = getTo
   return junte.allowed_weekdays.includes(dow);
 }
 
+export function explainDisabledDate(
+  junte: Junte,
+  isoDate: string,
+  todayISO = getTodayISO(),
+): string | null {
+  if (isoDate < todayISO) return 'Esta fecha ya pasó.';
+  if (isoDate < junte.date_range_start || isoDate > junte.date_range_end) {
+    return `Fuera del rango habilitado (${formatShortDateEs(junte.date_range_start)} — ${formatShortDateEs(junte.date_range_end)}).`;
+  }
+  const dow = parseISODate(isoDate).getDay();
+  if (!junte.allowed_weekdays.includes(dow)) {
+    const allowed = WEEKDAY_ORDER_MONDAY_FIRST.filter((d) => junte.allowed_weekdays.includes(d))
+      .map((d) => WEEKDAY_LABELS_SHORT[d])
+      .join(', ');
+    return `Día no habilitado en este junte (solo: ${allowed}).`;
+  }
+  return null;
+}
+
 export interface CalendarCell {
   iso: string;
   dayNumber: number;
@@ -210,16 +229,18 @@ export function computeDaySummary(
   const vipBlocked = requiredMemberIds.some((id) => unavailableSet.has(id));
   const missingVipCount = requiredMemberIds.filter((id) => !availableSet.has(id)).length;
 
-  // Quorum evaluation
+  // Quorum evaluation — avoid misleading "Quórum alcanzado" when only 1 person exists in the group
   let meetsQuorum = false;
-  if (selectable && !vipBlocked && missingVipCount === 0) {
+  if (selectable && !vipBlocked && missingVipCount === 0 && availableVotes.length > 0) {
     if (junte.quorum_mode === 'percentage') {
       const pct = (availableVotes.length / safeMembers) * 100;
-      meetsQuorum = pct >= (junte.quorum_value || 50);
+      const minRequired = safeMembers >= 2 ? Math.max(2, Math.ceil((safeMembers * (junte.quorum_value || 50)) / 100)) : 2;
+      meetsQuorum = availableVotes.length >= minRequired && pct >= (junte.quorum_value || 50);
     } else if (junte.quorum_mode === 'min_count') {
-      meetsQuorum = availableVotes.length >= (junte.quorum_value || 1);
+      meetsQuorum = availableVotes.length >= Math.max(2, junte.quorum_value || 2);
     } else {
-      meetsQuorum = unavailableVotes.length === 0 && availableVotes.length >= safeMembers;
+      meetsQuorum =
+        safeMembers >= 2 && unavailableVotes.length === 0 && availableVotes.length >= safeMembers;
     }
   }
 

@@ -1,49 +1,61 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { BrandMark } from './BrandMark';
 
-interface Props {
+interface ErrorBoundaryProps {
   children: ReactNode;
 }
 
-interface State {
+interface ErrorBoundaryState {
   hasError: boolean;
 }
 
-export class ErrorBoundary extends Component<Props, State> {
-  state: State = { hasError: false };
+export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  constructor(props: ErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false };
+  }
 
-  static getDerivedStateFromError(): State {
+  static getDerivedStateFromError(): ErrorBoundaryState {
     return { hasError: true };
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('[Junte] Unexpected UI error:', error.message, info.componentStack);
+  componentDidCatch(_error: Error, _info: ErrorInfo) {
+    // Error captured cleanly by UI fallback
   }
-
-  handleReload = () => {
-    window.location.href = '/';
-  };
 
   render() {
     if (this.state.hasError) {
       return (
-        <main className="invite-shell">
-          <div className="invite-card" style={{ textAlign: 'center', alignItems: 'center' }}>
-            <BrandMark size={36} />
-            <h1 style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em' }}>
-              Algo salió mal en esta pantalla
-            </h1>
-            <p style={{ fontSize: 14, color: 'var(--ink-secondary)' }}>
-              Tus calendarios y votos están seguros. Recarga para volver a empezar.
+        <main className="prose-shell" role="alert">
+          <div className="prose-card">
+            <p className="section-kicker">Algo salió mal</p>
+            <h1>Ocurrió un error inesperado</h1>
+            <p>
+              No se perdió ninguno de tus datos guardados. Puedes recargar la página para continuar
+              con normalidad.
             </p>
-            <button type="button" className="btn btn-primary" onClick={this.handleReload}>
-              Recargar Junte
-            </button>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => window.location.reload()}
+              >
+                Recargar Junte
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  this.setState({ hasError: false });
+                  window.location.href = '/';
+                }}
+              >
+                Ir al inicio
+              </button>
+            </div>
           </div>
         </main>
       );
     }
-
     return this.props.children;
   }
 }

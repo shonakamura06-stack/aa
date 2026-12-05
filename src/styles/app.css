@@ -29,6 +29,7 @@
   background: transparent;
   padding: 4px 2px;
   color: var(--ink-primary);
+  text-decoration: none;
 }
 
 .brand-wordmark {
@@ -853,7 +854,6 @@
 .confirmed-banner-date {
   font-size: 17px;
   font-weight: 600;
-  text-transform: capitalize;
 }
 
 .confirmed-banner-actions {
@@ -989,7 +989,6 @@
 .ranking-date {
   font-size: 14px;
   font-weight: 600;
-  text-transform: capitalize;
 }
 
 .ranking-sub {
@@ -1185,12 +1184,16 @@
 }
 
 .footer-link-btn {
+  display: inline-flex;
+  align-items: center;
   border: none;
   background: transparent;
   min-height: 36px;
   padding: 6px 4px;
   font-size: 13px;
   color: var(--ink-secondary);
+  text-decoration: none;
+  cursor: pointer;
 }
 
 .footer-link-btn:hover {
@@ -1586,7 +1589,6 @@
 .clock-modal-date {
   font-size: 13px;
   opacity: 0.8;
-  text-transform: capitalize;
 }
 
 .clock-digital-row {
@@ -2320,7 +2322,6 @@
 .confirmed-strip-date {
   font-size: 14px;
   font-weight: 600;
-  text-transform: capitalize;
   color: var(--ink-primary);
 }
 

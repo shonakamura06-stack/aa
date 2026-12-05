@@ -18,14 +18,28 @@ import { applyTheme, getInitialTheme, type ThemeMode } from './lib/theme';
 import type { AvatarTone, JunteListItem, JuntePreview, Profile } from './types';
 import { AuthView } from './components/AuthView';
 import { Avatar, BrandMark } from './components/BrandMark';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { IconMoon, IconSun } from './components/Icons';
-import { CreateJunteModal } from './components/CreateJunteModal';
-import { DashboardView } from './components/DashboardView';
-import { InviteLandingView } from './components/InviteLandingView';
-import { JunteWorkspaceView } from './components/JunteWorkspaceView';
-import { ShortcutsModal } from './components/ShortcutsModal';
-import { UpgradeGuestModal } from './components/UpgradeGuestModal';
+import { useAccessibleModal } from './hooks/useAccessibleModal';
 
+const CreateJunteModal = lazy(() =>
+  import('./components/CreateJunteModal').then((m) => ({ default: m.CreateJunteModal })),
+);
+const DashboardView = lazy(() =>
+  import('./components/DashboardView').then((m) => ({ default: m.DashboardView })),
+);
+const InviteLandingView = lazy(() =>
+  import('./components/InviteLandingView').then((m) => ({ default: m.InviteLandingView })),
+);
+const JunteWorkspaceView = lazy(() =>
+  import('./components/JunteWorkspaceView').then((m) => ({ default: m.JunteWorkspaceView })),
+);
+const ShortcutsModal = lazy(() =>
+  import('./components/ShortcutsModal').then((m) => ({ default: m.ShortcutsModal })),
+);
+const UpgradeGuestModal = lazy(() =>
+  import('./components/UpgradeGuestModal').then((m) => ({ default: m.UpgradeGuestModal })),
+);
 const LegalPageView = lazy(() =>
   import('./components/LegalPageView').then((m) => ({ default: m.LegalPageView })),
 );
@@ -151,17 +165,23 @@ function ProfileEditModal({
     }
   }
 
+  const sheetRef = useAccessibleModal<HTMLDivElement>(true, onClose);
+
   return (
     <div
       className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="profile-modal-title"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-sheet modal-sheet-sm">
+      <div
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="profile-modal-title"
+        tabIndex={-1}
+        className="modal-sheet modal-sheet-sm"
+      >
         <div className="modal-header">
           <h2 id="profile-modal-title" className="modal-title">
             Tu perfil y cuenta
@@ -236,7 +256,7 @@ function ProfileEditModal({
                 gap: 10,
               }}
             >
-              <span className="section-kicker">Privacidad y datos (ARCO)</span>
+              <span className="section-kicker">Privacidad y tus datos</span>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -331,17 +351,25 @@ function PasswordRecoveryModal({
     }
   }
 
+  const sheetRef = useAccessibleModal<HTMLFormElement>(true, onClose);
+
   return (
     <div
       className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="recovery-title"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <form className="modal-sheet modal-sheet-sm" onSubmit={handleSubmit}>
+      <form
+        ref={sheetRef}
+        noValidate
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="recovery-title"
+        tabIndex={-1}
+        className="modal-sheet modal-sheet-sm"
+        onSubmit={handleSubmit}
+      >
         <div className="modal-header">
           <h2 id="recovery-title" className="modal-title">
             Define tu nueva contraseña
@@ -589,6 +617,37 @@ export function App() {
     };
   }, [route, session?.user?.id]);
 
+  useEffect(() => {
+    if (route.kind === 'about') {
+      document.title = 'Sobre Junte — Junte';
+    } else if (route.kind === 'legal') {
+      const titles = {
+        privacidad: 'Política de Privacidad — Junte',
+        terminos: 'Términos de Uso — Junte',
+        soporte: 'Soporte — Junte',
+      } as const;
+      document.title = titles[route.page];
+    } else if (route.kind === 'invite') {
+      document.title = invitePreview?.title
+        ? `${invitePreview.title} — Invitación en Junte`
+        : 'Invitación a un junte — Junte';
+    } else if (route.kind === 'notfound') {
+      document.title = 'Enlace no encontrado — Junte';
+    } else if (route.kind === 'junte') {
+      document.title = 'Calendario del junte — Junte';
+    } else {
+      document.title = session
+        ? 'Mis juntes — Junte'
+        : 'Junte — Coordina juntes con tu grupo sin vueltas';
+    }
+  }, [route, invitePreview?.title, session]);
+
+  function handleSpaLinkClick(e: React.MouseEvent<HTMLAnchorElement>, path: string) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    navigate(path);
+  }
+
   async function handleJoinInvite(code: string) {
     setJoiningInvite(true);
     setInviteError(null);
@@ -760,6 +819,10 @@ export function App() {
 
   return (
     <>
+      <a href="#main-content" className="skip-link">
+        Saltar al contenido principal
+      </a>
+
       {isOffline && (
         <div className="offline-banner" role="status">
           Sin conexión a internet. Los cambios volverán a sincronizarse cuando recuperes señal.
@@ -768,15 +831,15 @@ export function App() {
 
       <header className="topbar">
         <div className="topbar-inner">
-          <button
-            type="button"
+          <a
+            href="/"
             className="brand-link"
-            onClick={() => navigate('/')}
+            onClick={(e) => handleSpaLinkClick(e, '/')}
             aria-label="Ir al inicio de Junte"
           >
             <BrandMark size={28} />
             <span className="brand-wordmark">Junte</span>
-          </button>
+          </a>
 
           <div className="topbar-right">
             <button
@@ -822,19 +885,31 @@ export function App() {
         </div>
       </header>
 
-      {renderMainContent()}
+      <div id="main-content" tabIndex={-1}>
+        <ErrorBoundary>
+          <Suspense
+            fallback={
+              <div className="loading-screen">
+                <div className="spinner" />
+              </div>
+            }
+          >
+            {renderMainContent()}
+          </Suspense>
+        </ErrorBoundary>
+      </div>
 
       <footer className="app-footer">
         <div className="app-footer-inner">
           <span>Creado por Sho Nakamura</span>
           <nav className="app-footer-links" aria-label="Enlaces del pie de página">
-            <button
-              type="button"
+            <a
+              href="/sobre"
               className="footer-link-btn"
-              onClick={() => navigate('/sobre')}
+              onClick={(e) => handleSpaLinkClick(e, '/sobre')}
             >
               Sobre Junte
-            </button>
+            </a>
             <button
               type="button"
               className="footer-link-btn"
@@ -849,40 +924,42 @@ export function App() {
             >
               Reportar fallo / Feedback
             </button>
-            <button
-              type="button"
+            <a
+              href="/soporte"
               className="footer-link-btn"
-              onClick={() => navigate('/soporte')}
+              onClick={(e) => handleSpaLinkClick(e, '/soporte')}
             >
               Soporte
-            </button>
-            <button
-              type="button"
+            </a>
+            <a
+              href="/privacidad"
               className="footer-link-btn"
-              onClick={() => navigate('/privacidad')}
+              onClick={(e) => handleSpaLinkClick(e, '/privacidad')}
             >
               Privacidad
-            </button>
-            <button
-              type="button"
+            </a>
+            <a
+              href="/terminos"
               className="footer-link-btn"
-              onClick={() => navigate('/terminos')}
+              onClick={(e) => handleSpaLinkClick(e, '/terminos')}
             >
               Términos
-            </button>
+            </a>
           </nav>
         </div>
       </footer>
 
       {createOpen && session && (
-        <CreateJunteModal
-          onClose={() => setCreateOpen(false)}
-          onCreated={(created) => {
-            setCreateOpen(false);
-            void refreshProfileAndJuntes(session.user.id);
-            navigate(`/junte/${created.id}`);
-          }}
-        />
+        <Suspense fallback={null}>
+          <CreateJunteModal
+            onClose={() => setCreateOpen(false)}
+            onCreated={(created) => {
+              setCreateOpen(false);
+              void refreshProfileAndJuntes(session.user.id);
+              navigate(`/junte/${created.id}`);
+            }}
+          />
+        </Suspense>
       )}
 
       {profileModalOpen && profile && (
@@ -932,18 +1009,24 @@ export function App() {
         </Suspense>
       )}
 
-      {shortcutsOpen && <ShortcutsModal onClose={() => setShortcutsOpen(false)} />}
+      {shortcutsOpen && (
+        <Suspense fallback={null}>
+          <ShortcutsModal onClose={() => setShortcutsOpen(false)} />
+        </Suspense>
+      )}
 
       {upgradeGuestOpen && (
-        <UpgradeGuestModal
-          onUpgraded={() => {
-            if (session?.user?.id) {
-              void refreshProfileAndJuntes(session.user.id);
-            }
-            addToast('Cuenta guardada correctamente', 'ok');
-          }}
-          onClose={() => setUpgradeGuestOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <UpgradeGuestModal
+            onUpgraded={() => {
+              if (session?.user?.id) {
+                void refreshProfileAndJuntes(session.user.id);
+              }
+              addToast('Cuenta guardada correctamente', 'ok');
+            }}
+            onClose={() => setUpgradeGuestOpen(false)}
+          />
+        </Suspense>
       )}
 
       {toasts.length > 0 && (

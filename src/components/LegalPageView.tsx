@@ -10,12 +10,22 @@ interface LegalPageViewProps {
   onNavigate: (path: string) => void;
 }
 
+const LAST_UPDATED = '5 de diciembre de 2026';
+
 export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: LegalPageViewProps) {
   const siteOrigin = getSiteOrigin();
 
   return (
     <main className="prose-shell">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 10,
+        }}
+      >
         <button type="button" className="btn btn-secondary btn-sm" onClick={onBack}>
           ← Volver
         </button>
@@ -50,51 +60,77 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
             <p className="section-kicker">Privacidad y protección de datos</p>
             <h1>Política de privacidad de Junte</h1>
             <p style={{ marginTop: 6 }}>
-              Responsable del servicio: <strong>Sho Nakamura</strong> · Sitio: {siteOrigin}
+              Última actualización: <strong>{LAST_UPDATED}</strong> · Responsable:{' '}
+              <strong>Sho Nakamura</strong> (Santa Cruz de la Sierra, Bolivia) · Sitio: {siteOrigin}
             </p>
           </div>
 
           <section>
-            <h2>1. Qué datos guardamos</h2>
-            <p>
-              Solo recolectamos lo necesario para coordinar tus reuniones: tu correo electrónico de
-              acceso, tu nombre visible, tu color de avatar, los calendarios (juntes) en los que
-              participas, tus votos de disponibilidad, motivos opcionales y la lista de cosas por
-              llevar.
-            </p>
-          </section>
-
-          <section>
-            <h2>2. Quién puede ver tu información</h2>
+            <h2>1. Qué datos recogemos</h2>
             <ul>
               <li>
-                Tus calendarios son privados: solo pueden verlos las personas que tienen el enlace
-                de invitación y se unen al grupo.
+                <strong>De tu cuenta:</strong> correo electrónico, nombre visible y color de avatar.
               </li>
               <li>
-                No vendemos tus datos, no mostramos publicidad ni compartimos tu información con
-                terceros para marketing.
+                <strong>De tu uso:</strong> los juntes en los que participas, tus votos de
+                disponibilidad, motivos y notas opcionales, la lista de qué llevar, encuestas,
+                gastos compartidos y asistencia.
               </li>
               <li>
-                Los enlaces de invitación pueden rotarse o restringirse al organizador en cualquier
-                momento desde los ajustes del calendario.
+                <strong>Ubicación y direcciones:</strong> si el organizador agrega un lugar,
+                dirección o enlace de mapa, esos datos son visibles únicamente para las personas que
+                ingresan a ese junte con el enlace de invitación.
+              </li>
+              <li>
+                <strong>Datos técnicos mínimos:</strong> dirección IP y cabeceras del navegador que
+                los proveedores de infraestructura registran por seguridad y estabilidad. No pedimos
+                documentos de identidad ni datos de tarjetas de pago.
               </li>
             </ul>
           </section>
 
           <section>
-            <h2>3. Infraestructura y seguridad</h2>
+            <h2>2. Proveedores y transferencias internacionales</h2>
             <p>
-              Los datos se almacenan en Supabase (PostgreSQL con aislamiento por usuario a nivel de
-              fila — Row Level Security) y la interfaz se sirve desde Vercel bajo HTTPS estricto.
+              No vendemos tus datos, no mostramos publicidad ni compartimos tu información con
+              terceros para marketing. Para operar la plataforma utilizamos proveedores técnicos que
+              pueden procesar datos en servidores fuera de Bolivia (como Brasil o Estados Unidos):
+            </p>
+            <ul>
+              <li>
+                <strong>Supabase:</strong> base de datos PostgreSQL (con aislamiento por usuario a
+                nivel de fila — Row Level Security) y autenticación.
+              </li>
+              <li>
+                <strong>Vercel:</strong> alojamiento web bajo HTTPS estricto.
+              </li>
+              <li>
+                <strong>Google Fonts:</strong> carga de tipografías de la interfaz.
+              </li>
+              <li>
+                <strong>Open-Meteo:</strong> consulta de pronóstico del clima hasta 14 días cuando
+                un junte tiene una ciudad o lugar de referencia.
+              </li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>3. Cookies y almacenamiento local</h2>
+            <p>
+              Usamos almacenamiento local del navegador (<code>localStorage</code>) estrictamente
+              para mantener tu sesión activa, tu preferencia de tema (claro/oscuro), el estado de la
+              guía rápida y la caché temporal del clima. No utilizamos cookies de publicidad ni
+              rastreadores de marketing.
             </p>
           </section>
 
           <section>
-            <h2>4. Tus derechos (acceso, rectificación y eliminación)</h2>
+            <h2>4. Conservación y tus derechos</h2>
             <p>
-              En cumplimiento del marco normativo de protección de datos vigente en Bolivia (D.S.
-              1793 Art. 56 y Ley 453), puedes ejercer tus derechos directamente desde tu cuenta:
+              Conservamos tus datos mientras mantengas tu cuenta activa. En cumplimiento de la
+              normativa boliviana vigente en tecnologías de información y protección de datos (Ley
+              164 y D.S. 1793 Art. 56) —y respetando los derechos aplicables según tu país— puedes
+              ejercer acceso, rectificación, exportación y eliminación en cualquier momento:
             </p>
             <ul>
               <li>
@@ -102,15 +138,15 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
                 tu archivo JSON completo.
               </li>
               <li>
-                <strong>Editar tu nombre o perfil:</strong> actualizable en cualquier momento.
+                <strong>Editar tu perfil:</strong> actualiza tu nombre o color cuando quieras.
               </li>
               <li>
-                <strong>Eliminar tu cuenta:</strong> desde tu perfil puedes borrar de forma
-                permanente tu cuenta, votos y calendarios propios.
+                <strong>Eliminar tu cuenta:</strong> desde tu perfil puedes borrar permanentemente
+                tu cuenta, tus votos y los calendarios que organizaste.
               </li>
             </ul>
             <p style={{ marginTop: 8 }}>
-              Si necesitas asistencia adicional sobre privacidad o derechos ARCO, escríbenos desde el{' '}
+              Para consultas o solicitudes de privacidad, contáctanos desde el{' '}
               <button
                 type="button"
                 className="footer-link-btn text-link"
@@ -118,7 +154,17 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
               >
                 formulario de soporte
               </button>
-              .
+              . Respondemos en un plazo máximo de 15 días hábiles.
+            </p>
+          </section>
+
+          <section>
+            <h2>5. Menores de edad y cambios</h2>
+            <p>
+              Junte no está dirigido a menores de 16 años. Si un menor registró datos sin
+              autorización, avísanos por soporte para eliminar la cuenta. Cuando actualicemos esta
+              política cambiaremos la fecha superior y avisaremos dentro de la aplicación ante
+              cambios relevantes.
             </p>
           </section>
         </article>
@@ -130,47 +176,61 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
             <p className="section-kicker">Condiciones de uso</p>
             <h1>Términos del servicio</h1>
             <p style={{ marginTop: 6 }}>
-              Servicio independiente desarrollado y operado por <strong>Sho Nakamura</strong>.
+              Última actualización: <strong>{LAST_UPDATED}</strong> · Operado por{' '}
+              <strong>Sho Nakamura</strong> (Bolivia).
             </p>
           </div>
 
           <section>
-            <h2>1. Qué es Junte</h2>
+            <h2>1. Qué es Junte y edad mínima</h2>
             <p>
               Junte es una herramienta web gratuita para coordinar fechas en grupo, registrar
-              disponibilidad y organizar qué lleva cada persona a una reunión.
+              disponibilidad y organizar qué lleva cada persona a un encuentro. Al usar Junte aceptas
+              estos términos y declaras tener al menos 16 años.
             </p>
           </section>
 
           <section>
-            <h2>2. Uso responsable</h2>
+            <h2>2. Uso responsable y contenido</h2>
             <ul>
               <li>Comparte los enlaces de invitación únicamente con las personas de tu grupo.</li>
               <li>
-                No utilices la plataforma para enviar spam, contenido ilícito ni intentar eludir los
-                controles de acceso o límites de uso.
+                No utilices la plataforma para spam, contenido ilícito, acoso, suplantación ni para
+                eludir controles de acceso o límites de uso.
               </li>
               <li>
-                Cada organizador es responsable de gestionar a los integrantes y el contenido de los
-                calendarios que crea.
+                Cada persona es responsable del contenido que escribe (nombres, motivos, notas y
+                direcciones). Podemos retirar contenido abusivo o suspender cuentas que incumplan
+                estas reglas.
               </li>
             </ul>
           </section>
 
           <section>
-            <h2>3. Disponibilidad y cambios</h2>
+            <h2>3. Propiedad intelectual</h2>
             <p>
-              Trabajamos para mantener Junte estable y rápido, pero el servicio se ofrece tal cual
-              está disponible. Podemos mejorar funciones o aplicar mantenimientos sin comprometer la
-              privacidad de tus datos.
+              La marca Junte, su diseño y código pertenecen a Sho Nakamura. Los datos y planes que
+              creas con tu grupo siguen siendo de sus participantes.
             </p>
           </section>
 
           <section>
-            <h2>4. Cancelación y contacto</h2>
+            <h2>4. Disponibilidad y limitación de responsabilidad</h2>
             <p>
-              Puedes dejar de usar Junte y eliminar tu cuenta cuando quieras desde la configuración
-              de tu perfil. Para dudas o reportes, utiliza la página de{' '}
+              Trabajamos para mantener Junte estable y rápido, pero el servicio se ofrece “tal cual”
+              y según disponibilidad. En la medida permitida por la ley, Junte no se responsabiliza
+              por pérdidas indirectas, planes cancelados, errores de horario o lo que ocurra en los
+              encuentros organizados con la herramienta. Revisa siempre los datos antes de confirmar.
+            </p>
+          </section>
+
+          <section>
+            <h2>5. Ley aplicable, cancelación y contacto</h2>
+            <p>
+              Puedes eliminar tu cuenta cuando quieras desde tu perfil. Estos términos se rigen por
+              las leyes del Estado Plurinacional de Bolivia, siendo competentes los tribunales de
+              Santa Cruz de la Sierra, salvo disposición imperativa de consumo de tu país. Para
+              dudas o reportes, utiliza la página de{' '}
               <button
                 type="button"
                 className="footer-link-btn text-link"
@@ -191,7 +251,7 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
             <h1>¿En qué te puedo ayudar?</h1>
             <p style={{ marginTop: 6 }}>
               Usa este formulario para reportar un fallo, enviar una sugerencia o tramitar cualquier
-              solicitud de privacidad (ARCO). Tu mensaje llega directo a Sho Nakamura.
+              solicitud de privacidad y datos personales. Tu mensaje llega directo a Sho Nakamura.
             </p>
           </div>
 

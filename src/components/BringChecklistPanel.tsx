@@ -1039,7 +1039,7 @@ export function BringChecklistPanel({
             <div className="composer-header">
               <div>
                 <span className="composer-kicker">
-                  <IconPlus size={12} /> Columna izquierda · Para todos
+                  <IconPlus size={12} /> Para todos
                 </span>
                 <h3 className="composer-title">Añadir a “{bringEveryoneTitle || 'Para todos'}”</h3>
                 <p className="composer-desc">
@@ -1120,7 +1120,7 @@ export function BringChecklistPanel({
             <div className="composer-header">
               <div>
                 <span className="composer-kicker">
-                  <IconPlus size={12} /> Columna derecha · Repartido
+                  <IconPlus size={12} /> Repartido entre varios
                 </span>
                 <h3 className="composer-title">
                   Añadir a “{bringTitle || '¿Quién trae qué?'}”

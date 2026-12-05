@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import {
   computeDaySummary,
   enumerateSelectableDates,
+  explainDisabledDate,
   formatLongDate,
   formatRelativeTime,
   formatShortDate,
@@ -1375,9 +1376,7 @@ export function JunteWorkspaceView({
                 <div className="winning-banner-inline">
                   <span className="winning-banner-title">
                     {topCandidate.meetsQuorum ? '★ Quórum: ' : 'Mejor opción: '}
-                    <span style={{ textTransform: 'capitalize' }}>
-                      {formatLongDate(topCandidate.date)}
-                    </span>
+                    <span>{formatLongDate(topCandidate.date)}</span>
                   </span>
                   <span className="winning-banner-sub tabular-nums">
                     ({topCandidate.availableVotes.length} pueden
@@ -1448,6 +1447,8 @@ export function JunteWorkspaceView({
                 daySummaries={daySummaries}
                 weatherByDate={weatherByDate}
                 weatherPlace={weatherPlace}
+                explainDisabledDay={(iso) => explainDisabledDate(junte, iso)}
+                onDisabledDayClick={(msg) => onToast(msg, 'default')}
                 onPrevMonth={() => {
                   const next = shiftMonth(viewYear, viewMonth, -1);
                   setViewYear(next.year);
@@ -1478,7 +1479,7 @@ export function JunteWorkspaceView({
                     <span className="section-kicker">
                       {topCandidate.meetsQuorum ? '★ Quórum alcanzado' : 'Mejor opción actual'}
                     </span>
-                    <strong style={{ fontSize: 14, textTransform: 'capitalize' }}>
+                    <strong style={{ fontSize: 14 }}>
                       {formatLongDate(topCandidate.date)}
                     </strong>
                     <span className="tabular-nums" style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
@@ -1544,7 +1545,7 @@ export function JunteWorkspaceView({
                       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
                         <div>
                           <p className="section-kicker">Detalle del día</p>
-                          <h3 style={{ fontSize: 17, fontWeight: 600, textTransform: 'capitalize' }}>
+                          <h3 style={{ fontSize: 17, fontWeight: 600 }}>
                             {formatLongDate(selectedDate)}
                           </h3>
                         </div>
@@ -2027,7 +2028,7 @@ export function JunteWorkspaceView({
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
               <div>
                 <p className="section-kicker">Detalle del día</p>
-                <h3 style={{ fontSize: 18, fontWeight: 700, textTransform: 'capitalize' }}>
+                <h3 style={{ fontSize: 18, fontWeight: 700 }}>
                   {formatLongDate(selectedDate)}
                 </h3>
               </div>

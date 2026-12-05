@@ -14,7 +14,7 @@ const CATEGORY_LABELS: Array<{ id: SupportCategory; label: string }> = [
   { id: 'soporte', label: 'Soporte' },
   { id: 'bug', label: 'Reportar un fallo' },
   { id: 'sugerencia', label: 'Sugerencia' },
-  { id: 'arco', label: 'Privacidad / ARCO' },
+  { id: 'arco', label: 'Privacidad y datos personales' },
 ];
 
 export function SupportForm({

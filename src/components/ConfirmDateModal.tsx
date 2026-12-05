@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { formatLongDate } from '../lib/calendar';
 import type { Junte } from '../types';
 import { ClockTimePicker } from './ClockTimePicker';
@@ -33,14 +34,25 @@ export function ConfirmDateModal({
   const [address, setAddress] = useState(junte.location_address || '');
   const [locationUrl, setLocationUrl] = useState(junte.location_url || '');
   const [note, setNote] = useState(junte.confirmed_note || '');
+  const [confirmAnyway, setConfirmAnyway] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const sheetRef = useAccessibleModal<HTMLFormElement>(true, onClose);
+
+  const hasBlockers = unavailableCount > 0;
+  const lowQuorum = availableCount < 2;
+  const needsExtraConfirmation = hasBlockers || lowQuorum;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     if (locationUrl.trim() && !/^https:\/\//i.test(locationUrl.trim())) {
       setError('El enlace de ubicación debe comenzar con https://');
+      return;
+    }
+    if (needsExtraConfirmation && !confirmAnyway) {
+      setConfirmAnyway(true);
       return;
     }
     setBusy(true);
@@ -63,18 +75,24 @@ export function ConfirmDateModal({
   return (
     <div
       className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="confirm-date-title"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <form className="modal-sheet modal-sheet-sm" onSubmit={handleSubmit}>
+      <form
+        ref={sheetRef}
+        noValidate
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-date-title"
+        tabIndex={-1}
+        className="modal-sheet modal-sheet-sm"
+        onSubmit={handleSubmit}
+      >
         <div className="modal-header">
           <div>
             <p className="section-kicker">Confirmar encuentro</p>
-            <h2 id="confirm-date-title" className="modal-title" style={{ textTransform: 'capitalize' }}>
+            <h2 id="confirm-date-title" className="modal-title">
               {formatLongDate(dateISO)}
             </h2>
           </div>
@@ -90,12 +108,26 @@ export function ConfirmDateModal({
 
         <div className="modal-body">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <span className="badge badge-ok">✓ {availableCount} confirmados</span>
+            <span className="badge badge-ok">
+              ✓ {availableCount} {availableCount === 1 ? 'puede' : 'pueden'}
+            </span>
             {maybeCount > 0 && <span className="badge badge-warn">~ {maybeCount} tal vez</span>}
             {unavailableCount > 0 && (
-              <span className="badge badge-danger">✕ {unavailableCount} no pueden</span>
+              <span className="badge badge-danger">
+                ✕ {unavailableCount} {unavailableCount === 1 ? 'no puede' : 'no pueden'}
+              </span>
             )}
           </div>
+
+          {needsExtraConfirmation && (
+            <div className="alert alert-warn" role="status">
+              <strong>Revisa antes de cerrar la votación:</strong>{' '}
+              {hasBlockers
+                ? `${unavailableCount} ${unavailableCount === 1 ? 'persona marcó' : 'personas marcaron'} “No puedo” este día.`
+                : 'Todavía hay menos de 2 personas confirmadas para esta fecha.'}{' '}
+              Al confirmar se cerrará la votación para todo el grupo.
+            </div>
+          )}
 
           <div className="field">
             <span className="field-label">Hora final</span>
@@ -117,6 +149,11 @@ export function ConfirmDateModal({
               onChange={(e) => setLocation(e.target.value)}
               placeholder="Ej. Casa de Carlos o Quinta Los Pinos"
             />
+            {!location.trim() && (
+              <span className="field-hint">
+                Si lo dejas vacío, el resumen de WhatsApp saldrá sin lugar.
+              </span>
+            )}
           </label>
 
           <label className="field">
@@ -158,15 +195,34 @@ export function ConfirmDateModal({
             />
           </label>
 
-          {error && <div className="alert alert-danger">{error}</div>}
+          {confirmAnyway && (
+            <div className="alert alert-danger" role="alert">
+              ¿Seguro que deseas confirmar el <strong>{formatLongDate(dateISO)}</strong>
+              {time.trim() ? ` a las ${time.trim()}` : ''}? Toca de nuevo para cerrar la votación.
+            </div>
+          )}
+
+          {error && (
+            <div className="alert alert-danger" role="alert">
+              {error}
+            </div>
+          )}
         </div>
 
         <div className="modal-footer">
           <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
             Cancelar
           </button>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
-            {busy ? 'Confirmando…' : 'Confirmar fecha'}
+          <button
+            type="submit"
+            className={`btn btn-sm ${confirmAnyway ? 'btn-accent' : 'btn-primary'}`}
+            disabled={busy}
+          >
+            {busy
+              ? 'Confirmando…'
+              : confirmAnyway
+                ? 'Sí, confirmar de todos modos'
+                : 'Confirmar fecha'}
           </button>
         </div>
       </form>

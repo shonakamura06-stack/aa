@@ -970,7 +970,10 @@ export function PlanHubPanel({
               <div className="field">
                 <span className="field-label">
                   ¿Entre quiénes se divide?{' '}
-                  <span className="field-hint">({expSplitIds.length} seleccionados)</span>
+                  <span className="field-hint">
+                    ({expSplitIds.length}{' '}
+                    {expSplitIds.length === 1 ? 'seleccionado' : 'seleccionados'})
+                  </span>
                 </span>
                 <div className="drp-presets">
                   {members.map((m) => {

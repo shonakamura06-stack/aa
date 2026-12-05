@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { addDaysISO, todayISODate, WEEKDAY_LABELS } from '../lib/calendar';
 import { IconCompass, IconFlame, IconGift, IconLock, IconSport } from './Icons';
 import { createJunte } from '../lib/api';
@@ -236,17 +237,25 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
     }
   }
 
+  const sheetRef = useAccessibleModal<HTMLFormElement>(true, onClose);
+
   return (
     <div
       className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="create-junte-title"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <form className="modal-sheet" onSubmit={handleSubmit}>
+      <form
+        ref={sheetRef}
+        noValidate
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-junte-title"
+        tabIndex={-1}
+        className="modal-sheet"
+        onSubmit={handleSubmit}
+      >
         <div className="modal-header">
           <div>
             <h2 id="create-junte-title" className="modal-title">

@@ -1,19 +1,26 @@
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
+
 interface ShortcutsModalProps {
   onClose: () => void;
 }
 
 export function ShortcutsModal({ onClose }: ShortcutsModalProps) {
+  const sheetRef = useAccessibleModal<HTMLDivElement>(true, onClose);
   return (
     <div
       className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="shortcuts-title"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-sheet modal-sheet-sm">
+      <div
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shortcuts-title"
+        tabIndex={-1}
+        className="modal-sheet modal-sheet-sm"
+      >
         <div className="modal-header">
           <h2 id="shortcuts-title" className="modal-title">
             Atajos de teclado

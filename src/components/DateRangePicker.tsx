@@ -113,7 +113,7 @@ export function DateRangePicker({ startDate, endDate, onChange }: DateRangePicke
         >
           ←
         </button>
-        <strong style={{ fontSize: 13.5, textTransform: 'capitalize' }}>
+        <strong style={{ fontSize: 13.5 }}>
           {formatMonthHeading(viewYear, viewMonth)}
         </strong>
         <button

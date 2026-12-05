@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { formatLongDate } from '../lib/calendar';
 import { canvasToPngBlob, renderConfirmedInviteCanvas } from '../lib/inviteCard';
 import { buildInviteUrl, buildWhatsAppShareText } from '../lib/security';
@@ -142,17 +143,23 @@ export function ShareConfirmedModal({
     }
   }
 
+  const sheetRef = useAccessibleModal<HTMLDivElement>(true, onClose);
+
   return (
     <div
       className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="share-confirmed-title"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-sheet">
+      <div
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="share-confirmed-title"
+        tabIndex={-1}
+        className="modal-sheet"
+      >
         <div className="modal-header">
           <div>
             <p className="section-kicker">Compartir confirmación</p>

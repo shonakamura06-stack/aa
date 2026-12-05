@@ -46,7 +46,7 @@ const TOUR_STEPS: TourStep[] = [
   {
     id: 'bring',
     selector: '[data-tour="bring-tab"]',
-    title: '5. Pestaña “Llevar” en 2 columnas',
+    title: '5. Qué llevar: para todos y repartido',
     body: 'Abre la pestaña “Llevar” para organizar qué lleva cada uno: izquierda “Para todos” y derecha “¿Quién trae qué?” con bloqueo de cupo y pase a la Vaquita.',
     demo: 'bring',
   },

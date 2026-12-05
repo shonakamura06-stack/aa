@@ -33,6 +33,8 @@ interface CalendarGridProps {
     dates: string[],
     status: 'available' | 'maybe' | 'unavailable' | 'clear',
   ) => Promise<void>;
+  explainDisabledDay?: (dateISO: string) => string | null;
+  onDisabledDayClick?: (reason: string) => void;
 }
 
 const WEEKDAY_HEADERS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -64,6 +66,8 @@ export function CalendarGrid({
   onPrimaryDayAction,
   onDoubleClickDay,
   onBulkAction,
+  explainDisabledDay,
+  onDisabledDayClick,
 }: CalendarGridProps) {
   const [today, setToday] = useState(() => todayISODate());
   const [dragDates, setDragDates] = useState<string[]>([]);
@@ -417,19 +421,34 @@ export function CalendarGrid({
             .filter(Boolean)
             .join(' ');
 
+          const disabledReason = !selectable ? explainDisabledDay?.(iso) ?? 'Día no disponible para votar' : null;
+
           return (
             <button
               key={iso}
               type="button"
               data-iso={iso}
-              disabled={!selectable}
+              aria-disabled={!selectable || undefined}
               className={classes}
-              title={notesTooltip || undefined}
+              title={disabledReason || notesTooltip || undefined}
               onPointerDown={() => handlePointerDown(iso, selectable)}
               onPointerEnter={() => handlePointerEnter(iso, selectable)}
-              onClick={() => handleCellClick(iso)}
-              onDoubleClick={() => handleCellDoubleClick(iso)}
-              aria-label={`Día ${dayNumber}: ${availCount} disponibles, ${maybeCount} tal vez, ${unavailCount} no pueden`}
+              onClick={() => {
+                if (!selectable) {
+                  if (disabledReason) onDisabledDayClick?.(disabledReason);
+                  return;
+                }
+                handleCellClick(iso);
+              }}
+              onDoubleClick={() => {
+                if (!selectable) return;
+                handleCellDoubleClick(iso);
+              }}
+              aria-label={
+                !selectable
+                  ? `Día ${dayNumber} no seleccionable: ${disabledReason}`
+                  : `Día ${dayNumber}: ${availCount} disponibles, ${maybeCount} tal vez, ${unavailCount} no pueden`
+              }
             >
               <span className="day-top">
                 <span className="day-num">{dayNumber}</span>

@@ -923,6 +923,16 @@ export function subscribeToJunteRealtime(
   handlers: RealtimeHandlers,
   presenceUser?: OnlineMember | null,
 ): () => void {
+  // Coalesce bursty postgres_changes into a single reload every 350ms
+  let reloadTimer: ReturnType<typeof setTimeout> | null = null;
+  const scheduleReload = () => {
+    if (reloadTimer) return;
+    reloadTimer = setTimeout(() => {
+      reloadTimer = null;
+      handlers.onReload();
+    }, 350);
+  };
+
   const channel: RealtimeChannel = supabase
     .channel(`junte-live-${junteId}`, {
       config: {
@@ -955,19 +965,19 @@ export function subscribeToJunteRealtime(
         if (handlers.onVotePayload) {
           handlers.onVotePayload(payload as RealtimePostgresChangesPayload<JunteVote>);
         } else {
-          handlers.onReload();
+          scheduleReload();
         }
       },
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'juntes', filter: `id=eq.${junteId}` },
-      handlers.onReload,
+      scheduleReload,
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_members', filter: `junte_id=eq.${junteId}` },
-      handlers.onReload,
+      scheduleReload,
     )
     .on(
       'postgres_changes',
@@ -976,59 +986,54 @@ export function subscribeToJunteRealtime(
         if (handlers.onActivityInsert && payload.new) {
           handlers.onActivityInsert(payload.new as JunteActivity);
         } else {
-          handlers.onReload();
+          scheduleReload();
         }
       },
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_bring_items', filter: `junte_id=eq.${junteId}` },
-      handlers.onReload,
+      scheduleReload,
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_bring_checks', filter: `junte_id=eq.${junteId}` },
-      handlers.onReload,
+      scheduleReload,
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_rsvps', filter: `junte_id=eq.${junteId}` },
-      handlers.onReload,
+      scheduleReload,
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_polls', filter: `junte_id=eq.${junteId}` },
-      handlers.onReload,
+      scheduleReload,
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_poll_votes', filter: `junte_id=eq.${junteId}` },
-      handlers.onReload,
+      scheduleReload,
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_expenses', filter: `junte_id=eq.${junteId}` },
-      handlers.onReload,
+      scheduleReload,
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_expense_settlements', filter: `junte_id=eq.${junteId}` },
-      handlers.onReload,
+      scheduleReload,
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_tasks', filter: `junte_id=eq.${junteId}` },
-      handlers.onReload,
+      scheduleReload,
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_notes', filter: `junte_id=eq.${junteId}` },
-      handlers.onReload,
-    )
-    .on(
-      'postgres_changes',
-      { event: 'UPDATE', schema: 'public', table: 'junte_profiles' },
-      handlers.onReload,
+      scheduleReload,
     )
     .subscribe((status) => {
       if (status === 'SUBSCRIBED' && presenceUser) {
@@ -1037,6 +1042,7 @@ export function subscribeToJunteRealtime(
     });
 
   return () => {
+    if (reloadTimer) clearTimeout(reloadTimer);
     void supabase.removeChannel(channel);
   };
 }

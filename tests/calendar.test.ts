@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeBestDays,
   computeDaySummary,
+  explainDisabledDate,
   getMonthGrid,
   isDateSelectable,
 } from '../src/lib/calendar';
@@ -176,5 +177,30 @@ describe('Calendar Consensus & Owner Rules Engine', () => {
     );
     expect(vipBlocked.visualState).toBe('blocked');
     expect(vipBlocked.meetsQuorum).toBe(false);
+  });
+
+  it('prevents false quorum when only one member has voted', () => {
+    const soloDay = computeDaySummary(
+      '2026-12-19',
+      { ...BASE_JUNTE, quorum_mode: 'strict' },
+      [makeVote('u1', '2026-12-19', 'available')],
+      'u1',
+      1,
+      '2026-12-04',
+    );
+    expect(soloDay.meetsQuorum).toBe(false);
+  });
+
+  it('explains why disabled dates cannot be voted on', () => {
+    const weekendOnly: Junte = {
+      ...BASE_JUNTE,
+      date_range_start: '2026-12-05',
+      date_range_end: '2026-12-20',
+      allowed_weekdays: [5, 6, 0],
+    };
+    expect(explainDisabledDate(weekendOnly, '2026-12-01', '2026-12-04')).toContain('pasó');
+    expect(explainDisabledDate(weekendOnly, '2026-12-25', '2026-12-04')).toContain('Fuera del rango');
+    expect(explainDisabledDate(weekendOnly, '2026-12-08', '2026-12-04')).toContain('no habilitado');
+    expect(explainDisabledDate(weekendOnly, '2026-12-12', '2026-12-04')).toBeNull();
   });
 });

@@ -1,0 +1,4 @@
+Contact: https://junte-agenda.vercel.app/soporte
+Preferred-Languages: es, en
+Canonical: https://junte-agenda.vercel.app/.well-known/security.txt
+Expires: 2027-12-05T00:00:00.000Z
