@@ -23,6 +23,7 @@ import { DashboardView } from './components/DashboardView';
 import { InviteLandingView } from './components/InviteLandingView';
 import { JunteWorkspaceView } from './components/JunteWorkspaceView';
 import { ShortcutsModal } from './components/ShortcutsModal';
+import { UpgradeGuestModal } from './components/UpgradeGuestModal';
 
 const LegalPageView = lazy(() =>
   import('./components/LegalPageView').then((m) => ({ default: m.LegalPageView })),
@@ -414,6 +415,7 @@ export function App() {
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [upgradeGuestOpen, setUpgradeGuestOpen] = useState(false);
 
   const [isOffline, setIsOffline] = useState(() => !navigator.onLine);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -483,6 +485,7 @@ export function App() {
         setChangelogOpen(false);
         setFeedbackOpen(false);
         setShortcutsOpen(false);
+        setUpgradeGuestOpen(false);
         return;
       }
 
@@ -783,6 +786,15 @@ export function App() {
 
             {session && profile && (
               <>
+                {profile.is_guest && (
+                  <button
+                    type="button"
+                    className="btn btn-accent btn-sm"
+                    onClick={() => setUpgradeGuestOpen(true)}
+                  >
+                    Guardar cuenta
+                  </button>
+                )}
                 <button
                   type="button"
                   className="user-pill"
@@ -916,6 +928,18 @@ export function App() {
       )}
 
       {shortcutsOpen && <ShortcutsModal onClose={() => setShortcutsOpen(false)} />}
+
+      {upgradeGuestOpen && (
+        <UpgradeGuestModal
+          onUpgraded={() => {
+            if (session?.user?.id) {
+              void refreshProfileAndJuntes(session.user.id);
+            }
+            addToast('Cuenta guardada correctamente', 'ok');
+          }}
+          onClose={() => setUpgradeGuestOpen(false)}
+        />
+      )}
 
       {toasts.length > 0 && (
         <div className="toast-stack" role="status" aria-live="polite">

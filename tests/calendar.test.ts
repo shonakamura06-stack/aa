@@ -23,8 +23,13 @@ const BASE_JUNTE: Junte = {
   require_reason_on_unavailable: false,
   allow_double_click_reason: true,
   voting_locked: false,
+  time_mode: 'full_day',
+  quorum_mode: 'strict',
+  quorum_value: 1,
+  voting_deadline: null,
   confirmed_date: null,
   confirmed_time: null,
+  confirmed_note: '',
   created_at: '2026-12-04T00:00:00Z',
   updated_at: '2026-12-04T00:00:00Z',
 };
@@ -40,6 +45,7 @@ function makeVote(
     junte_id: BASE_JUNTE.id,
     user_id,
     vote_date,
+    time_slot: 'full_day',
     status,
     reason,
     created_at: '2026-12-04T00:00:00Z',
@@ -122,5 +128,47 @@ describe('Calendar Consensus & Owner Rules Engine', () => {
     const grid = getMonthGrid(2026, 11); // December 2026
     expect(grid.length % 7).toBe(0);
     expect(grid.filter((c) => c.inCurrentMonth)).toHaveLength(31);
+  });
+
+  it('evaluates maybe votes, percentage/min_count quorum, and required VIP members', () => {
+    const pctJunte: Junte = { ...BASE_JUNTE, quorum_mode: 'percentage', quorum_value: 50 };
+    const maybeOnly = computeDaySummary(
+      '2026-12-15',
+      pctJunte,
+      [makeVote('u1', '2026-12-15', 'maybe', 'Depende del vuelo')],
+      'u1',
+      4,
+      '2026-12-04',
+    );
+    expect(maybeOnly.visualState).toBe('maybe');
+    expect(maybeOnly.meetsQuorum).toBe(false);
+
+    const vipMet = computeDaySummary(
+      '2026-12-16',
+      pctJunte,
+      [makeVote('u1', '2026-12-16', 'available'), makeVote('u2', '2026-12-16', 'available')],
+      'u1',
+      4,
+      '2026-12-04',
+      ['u1'],
+    );
+    expect(vipMet.meetsQuorum).toBe(true);
+    expect(vipMet.missingVipCount).toBe(0);
+
+    const vipBlocked = computeDaySummary(
+      '2026-12-17',
+      { ...pctJunte, red_on_any_unavailable: false },
+      [
+        makeVote('u1', '2026-12-17', 'available'),
+        makeVote('u2', '2026-12-17', 'available'),
+        makeVote('u3', '2026-12-17', 'unavailable', 'Turno'),
+      ],
+      'u1',
+      4,
+      '2026-12-04',
+      ['u3'],
+    );
+    expect(vipBlocked.visualState).toBe('blocked');
+    expect(vipBlocked.meetsQuorum).toBe(false);
   });
 });

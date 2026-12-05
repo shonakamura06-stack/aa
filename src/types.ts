@@ -1,9 +1,13 @@
 export type AvatarTone = 'olive' | 'terracotta' | 'ochre' | 'slate' | 'plum' | 'pine';
+export type TimeMode = 'full_day' | 'slots';
+export type TimeSlot = 'full_day' | 'morning' | 'afternoon' | 'night';
+export type QuorumMode = 'strict' | 'percentage' | 'min_count';
 
 export interface Profile {
   id: string;
   display_name: string;
   avatar_tone: AvatarTone;
+  is_guest?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -24,8 +28,13 @@ export interface Junte {
   require_reason_on_unavailable: boolean;
   allow_double_click_reason: boolean;
   voting_locked: boolean;
+  time_mode: TimeMode;
+  quorum_mode: QuorumMode;
+  quorum_value: number;
+  voting_deadline: string | null;
   confirmed_date: string | null;
   confirmed_time: string | null;
+  confirmed_note: string;
   created_at: string;
   updated_at: string;
 }
@@ -34,17 +43,19 @@ export interface JunteMember {
   junte_id: string;
   user_id: string;
   role: 'owner' | 'member';
+  is_required: boolean;
   joined_at: string;
   profile: Pick<Profile, 'id' | 'display_name' | 'avatar_tone'>;
 }
 
-export type VoteStatus = 'available' | 'unavailable' | 'note';
+export type VoteStatus = 'available' | 'maybe' | 'unavailable' | 'note';
 
 export interface JunteVote {
   id: string;
   junte_id: string;
   user_id: string;
   vote_date: string; // YYYY-MM-DD
+  time_slot: TimeSlot;
   status: VoteStatus;
   reason: string;
   created_at: string;
@@ -78,9 +89,11 @@ export type ActivityAction =
   | 'created'
   | 'joined'
   | 'vote_available'
+  | 'vote_maybe'
   | 'vote_unavailable'
   | 'vote_note'
   | 'vote_removed'
+  | 'vote_bulk'
   | 'confirmed_date'
   | 'cleared_confirmed_date'
   | 'settings_updated'
@@ -130,6 +143,7 @@ export type DayVisualState =
   | 'disabled'
   | 'empty'
   | 'available'
+  | 'maybe'
   | 'conflict'
   | 'blocked'
   | 'noted'
@@ -140,12 +154,23 @@ export interface DaySummary {
   selectable: boolean;
   visualState: DayVisualState;
   availableVotes: JunteVote[];
+  maybeVotes: JunteVote[];
   unavailableVotes: JunteVote[];
   noteVotes: JunteVote[];
   myVote: JunteVote | null;
   reasons: Array<{ userId: string; status: VoteStatus; reason: string }>;
   availableRatio: number; // 0..1
   intensityLevel: 0 | 1 | 2 | 3;
+  meetsQuorum: boolean;
+  missingVipCount: number;
 }
 
-export type CalendarClickMode = 'cycle' | 'available' | 'unavailable' | 'inspect';
+export type CalendarClickMode = 'cycle' | 'available' | 'maybe' | 'unavailable' | 'inspect';
+
+export interface DailyWeather {
+  date: string;
+  icon: string;
+  label: string;
+  maxTemp: number;
+  minTemp: number;
+}

@@ -92,7 +92,7 @@ export function ReasonModal({
         </div>
 
         <div className="modal-body">
-          <div className="auth-tabs">
+          <div className="auth-tabs" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
             <button
               type="button"
               className={`auth-tab ${status === 'available' ? 'is-active' : ''}`}
@@ -102,10 +102,17 @@ export function ReasonModal({
             </button>
             <button
               type="button"
+              className={`auth-tab ${status === 'maybe' ? 'is-active' : ''}`}
+              onClick={() => setStatus('maybe')}
+            >
+              ~ Tal vez
+            </button>
+            <button
+              type="button"
               className={`auth-tab ${status === 'unavailable' ? 'is-active' : ''}`}
               onClick={() => setStatus('unavailable')}
             >
-              ✕ No puedo
+              ✕ No
             </button>
             <button
               type="button"
@@ -120,9 +127,11 @@ export function ReasonModal({
             <span className="field-label">
               {status === 'unavailable'
                 ? 'Motivo'
-                : status === 'note'
-                  ? 'Nota para el grupo'
-                  : 'Comentario opcional'}
+                : status === 'maybe'
+                  ? 'De qué depende (opcional)'
+                  : status === 'note'
+                    ? 'Nota para el grupo'
+                    : 'Comentario opcional'}
               <span className="field-hint">{reason.length}/220</span>
             </span>
             <textarea
@@ -134,7 +143,9 @@ export function ReasonModal({
               placeholder={
                 status === 'unavailable'
                   ? 'Ej. Viaje de trabajo o turno de noche'
-                  : 'Ej. Llego a partir de las 20:30'
+                  : status === 'maybe'
+                    ? 'Ej. Depende de a qué hora salga de clases'
+                    : 'Ej. Llego a partir de las 20:30'
               }
             />
           </label>

@@ -11,26 +11,31 @@ import {
   todayISODate,
 } from '../lib/calendar';
 import {
+  bulkUpsertJunteVotes,
   fetchJunteWorkspace,
   kickJunteMember,
   leaveJunte,
   removeJunteVote,
   setConfirmedDate,
+  setMemberRequired,
   subscribeToJunteRealtime,
   upsertJunteVote,
   type JunteWorkspaceData,
 } from '../lib/api';
 import {
+  buildGoogleCalendarUrl,
   buildIcsCalendarFile,
   buildInviteUrl,
   buildWhatsAppShareText,
   friendlyErrorMessage,
   isAccessLostError,
 } from '../lib/security';
-import type { CalendarClickMode, JunteVote, VoteStatus } from '../types';
+import { fetchForecastForLocation } from '../lib/weather';
+import type { CalendarClickMode, DailyWeather, JunteVote, TimeSlot, VoteStatus } from '../types';
 import { Avatar } from './BrandMark';
 import { BringChecklistPanel } from './BringChecklistPanel';
 import { CalendarGrid } from './CalendarGrid';
+import { ConfirmDateModal } from './ConfirmDateModal';
 import { OwnerSettingsPanel } from './OwnerSettingsPanel';
 import { ReasonModal } from './ReasonModal';
 
@@ -58,12 +63,16 @@ function describeActivity(action: string, actorName: string, targetDate: string 
       return `${actorName} se unió al grupo`;
     case 'vote_available':
       return `${actorName} marcó que puede${datePart}`;
+    case 'vote_maybe':
+      return `${actorName} marcó tal vez${datePart}${detail ? ` — “${detail}”` : ''}`;
     case 'vote_unavailable':
       return `${actorName} marcó que no puede${datePart}${detail ? ` — “${detail}”` : ''}`;
     case 'vote_note':
       return `${actorName} dejó una nota${datePart}${detail ? ` — “${detail}”` : ''}`;
     case 'vote_removed':
       return `${actorName} quitó su marca${datePart}`;
+    case 'vote_bulk':
+      return `${actorName} actualizó ${detail}`;
     case 'confirmed_date':
       return `${actorName} confirmó la fecha${datePart}`;
     case 'cleared_confirmed_date':
@@ -96,6 +105,7 @@ export function JunteWorkspaceView({
   const [viewMonth, setViewMonth] = useState(initialDate.month);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [clickMode, setClickMode] = useState<CalendarClickMode>('cycle');
+  const [activeSlot, setActiveSlot] = useState<TimeSlot>('full_day');
 
   const [desktopTab, setDesktopTab] = useState<DesktopTab>('detail');
   const [mobileSection, setMobileSection] = useState<MobileSection>('calendar');
@@ -107,10 +117,13 @@ export function JunteWorkspaceView({
     hasExisting: boolean;
   } | null>(null);
 
+  const [confirmModalDate, setConfirmModalDate] = useState<string | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [confirmTimeInput, setConfirmTimeInput] = useState('');
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [leavingBusy, setLeavingBusy] = useState(false);
+
+  const [weatherByDate, setWeatherByDate] = useState<Map<string, DailyWeather>>(new Map());
+  const [weatherPlace, setWeatherPlace] = useState<string | null>(null);
 
   const initializedMonthRef = useRef(false);
 
@@ -131,7 +144,7 @@ export function JunteWorkspaceView({
           setViewYear(parsed.year);
           setViewMonth(parsed.month);
           setSelectedDate(ws.junte.confirmed_date ?? null);
-          setConfirmTimeInput(ws.junte.confirmed_time || ws.junte.time_hint || '');
+          setActiveSlot(ws.junte.time_mode === 'slots' ? 'night' : 'full_day');
         }
       } catch (err) {
         if (isAccessLostError(err)) {
@@ -154,21 +167,83 @@ export function JunteWorkspaceView({
     void loadWorkspace(false);
   }, [loadWorkspace]);
 
-  // Refresh silently when current user edits their profile name/avatar
+  // Keep activeSlot compatible if owner changes time_mode
+  useEffect(() => {
+    if (!data) return;
+    if (data.junte.time_mode === 'full_day' && activeSlot !== 'full_day') {
+      setActiveSlot('full_day');
+    } else if (data.junte.time_mode === 'slots' && activeSlot === 'full_day') {
+      setActiveSlot('night');
+    }
+  }, [data?.junte.time_mode, activeSlot]);
+
+  // Fetch 14-day Open-Meteo weather when location_hint is present
+  useEffect(() => {
+    const loc = data?.junte.location_hint?.trim();
+    if (!loc) {
+      setWeatherByDate(new Map());
+      setWeatherPlace(null);
+      return;
+    }
+    let cancelled = false;
+    fetchForecastForLocation(loc).then((res) => {
+      if (cancelled) return;
+      if (res) {
+        setWeatherByDate(res.days);
+        setWeatherPlace(res.placeLabel);
+      } else {
+        setWeatherByDate(new Map());
+        setWeatherPlace(null);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [data?.junte.location_hint]);
+
+  // Silent reload when local profile changes
   useEffect(() => {
     if (profileVersion > 0) {
       void loadWorkspace(true);
     }
   }, [profileVersion, loadWorkspace]);
 
-  // Realtime subscription
+  // Incremental Realtime subscription (patches votes & activity in-place!)
   useEffect(() => {
     let debounceTimer: number | null = null;
-    const unsubscribe = subscribeToJunteRealtime(junteId, () => {
-      if (debounceTimer) window.clearTimeout(debounceTimer);
-      debounceTimer = window.setTimeout(() => {
-        void loadWorkspace(true);
-      }, 220);
+    const unsubscribe = subscribeToJunteRealtime(junteId, {
+      onVotePayload: (payload) => {
+        setData((prev) => {
+          if (!prev) return prev;
+          if (payload.eventType === 'DELETE') {
+            const oldId = (payload.old as Partial<JunteVote>)?.id;
+            if (!oldId) return prev;
+            return { ...prev, votes: prev.votes.filter((v) => v.id !== oldId) };
+          }
+          const incoming = payload.new as JunteVote;
+          if (!incoming?.id) return prev;
+          const idx = prev.votes.findIndex((v) => v.id === incoming.id);
+          if (idx === -1) {
+            return { ...prev, votes: [...prev.votes, incoming] };
+          }
+          const nextVotes = [...prev.votes];
+          nextVotes[idx] = incoming;
+          return { ...prev, votes: nextVotes };
+        });
+      },
+      onActivityInsert: (act) => {
+        setData((prev) => {
+          if (!prev) return prev;
+          if (prev.activity.some((a) => a.id === act.id)) return prev;
+          return { ...prev, activity: [act, ...prev.activity].slice(0, 35) };
+        });
+      },
+      onReload: () => {
+        if (debounceTimer) window.clearTimeout(debounceTimer);
+        debounceTimer = window.setTimeout(() => {
+          void loadWorkspace(true);
+        }, 220);
+      },
     });
     return () => {
       if (debounceTimer) window.clearTimeout(debounceTimer);
@@ -190,7 +265,7 @@ export function JunteWorkspaceView({
       ) {
         return;
       }
-      if (reasonModal || shareModalOpen) return;
+      if (reasonModal || shareModalOpen || confirmModalDate) return;
 
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
@@ -210,26 +285,38 @@ export function JunteWorkspaceView({
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [viewYear, reasonModal, shareModalOpen]);
+  }, [viewYear, reasonModal, shareModalOpen, confirmModalDate]);
+
+  const effectiveSlot: TimeSlot = data?.junte.time_mode === 'slots' ? activeSlot : 'full_day';
+
+  const requiredMemberIds = useMemo(
+    () => (data?.members ?? []).filter((m) => m.is_required).map((m) => m.user_id),
+    [data?.members],
+  );
 
   const votesByDate = useMemo(() => {
     const map = new Map<string, JunteVote[]>();
     if (!data) return map;
     for (const v of data.votes) {
+      if ((v.time_slot || 'full_day') !== effectiveSlot) continue;
       const arr = map.get(v.vote_date) ?? [];
       arr.push(v);
       map.set(v.vote_date, arr);
     }
     return map;
-  }, [data]);
+  }, [data, effectiveSlot]);
 
   const memberMap = useMemo(() => {
-    const map = new Map<string, { name: string; tone: 'olive' | 'terracotta' | 'ochre' | 'slate' | 'plum' | 'pine' }>();
+    const map = new Map<
+      string,
+      { name: string; tone: 'olive' | 'terracotta' | 'ochre' | 'slate' | 'plum' | 'pine'; isRequired: boolean }
+    >();
     if (!data) return map;
     for (const m of data.members) {
       map.set(m.user_id, {
         name: m.profile.display_name,
         tone: m.profile.avatar_tone,
+        isRequired: m.is_required,
       });
     }
     return map;
@@ -257,12 +344,12 @@ export function JunteWorkspaceView({
           currentUserId,
           data.members.length,
           today,
+          requiredMemberIds,
         ),
       );
       cursor.setDate(cursor.getDate() + 1);
     }
 
-    // Ensure selected date is always computed even if outside current view month
     if (selectedDate && !map.has(selectedDate)) {
       map.set(
         selectedDate,
@@ -273,11 +360,12 @@ export function JunteWorkspaceView({
           currentUserId,
           data.members.length,
           today,
+          requiredMemberIds,
         ),
       );
     }
     return map;
-  }, [data, viewYear, viewMonth, votesByDate, currentUserId, today, selectedDate]);
+  }, [data, viewYear, viewMonth, votesByDate, currentUserId, today, selectedDate, requiredMemberIds]);
 
   const rankedDates = useMemo(() => {
     if (!data) return [];
@@ -290,10 +378,13 @@ export function JunteWorkspaceView({
         currentUserId,
         data.members.length,
         today,
+        requiredMemberIds,
       ),
     );
     return rankBestDates(summaries).slice(0, 8);
-  }, [data, votesByDate, currentUserId, today]);
+  }, [data, votesByDate, currentUserId, today, requiredMemberIds]);
+
+  const topCandidate = rankedDates[0] ?? null;
 
   if (loading) {
     return (
@@ -331,15 +422,25 @@ export function JunteWorkspaceView({
 
   const { junte, members, activity, bringItems, bringChecks } = data;
   const isOwner = junte.owner_id === currentUserId;
+  const isDeadlineExpired = Boolean(
+    junte.voting_deadline && new Date(junte.voting_deadline).getTime() < Date.now(),
+  );
+  const effectiveVotingLocked = junte.voting_locked || isDeadlineExpired;
   const selectedSummary = selectedDate ? daySummaries.get(selectedDate) ?? null : null;
+  const googleCalUrl = buildGoogleCalendarUrl(junte);
 
   async function saveVote(dateISO: string, status: VoteStatus, reason = '') {
     try {
-      const saved = await upsertJunteVote(junte.id, dateISO, status, reason);
+      const saved = await upsertJunteVote(junte.id, dateISO, status, reason, effectiveSlot);
       setData((prev) => {
         if (!prev) return prev;
         const filtered = prev.votes.filter(
-          (v) => !(v.vote_date === dateISO && v.user_id === currentUserId),
+          (v) =>
+            !(
+              v.vote_date === dateISO &&
+              v.user_id === currentUserId &&
+              (v.time_slot || 'full_day') === effectiveSlot
+            ),
         );
         return { ...prev, votes: [...filtered, saved] };
       });
@@ -351,19 +452,55 @@ export function JunteWorkspaceView({
 
   async function clearVote(dateISO: string) {
     try {
-      await removeJunteVote(junte.id, dateISO);
+      await removeJunteVote(junte.id, dateISO, effectiveSlot);
       setData((prev) => {
         if (!prev) return prev;
         return {
           ...prev,
           votes: prev.votes.filter(
-            (v) => !(v.vote_date === dateISO && v.user_id === currentUserId),
+            (v) =>
+              !(
+                v.vote_date === dateISO &&
+                v.user_id === currentUserId &&
+                (v.time_slot || 'full_day') === effectiveSlot
+              ),
           ),
         };
       });
     } catch (err) {
       onToast(friendlyErrorMessage(err), 'danger');
       throw err;
+    }
+  }
+
+  async function handleBulkAction(
+    dates: string[],
+    status: 'available' | 'maybe' | 'unavailable' | 'clear',
+  ) {
+    if (dates.length === 0) return;
+    try {
+      const returned = await bulkUpsertJunteVotes(junte.id, dates, status, '', effectiveSlot);
+      const dateSet = new Set(dates);
+      setData((prev) => {
+        if (!prev) return prev;
+        const remaining = prev.votes.filter(
+          (v) =>
+            !(
+              v.user_id === currentUserId &&
+              (v.time_slot || 'full_day') === effectiveSlot &&
+              dateSet.has(v.vote_date)
+            ),
+        );
+        return { ...prev, votes: [...remaining, ...returned] };
+      });
+      onToast(
+        status === 'clear'
+          ? `Se limpiaron ${dates.length} días`
+          : `${dates.length} días actualizados`,
+        'ok',
+      );
+    } catch (err) {
+      onToast(friendlyErrorMessage(err), 'danger');
     }
   }
 
@@ -380,7 +517,7 @@ export function JunteWorkspaceView({
   async function handlePrimaryDayAction(dateISO: string) {
     setSelectedDate(dateISO);
 
-    if (clickMode === 'inspect' || junte.voting_locked) {
+    if (clickMode === 'inspect' || effectiveVotingLocked) {
       setDesktopTab('detail');
       return;
     }
@@ -396,6 +533,15 @@ export function JunteWorkspaceView({
       return;
     }
 
+    if (clickMode === 'maybe') {
+      if (myVote?.status === 'maybe') {
+        await clearVote(dateISO).catch(() => {});
+      } else {
+        await saveVote(dateISO, 'maybe', '').catch(() => {});
+      }
+      return;
+    }
+
     if (clickMode === 'unavailable') {
       if (myVote?.status === 'unavailable') {
         await clearVote(dateISO).catch(() => {});
@@ -407,10 +553,12 @@ export function JunteWorkspaceView({
       return;
     }
 
-    // Cycle mode: empty -> available -> unavailable -> clear
+    // Cycle mode: empty -> available -> maybe -> unavailable -> clear
     if (!myVote) {
       await saveVote(dateISO, 'available', '').catch(() => {});
     } else if (myVote.status === 'available') {
+      await saveVote(dateISO, 'maybe', '').catch(() => {});
+    } else if (myVote.status === 'maybe') {
       if (junte.require_reason_on_unavailable) {
         openReasonFor(dateISO, 'unavailable');
       } else {
@@ -421,20 +569,66 @@ export function JunteWorkspaceView({
     }
   }
 
-  async function handleConfirmDate(dateISO: string | null) {
+  async function handleConfirmDateSubmit(
+    dateISO: string,
+    confirmedTime: string,
+    locationHint: string,
+    confirmedNote: string,
+  ) {
     setConfirmBusy(true);
     try {
       const updated = await setConfirmedDate(
         junte.id,
         dateISO,
-        dateISO ? confirmTimeInput.trim() || junte.time_hint || null : null,
+        confirmedTime || null,
+        locationHint,
+        confirmedNote,
       );
-      setData((prev) => (prev ? { ...prev, junte: { ...updated, invite_code: prev.junte.invite_code } } : prev));
-      onToast(dateISO ? 'Fecha confirmada para todo el grupo' : 'Confirmación retirada', 'ok');
+      setData((prev) =>
+        prev ? { ...prev, junte: { ...updated, invite_code: prev.junte.invite_code } } : prev,
+      );
+      onToast('Fecha confirmada para todo el grupo', 'ok');
+    } catch (err) {
+      onToast(friendlyErrorMessage(err), 'danger');
+      throw err;
+    } finally {
+      setConfirmBusy(false);
+    }
+  }
+
+  async function handleClearConfirmation() {
+    setConfirmBusy(true);
+    try {
+      const updated = await setConfirmedDate(junte.id, null, null, null, '');
+      setData((prev) =>
+        prev ? { ...prev, junte: { ...updated, invite_code: prev.junte.invite_code } } : prev,
+      );
+      onToast('Confirmación retirada', 'ok');
     } catch (err) {
       onToast(friendlyErrorMessage(err), 'danger');
     } finally {
       setConfirmBusy(false);
+    }
+  }
+
+  async function handleToggleVip(memberId: string, nextVal: boolean) {
+    try {
+      await setMemberRequired(junte.id, memberId, nextVal);
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          members: prev.members.map((m) =>
+            m.user_id === memberId ? { ...m, is_required: nextVal } : m,
+          ),
+        };
+      });
+      onToast(
+        nextVal ? 'Marcado como asistente imprescindible' : 'Asistente imprescindible quitado',
+        'ok',
+      );
+    } catch (err) {
+      onToast(friendlyErrorMessage(err), 'danger');
     }
   }
 
@@ -506,6 +700,8 @@ export function JunteWorkspaceView({
   const showCalendarOnMobile = mobileSection === 'calendar';
   const showSideOnMobile = mobileSection !== 'calendar' || Boolean(selectedDate);
 
+  const confirmModalSummary = confirmModalDate ? daySummaries.get(confirmModalDate) : null;
+
   return (
     <main className="page-shell">
       <header className="ws-header">
@@ -515,7 +711,16 @@ export function JunteWorkspaceView({
               ← Juntes
             </button>
             <h1 className="ws-title">{junte.title}</h1>
-            {junte.voting_locked && <span className="badge badge-warn">Votación cerrada</span>}
+            {effectiveVotingLocked && (
+              <span className="badge badge-warn">
+                {isDeadlineExpired ? 'Plazo vencido' : 'Votación cerrada'}
+              </span>
+            )}
+            {junte.voting_deadline && !isDeadlineExpired && (
+              <span className="badge badge-brand tabular-nums">
+                Cierra {new Date(junte.voting_deadline).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+              </span>
+            )}
           </div>
 
           <div className="ws-meta tabular-nums">
@@ -562,7 +767,7 @@ export function JunteWorkspaceView({
         </div>
       </header>
 
-      {junte.confirmed_date && (
+      {junte.confirmed_date ? (
         <section className="confirmed-banner" aria-label="Fecha confirmada">
           <div className="confirmed-banner-info">
             <span className="confirmed-banner-kicker">Fecha confirmada</span>
@@ -572,30 +777,88 @@ export function JunteWorkspaceView({
                 ? ` · ${junte.confirmed_time || junte.time_hint}`
                 : ''}
             </span>
+            {junte.confirmed_note && (
+              <span style={{ fontSize: 13, opacity: 0.9, marginTop: 2 }}>
+                {junte.confirmed_note}
+              </span>
+            )}
           </div>
           <div className="confirmed-banner-actions">
+            {googleCalUrl && (
+              <a
+                href={googleCalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-secondary btn-sm"
+              >
+                Google Calendar
+              </a>
+            )}
             <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadIcs}>
-              Agregar a calendario (.ics)
+              Archivo .ics
             </button>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={() => setShareModalOpen(true)}
             >
-              Compartir tarjeta
+              Tarjeta PNG
             </button>
             {isOwner && (
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
                 disabled={confirmBusy}
-                onClick={() => handleConfirmDate(null)}
+                onClick={handleClearConfirmation}
               >
-                Quitar confirmación
+                Quitar
               </button>
             )}
           </div>
         </section>
+      ) : (
+        topCandidate && (
+          <section className="winning-banner" aria-label="Mejor fecha actual">
+            <div>
+              <div className="winning-banner-title">
+                {topCandidate.meetsQuorum ? '★ Quórum alcanzado: ' : 'Mejor opción actual: '}
+                <span style={{ textTransform: 'capitalize' }}>
+                  {formatLongDate(topCandidate.date)}
+                </span>
+              </div>
+              <div className="winning-banner-sub tabular-nums">
+                {topCandidate.availableVotes.length} pueden
+                {topCandidate.maybeVotes.length > 0
+                  ? ` · ${topCandidate.maybeVotes.length} tal vez`
+                  : ''}
+                {topCandidate.unavailableVotes.length > 0
+                  ? ` · ${topCandidate.unavailableVotes.length} no pueden`
+                  : ' · Sin bloqueos'}
+                {topCandidate.missingVipCount > 0
+                  ? ` · Faltan ${topCandidate.missingVipCount} imprescindibles`
+                  : ''}
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => jumpToDate(topCandidate.date)}
+              >
+                Ver día
+              </button>
+              {isOwner && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => setConfirmModalDate(topCandidate.date)}
+                >
+                  Confirmar
+                </button>
+              )}
+            </div>
+          </section>
+        )
       )}
 
       <div className="ws-layout">
@@ -605,9 +868,14 @@ export function JunteWorkspaceView({
             month={viewMonth}
             selectedDate={selectedDate}
             clickMode={clickMode}
-            votingLocked={junte.voting_locked}
+            timeMode={junte.time_mode ?? 'full_day'}
+            activeSlot={effectiveSlot}
+            votingLocked={effectiveVotingLocked}
             allowDoubleClickReason={junte.allow_double_click_reason}
+            requireReasonOnUnavailable={junte.require_reason_on_unavailable}
             daySummaries={daySummaries}
+            weatherByDate={weatherByDate}
+            weatherPlace={weatherPlace}
             onPrevMonth={() => {
               const next = shiftMonth(viewYear, viewMonth, -1);
               setViewYear(next.year);
@@ -624,8 +892,10 @@ export function JunteWorkspaceView({
               setViewMonth(now.month);
             }}
             onChangeMode={setClickMode}
+            onChangeSlot={setActiveSlot}
             onPrimaryDayAction={handlePrimaryDayAction}
             onDoubleClickDay={(iso) => openReasonFor(iso)}
+            onBulkAction={handleBulkAction}
           />
         </div>
 
@@ -695,13 +965,13 @@ export function JunteWorkspaceView({
                         {formatLongDate(selectedDate)}
                       </h3>
                     </div>
-                    {!junte.voting_locked && selectedSummary.selectable && (
+                    {!effectiveVotingLocked && selectedSummary.selectable && (
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
                         onClick={() => openReasonFor(selectedDate)}
                       >
-                        Editar voto / nota
+                        Voto / nota
                       </button>
                     )}
                   </div>
@@ -710,43 +980,27 @@ export function JunteWorkspaceView({
                     <span className="badge badge-ok">
                       ✓ {selectedSummary.availableVotes.length} pueden
                     </span>
+                    {selectedSummary.maybeVotes.length > 0 && (
+                      <span className="badge badge-warn">
+                        ~ {selectedSummary.maybeVotes.length} tal vez
+                      </span>
+                    )}
                     <span className="badge badge-danger">
                       ✕ {selectedSummary.unavailableVotes.length} no pueden
                     </span>
+                    {selectedSummary.meetsQuorum && (
+                      <span className="badge badge-brand">★ Quórum</span>
+                    )}
                   </div>
 
                   {isOwner && selectedSummary.selectable && junte.confirmed_date !== selectedDate && (
-                    <div
-                      style={{
-                        padding: 12,
-                        borderRadius: 'var(--radius-md)',
-                        background: 'var(--bg-subtle)',
-                        border: '1px solid var(--border-subtle)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 8,
-                      }}
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => setConfirmModalDate(selectedDate)}
                     >
-                      <label className="field">
-                        <span className="field-label">Horario al confirmar (opcional)</span>
-                        <input
-                          className="input"
-                          type="text"
-                          maxLength={60}
-                          value={confirmTimeInput}
-                          onChange={(e) => setConfirmTimeInput(e.target.value)}
-                          placeholder="Ej. 20:00"
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        disabled={confirmBusy}
-                        onClick={() => handleConfirmDate(selectedDate)}
-                      >
-                        {confirmBusy ? 'Confirmando…' : 'Confirmar este día'}
-                      </button>
-                    </div>
+                      Confirmar este día…
+                    </button>
                   )}
 
                   {selectedSummary.availableVotes.length > 0 && (
@@ -759,11 +1013,35 @@ export function JunteWorkspaceView({
                             <div className="vote-row-left">
                               <Avatar name={info?.name ?? 'M'} tone={info?.tone} />
                               <div>
-                                <div className="vote-row-name">{info?.name ?? 'Integrante'}</div>
+                                <div className="vote-row-name">
+                                  {info?.name ?? 'Integrante'}
+                                  {info?.isRequired ? ' ★' : ''}
+                                </div>
                                 {v.reason && <div className="vote-row-reason">{v.reason}</div>}
                               </div>
                             </div>
                             <span className="badge badge-ok">✓</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {selectedSummary.maybeVotes.length > 0 && (
+                    <div className="vote-chip-list">
+                      <span className="section-kicker">Tal vez</span>
+                      {selectedSummary.maybeVotes.map((v) => {
+                        const info = memberMap.get(v.user_id);
+                        return (
+                          <div key={v.id} className="vote-row">
+                            <div className="vote-row-left">
+                              <Avatar name={info?.name ?? 'M'} tone={info?.tone} />
+                              <div>
+                                <div className="vote-row-name">{info?.name ?? 'Integrante'}</div>
+                                {v.reason && <div className="vote-row-reason">{v.reason}</div>}
+                              </div>
+                            </div>
+                            <span className="badge badge-warn">~</span>
                           </div>
                         );
                       })}
@@ -780,7 +1058,10 @@ export function JunteWorkspaceView({
                             <div className="vote-row-left">
                               <Avatar name={info?.name ?? 'M'} tone={info?.tone} />
                               <div>
-                                <div className="vote-row-name">{info?.name ?? 'Integrante'}</div>
+                                <div className="vote-row-name">
+                                  {info?.name ?? 'Integrante'}
+                                  {info?.isRequired ? ' ★' : ''}
+                                </div>
                                 {v.reason && <div className="vote-row-reason">{v.reason}</div>}
                               </div>
                             </div>
@@ -812,6 +1093,7 @@ export function JunteWorkspaceView({
                   )}
 
                   {selectedSummary.availableVotes.length === 0 &&
+                    selectedSummary.maybeVotes.length === 0 &&
                     selectedSummary.unavailableVotes.length === 0 &&
                     selectedSummary.noteVotes.length === 0 && (
                       <p style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}>
@@ -828,7 +1110,7 @@ export function JunteWorkspaceView({
               <div>
                 <strong style={{ fontSize: 15 }}>Mejores fechas</strong>
                 <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
-                  Ordenadas por mayor disponibilidad y menos bloqueos.
+                  Prioriza quórum, imprescindibles y menor cantidad de bloqueos.
                 </p>
               </div>
 
@@ -846,16 +1128,18 @@ export function JunteWorkspaceView({
                       <div style={{ textAlign: 'left' }}>
                         <div className="ranking-date">
                           #{idx + 1} · {formatShortDate(d.date)}
+                          {d.meetsQuorum ? ' ★' : ''}
                         </div>
                         <div className="ranking-sub">
                           {d.availableVotes.length} pueden
+                          {d.maybeVotes.length > 0 ? ` · ${d.maybeVotes.length} tal vez` : ''}
                           {d.unavailableVotes.length > 0
                             ? ` · ${d.unavailableVotes.length} no pueden`
                             : ' · Sin bloqueos'}
                         </div>
                       </div>
                       <span
-                        className={`badge ${d.unavailableVotes.length === 0 ? 'badge-ok' : 'badge-warn'}`}
+                        className={`badge ${d.meetsQuorum ? 'badge-ok' : d.unavailableVotes.length === 0 ? 'badge-brand' : 'badge-warn'}`}
                       >
                         {Math.round(d.availableRatio * 100)}%
                       </span>
@@ -895,6 +1179,12 @@ export function JunteWorkspaceView({
                 )}
               </div>
 
+              {isOwner && (
+                <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                  Toca ★ para marcar integrantes imprescindibles en el cálculo de quórum.
+                </p>
+              )}
+
               <div className="vote-chip-list">
                 {members.map((m) => (
                   <div key={m.user_id} className="vote-row" style={{ alignItems: 'center' }}>
@@ -904,21 +1194,39 @@ export function JunteWorkspaceView({
                         <div className="vote-row-name">
                           {m.profile.display_name}
                           {m.user_id === currentUserId ? ' (tú)' : ''}
+                          {m.is_required ? ' ★' : ''}
                         </div>
                         <div className="vote-row-reason">
                           {m.role === 'owner' ? 'Organizador' : 'Integrante'}
+                          {m.is_required ? ' · Imprescindible' : ''}
                         </div>
                       </div>
                     </div>
 
-                    {isOwner && m.user_id !== currentUserId && (
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => handleKickMember(m.user_id)}
-                      >
-                        Quitar
-                      </button>
+                    {isOwner && (
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${m.is_required ? 'btn-ok' : 'btn-ghost'}`}
+                          title={
+                            m.is_required
+                              ? 'Quitar imprescindible'
+                              : 'Marcar como imprescindible'
+                          }
+                          onClick={() => handleToggleVip(m.user_id, !m.is_required)}
+                        >
+                          ★
+                        </button>
+                        {m.user_id !== currentUserId && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => handleKickMember(m.user_id)}
+                          >
+                            Quitar
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 ))}
@@ -974,7 +1282,6 @@ export function JunteWorkspaceView({
         </aside>
       </div>
 
-      {/* Thumb-zone mobile Bottom Bar */}
       <nav className="mobile-bottom-bar" aria-label="Secciones del calendario">
         <button
           type="button"
@@ -1037,6 +1344,20 @@ export function JunteWorkspaceView({
               : undefined
           }
           onClose={() => setReasonModal(null)}
+        />
+      )}
+
+      {confirmModalDate && (
+        <ConfirmDateModal
+          junte={junte}
+          dateISO={confirmModalDate}
+          availableCount={confirmModalSummary?.availableVotes.length ?? 0}
+          maybeCount={confirmModalSummary?.maybeVotes.length ?? 0}
+          unavailableCount={confirmModalSummary?.unavailableVotes.length ?? 0}
+          onConfirm={async (time, loc, note) => {
+            await handleConfirmDateSubmit(confirmModalDate, time, loc, note);
+          }}
+          onClose={() => setConfirmModalDate(null)}
         />
       )}
 

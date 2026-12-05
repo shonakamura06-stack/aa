@@ -136,6 +136,41 @@ export function buildIcsCalendarFile(junte: Junte): string | null {
   return lines.join('\r\n') + '\r\n';
 }
 
+export function buildGoogleCalendarUrl(junte: Junte): string | null {
+  if (!junte.confirmed_date || !/^\d{4}-\d{2}-\d{2}$/.test(junte.confirmed_date)) {
+    return null;
+  }
+  const compactDate = junte.confirmed_date.replace(/-/g, '');
+  const [y, m, d] = junte.confirmed_date.split('-').map(Number);
+  const nextDate = new Date(Date.UTC(y, m - 1, d + 1));
+  const nextCompact = [
+    nextDate.getUTCFullYear(),
+    String(nextDate.getUTCMonth() + 1).padStart(2, '0'),
+    String(nextDate.getUTCDate()).padStart(2, '0'),
+  ].join('');
+
+  const timeNote = junte.confirmed_time || junte.time_hint;
+  const details = [
+    junte.description,
+    timeNote ? `Horario: ${timeNote}` : '',
+    junte.confirmed_note ? junte.confirmed_note : '',
+    'Organizado con Junte',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: junte.title,
+    dates: `${compactDate}/${nextCompact}`,
+    details,
+  });
+  if (junte.location_hint) {
+    params.set('location', junte.location_hint);
+  }
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
 export function buildInviteUrl(inviteCode: string): string {
   return `${getSiteOrigin()}/j/${inviteCode}`;
 }
@@ -240,6 +275,9 @@ export function friendlyErrorMessage(err: unknown): string {
   }
   if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('load failed')) {
     return 'No hay conexión con el servidor en este momento. Verifica tu internet e intenta otra vez.';
+  }
+  if (lower.includes('anonymous sign-ins are disabled') || lower.includes('anonymous_provider_disabled')) {
+    return 'El acceso como invitado requiere activar Anonymous Sign-Ins en Supabase Auth. Puedes entrar con correo o sin contraseña.';
   }
   if (lower.includes('row-level security') || lower.includes('permission denied')) {
     return 'No tienes permiso para realizar esta acción.';

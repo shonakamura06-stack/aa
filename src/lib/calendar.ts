@@ -163,7 +163,8 @@ export function getMonthGrid(year: number, monthIndex: number): CalendarCell[] {
 }
 
 /**
- * Computes exact consensus visual state for a calendar day according to owner settings.
+ * Computes exact consensus visual state for a calendar day according to owner settings,
+ * quorum rules, and required VIP members.
  */
 export function computeDaySummary(
   iso: string,
@@ -172,9 +173,11 @@ export function computeDaySummary(
   currentUserId: string,
   totalMembers: number,
   todayISO = getTodayISO(),
+  requiredMemberIds: string[] = [],
 ): DaySummary {
   const selectable = isDateSelectable(junte, iso, todayISO);
   const availableVotes = votesForDay.filter((v) => v.status === 'available');
+  const maybeVotes = votesForDay.filter((v) => v.status === 'maybe');
   const unavailableVotes = votesForDay.filter((v) => v.status === 'unavailable');
   const noteVotes = votesForDay.filter((v) => v.status === 'note');
   const myVote = votesForDay.find((v) => v.user_id === currentUserId) ?? null;
@@ -200,11 +203,32 @@ export function computeDaySummary(
     }
   }
 
+  // VIP required check
+  const availableSet = new Set(availableVotes.map((v) => v.user_id));
+  const unavailableSet = new Set(unavailableVotes.map((v) => v.user_id));
+  const vipBlocked = requiredMemberIds.some((id) => unavailableSet.has(id));
+  const missingVipCount = requiredMemberIds.filter((id) => !availableSet.has(id)).length;
+
+  // Quorum evaluation
+  let meetsQuorum = false;
+  if (selectable && !vipBlocked && missingVipCount === 0) {
+    if (junte.quorum_mode === 'percentage') {
+      const pct = (availableVotes.length / safeMembers) * 100;
+      meetsQuorum = pct >= (junte.quorum_value || 50);
+    } else if (junte.quorum_mode === 'min_count') {
+      meetsQuorum = availableVotes.length >= (junte.quorum_value || 1);
+    } else {
+      meetsQuorum = unavailableVotes.length === 0 && availableVotes.length >= safeMembers;
+    }
+  }
+
   let visualState: DayVisualState = 'empty';
   if (junte.confirmed_date === iso) {
     visualState = 'confirmed';
   } else if (!selectable) {
     visualState = 'disabled';
+  } else if (vipBlocked) {
+    visualState = 'blocked';
   } else if (unavailableVotes.length > 0) {
     if (junte.red_on_any_unavailable || availableVotes.length === 0) {
       visualState = 'blocked';
@@ -213,6 +237,8 @@ export function computeDaySummary(
     }
   } else if (availableVotes.length > 0) {
     visualState = 'available';
+  } else if (maybeVotes.length > 0) {
+    visualState = 'maybe';
   } else if (noteVotes.length > 0) {
     visualState = 'noted';
   }
@@ -222,12 +248,15 @@ export function computeDaySummary(
     selectable,
     visualState,
     availableVotes,
+    maybeVotes,
     unavailableVotes,
     noteVotes,
     myVote,
     reasons,
     availableRatio,
     intensityLevel,
+    meetsQuorum,
+    missingVipCount,
   };
 }
 
@@ -379,19 +408,15 @@ export function enumerateSelectableDates(junte: Junte, todayISO = getTodayISO())
 
 export function rankBestDates(summaries: DaySummary[]): DaySummary[] {
   return summaries
-    .filter((s) => s.selectable && s.availableVotes.length > 0)
+    .filter((s) => s.selectable && (s.availableVotes.length > 0 || s.maybeVotes.length > 0))
     .sort((a, b) => {
+      if (a.meetsQuorum !== b.meetsQuorum) return a.meetsQuorum ? -1 : 1;
+      if (a.missingVipCount !== b.missingVipCount) return a.missingVipCount - b.missingVipCount;
       const aClean = a.unavailableVotes.length === 0 ? 1 : 0;
       const bClean = b.unavailableVotes.length === 0 ? 1 : 0;
       if (bClean !== aClean) return bClean - aClean;
-      if (aClean === 1) {
-        if (b.availableVotes.length !== a.availableVotes.length) {
-          return b.availableVotes.length - a.availableVotes.length;
-        }
-        return a.date.localeCompare(b.date);
-      }
-      const scoreA = a.availableVotes.length - a.unavailableVotes.length * 2;
-      const scoreB = b.availableVotes.length - b.unavailableVotes.length * 2;
+      const scoreA = a.availableVotes.length * 2 + a.maybeVotes.length - a.unavailableVotes.length * 4;
+      const scoreB = b.availableVotes.length * 2 + b.maybeVotes.length - b.unavailableVotes.length * 4;
       if (scoreB !== scoreA) return scoreB - scoreA;
       return a.date.localeCompare(b.date);
     });

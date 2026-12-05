@@ -146,9 +146,15 @@
   border-color: var(--danger-border);
 }
 
-.day-cell.state-conflict {
+.day-cell.state-conflict,
+.day-cell.state-maybe {
   background: var(--warn-bg);
   border-color: var(--warn-border);
+}
+
+.day-cell.is-drag-preview {
+  box-shadow: 0 0 0 2px var(--accent-brand);
+  transform: scale(0.97);
 }
 
 .day-cell.state-noted {
@@ -200,12 +206,70 @@
   color: var(--ok-text);
 }
 
+.day-my-tag.is-maybe {
+  color: var(--warn-text);
+}
+
 .day-my-tag.is-no {
   color: var(--danger-text);
 }
 
 .day-my-tag.is-note {
   color: var(--accent-brand);
+}
+
+.day-weather {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.day-cell.state-confirmed .day-weather {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.day-count-maybe {
+  color: var(--warn-text);
+}
+
+.slot-bar,
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.drp-preset-btn.is-slot-active {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--ink-inverse);
+}
+
+.winning-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--ok-border);
+  background: var(--ok-bg);
+  color: var(--ink-primary);
+  margin-bottom: 14px;
+}
+
+.winning-banner-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.winning-banner-sub {
+  font-size: 12.5px;
+  color: var(--ink-secondary);
 }
 
 .day-cell.state-confirmed .day-my-tag {

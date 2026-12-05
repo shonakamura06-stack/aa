@@ -1,4 +1,4 @@
-import type { RealtimeChannel, Session } from '@supabase/supabase-js';
+import type { RealtimeChannel, RealtimePostgresChangesPayload, Session } from '@supabase/supabase-js';
 import { getSiteOrigin } from './security';
 import { supabase } from './supabase';
 import type {
@@ -13,12 +13,18 @@ import type {
   JuntePreview,
   JunteVote,
   Profile,
+  QuorumMode,
   SupportCategory,
+  TimeMode,
+  TimeSlot,
   VoteStatus,
 } from '../types';
 
 const JUNTE_PUBLIC_COLUMNS =
-  'id, owner_id, title, description, time_hint, location_hint, allow_member_share_invite, date_range_start, date_range_end, allowed_weekdays, red_on_any_unavailable, require_reason_on_unavailable, allow_double_click_reason, voting_locked, confirmed_date, confirmed_time, created_at, updated_at';
+  'id, owner_id, title, description, time_hint, location_hint, allow_member_share_invite, date_range_start, date_range_end, allowed_weekdays, red_on_any_unavailable, require_reason_on_unavailable, allow_double_click_reason, voting_locked, time_mode, quorum_mode, quorum_value, voting_deadline, confirmed_date, confirmed_time, confirmed_note, created_at, updated_at';
+
+export const IS_GOOGLE_AUTH_ENABLED =
+  String(import.meta.env.VITE_ENABLE_GOOGLE_AUTH ?? '').toLowerCase() === 'true';
 
 export interface CreateJunteInput {
   title: string;
@@ -32,6 +38,10 @@ export interface CreateJunteInput {
   require_reason_on_unavailable: boolean;
   allow_double_click_reason: boolean;
   bring_items: BringItemDraft[];
+  time_mode?: TimeMode;
+  quorum_mode?: QuorumMode;
+  quorum_value?: number;
+  voting_deadline?: string | null;
 }
 
 export interface UpdateJunteSettingsInput {
@@ -47,6 +57,10 @@ export interface UpdateJunteSettingsInput {
   allow_double_click_reason: boolean;
   voting_locked: boolean;
   allow_member_share_invite: boolean;
+  time_mode?: TimeMode;
+  quorum_mode?: QuorumMode;
+  quorum_value?: number;
+  voting_deadline?: string | null;
 }
 
 export interface JunteWorkspaceData {
@@ -89,6 +103,41 @@ export async function signInWithEmail(email: string, password: string): Promise<
   });
   if (error) throw error;
   return data.session;
+}
+
+export async function signInAsGuest(displayName: string): Promise<Session | null> {
+  const { data, error } = await supabase.auth.signInAnonymously({
+    options: {
+      data: {
+        display_name: displayName.trim(),
+        is_guest: true,
+      },
+    },
+  });
+  if (error) throw error;
+  return data.session;
+}
+
+export async function upgradeGuestAccount(email: string, password: string): Promise<void> {
+  const { error } = await supabase.auth.updateUser({
+    email: email.trim().toLowerCase(),
+    password,
+  });
+  if (error) throw error;
+}
+
+export async function signInWithGoogle(redirectPath = '/'): Promise<void> {
+  if (!IS_GOOGLE_AUTH_ENABLED) {
+    throw new Error('Acceso con Google no habilitado en este entorno.');
+  }
+  const safePath = redirectPath.startsWith('/') ? redirectPath : '/';
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: `${getSiteOrigin()}${safePath}`,
+    },
+  });
+  if (error) throw error;
 }
 
 export async function signOut(): Promise<void> {
@@ -153,10 +202,10 @@ export async function updateMyProfile(
 export async function exportMyData(userId: string): Promise<Record<string, unknown>> {
   const [profileRes, membershipsRes, votesRes, checksRes] = await Promise.all([
     supabase.from('junte_profiles').select('*').eq('id', userId).maybeSingle(),
-    supabase.from('junte_members').select('junte_id, role, joined_at').eq('user_id', userId),
+    supabase.from('junte_members').select('junte_id, role, is_required, joined_at').eq('user_id', userId),
     supabase
       .from('junte_votes')
-      .select('junte_id, vote_date, status, reason, created_at, updated_at')
+      .select('junte_id, vote_date, time_slot, status, reason, created_at, updated_at')
       .eq('user_id', userId),
     supabase
       .from('junte_bring_checks')
@@ -175,7 +224,7 @@ export async function exportMyData(userId: string): Promise<Record<string, unkno
       ? await supabase
           .from('juntes')
           .select(
-            'id, title, description, time_hint, location_hint, date_range_start, date_range_end, confirmed_date, confirmed_time, created_at',
+            'id, title, description, time_hint, location_hint, date_range_start, date_range_end, confirmed_date, confirmed_time, confirmed_note, created_at',
           )
           .in('id', junteIds)
       : { data: [], error: null };
@@ -237,6 +286,10 @@ export async function createJunte(input: CreateJunteInput): Promise<Junte> {
     p_require_reason_on_unavailable: input.require_reason_on_unavailable,
     p_allow_double_click_reason: input.allow_double_click_reason,
     p_bring_items: input.bring_items ?? [],
+    p_time_mode: input.time_mode ?? 'full_day',
+    p_quorum_mode: input.quorum_mode ?? 'strict',
+    p_quorum_value: input.quorum_value ?? 1,
+    p_voting_deadline: input.voting_deadline ?? null,
   });
   if (error) throw error;
   return data as Junte;
@@ -273,7 +326,9 @@ export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspa
       supabase.rpc('get_junte_invite_code', { p_junte_id: junteId }),
       supabase
         .from('junte_members')
-        .select('junte_id, user_id, role, joined_at, profile:junte_profiles(id, display_name, avatar_tone)')
+        .select(
+          'junte_id, user_id, role, is_required, joined_at, profile:junte_profiles(id, display_name, avatar_tone)',
+        )
         .eq('junte_id', junteId)
         .order('joined_at', { ascending: true }),
       supabase
@@ -309,6 +364,7 @@ export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspa
       junte_id: row.junte_id,
       user_id: row.user_id,
       role: row.role as 'owner' | 'member',
+      is_required: Boolean(row.is_required),
       joined_at: row.joined_at,
       profile: rawProfile ?? {
         id: row.user_id,
@@ -384,21 +440,60 @@ export async function upsertJunteVote(
   voteDate: string,
   status: VoteStatus,
   reason = '',
+  timeSlot: TimeSlot = 'full_day',
 ): Promise<JunteVote> {
   const { data, error } = await supabase.rpc('upsert_junte_vote', {
     p_junte_id: junteId,
     p_vote_date: voteDate,
     p_status: status,
     p_reason: reason,
+    p_time_slot: timeSlot,
   });
   if (error) throw error;
   return data as JunteVote;
 }
 
-export async function removeJunteVote(junteId: string, voteDate: string): Promise<boolean> {
+export async function removeJunteVote(
+  junteId: string,
+  voteDate: string,
+  timeSlot: TimeSlot = 'full_day',
+): Promise<boolean> {
   const { data, error } = await supabase.rpc('remove_junte_vote', {
     p_junte_id: junteId,
     p_vote_date: voteDate,
+    p_time_slot: timeSlot,
+  });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function bulkUpsertJunteVotes(
+  junteId: string,
+  dates: string[],
+  status: 'available' | 'maybe' | 'unavailable' | 'clear',
+  reason = '',
+  timeSlot: TimeSlot = 'full_day',
+): Promise<JunteVote[]> {
+  const { data, error } = await supabase.rpc('bulk_upsert_junte_votes', {
+    p_junte_id: junteId,
+    p_dates: dates,
+    p_status: status,
+    p_reason: reason,
+    p_time_slot: timeSlot,
+  });
+  if (error) throw error;
+  return (Array.isArray(data) ? data : []) as JunteVote[];
+}
+
+export async function setMemberRequired(
+  junteId: string,
+  targetUserId: string,
+  isRequired: boolean,
+): Promise<boolean> {
+  const { data, error } = await supabase.rpc('set_member_required', {
+    p_junte_id: junteId,
+    p_target_user_id: targetUserId,
+    p_is_required: isRequired,
   });
   if (error) throw error;
   return Boolean(data);
@@ -422,6 +517,10 @@ export async function updateJunteSettings(
     p_allow_double_click_reason: input.allow_double_click_reason,
     p_voting_locked: input.voting_locked,
     p_allow_member_share_invite: input.allow_member_share_invite,
+    p_time_mode: input.time_mode ?? 'full_day',
+    p_quorum_mode: input.quorum_mode ?? 'strict',
+    p_quorum_value: input.quorum_value ?? 1,
+    p_voting_deadline: input.voting_deadline ?? null,
   });
   if (error) throw error;
   return data as Junte;
@@ -431,11 +530,15 @@ export async function setConfirmedDate(
   junteId: string,
   confirmedDate: string | null,
   confirmedTime?: string | null,
+  locationHint?: string | null,
+  confirmedNote = '',
 ): Promise<Junte> {
   const { data, error } = await supabase.rpc('set_confirmed_date', {
     p_junte_id: junteId,
     p_confirmed_date: confirmedDate,
     p_confirmed_time: confirmedTime ?? null,
+    p_location_hint: locationHint ?? null,
+    p_confirmed_note: confirmedNote,
   });
   if (error) throw error;
   return data as Junte;
@@ -471,43 +574,64 @@ export async function deleteJunte(junteId: string): Promise<void> {
   if (error) throw error;
 }
 
-export function subscribeToJunteRealtime(junteId: string, onChange: () => void): () => void {
+export interface RealtimeHandlers {
+  onVotePayload?: (payload: RealtimePostgresChangesPayload<JunteVote>) => void;
+  onActivityInsert?: (activity: JunteActivity) => void;
+  onReload: () => void;
+}
+
+export function subscribeToJunteRealtime(
+  junteId: string,
+  handlers: RealtimeHandlers,
+): () => void {
   const channel: RealtimeChannel = supabase
     .channel(`junte-live-${junteId}`)
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_votes', filter: `junte_id=eq.${junteId}` },
-      onChange,
+      (payload) => {
+        if (handlers.onVotePayload) {
+          handlers.onVotePayload(payload as RealtimePostgresChangesPayload<JunteVote>);
+        } else {
+          handlers.onReload();
+        }
+      },
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'juntes', filter: `id=eq.${junteId}` },
-      onChange,
+      handlers.onReload,
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_members', filter: `junte_id=eq.${junteId}` },
-      onChange,
+      handlers.onReload,
     )
     .on(
       'postgres_changes',
       { event: 'INSERT', schema: 'public', table: 'junte_activity', filter: `junte_id=eq.${junteId}` },
-      onChange,
+      (payload) => {
+        if (handlers.onActivityInsert && payload.new) {
+          handlers.onActivityInsert(payload.new as JunteActivity);
+        } else {
+          handlers.onReload();
+        }
+      },
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_bring_items', filter: `junte_id=eq.${junteId}` },
-      onChange,
+      handlers.onReload,
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_bring_checks', filter: `junte_id=eq.${junteId}` },
-      onChange,
+      handlers.onReload,
     )
     .on(
       'postgres_changes',
       { event: 'UPDATE', schema: 'public', table: 'junte_profiles' },
-      onChange,
+      handlers.onReload,
     )
     .subscribe();
 

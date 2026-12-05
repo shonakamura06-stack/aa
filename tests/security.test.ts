@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildGoogleCalendarUrl,
   buildIcsCalendarFile,
   buildWhatsAppShareText,
   escapeIcsText,
@@ -27,8 +28,13 @@ const SAMPLE_JUNTE: Junte = {
   require_reason_on_unavailable: false,
   allow_double_click_reason: true,
   voting_locked: false,
+  time_mode: 'full_day',
+  quorum_mode: 'strict',
+  quorum_value: 1,
+  voting_deadline: null,
   confirmed_date: '2026-12-18',
   confirmed_time: '20:30',
+  confirmed_note: 'Traer abrigo',
   created_at: '2026-12-04T00:00:00Z',
   updated_at: '2026-12-04T00:00:00Z',
 };
@@ -112,5 +118,10 @@ describe('Security & Anti-Hack Defenses', () => {
     expect(msg).toContain('- Carbón (2 bolsas)');
     expect(msg).toContain('- Hielo');
     expect(msg).toContain('Los esperamos a todos.');
+
+    const gcal = buildGoogleCalendarUrl(SAMPLE_JUNTE);
+    expect(gcal).toContain('https://calendar.google.com/calendar/render?');
+    expect(gcal).toContain('dates=20261218%2F20261219');
+    expect(gcal).toContain('Traer+abrigo');
   });
 });

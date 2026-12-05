@@ -3,44 +3,75 @@ import {
   buildMonthMatrix,
   formatMonthHeading,
   monthKeyFromISO,
+  parseISODate,
   todayISODate,
 } from '../lib/calendar';
-import type { CalendarClickMode, DaySummary } from '../types';
+import type { CalendarClickMode, DailyWeather, DaySummary, TimeMode, TimeSlot } from '../types';
 
 interface CalendarGridProps {
   year: number;
   month: number;
   selectedDate: string | null;
   clickMode: CalendarClickMode;
+  timeMode: TimeMode;
+  activeSlot: TimeSlot;
   votingLocked: boolean;
   allowDoubleClickReason: boolean;
+  requireReasonOnUnavailable: boolean;
   daySummaries: Map<string, DaySummary>;
+  weatherByDate?: Map<string, DailyWeather>;
+  weatherPlace?: string | null;
   onPrevMonth: () => void;
   onNextMonth: () => void;
   onJumpToday: () => void;
   onChangeMode: (mode: CalendarClickMode) => void;
+  onChangeSlot: (slot: TimeSlot) => void;
   onPrimaryDayAction: (dateISO: string) => void;
   onDoubleClickDay: (dateISO: string) => void;
+  onBulkAction: (
+    dates: string[],
+    status: 'available' | 'maybe' | 'unavailable' | 'clear',
+  ) => Promise<void>;
 }
 
 const WEEKDAY_HEADERS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+
+const TIME_SLOT_OPTIONS: Array<{ id: TimeSlot; label: string }> = [
+  { id: 'morning', label: 'Mañana' },
+  { id: 'afternoon', label: 'Tarde' },
+  { id: 'night', label: 'Noche' },
+];
 
 export function CalendarGrid({
   year,
   month,
   selectedDate,
   clickMode,
+  timeMode,
+  activeSlot,
   votingLocked,
   allowDoubleClickReason,
+  requireReasonOnUnavailable,
   daySummaries,
+  weatherByDate,
+  weatherPlace,
   onPrevMonth,
   onNextMonth,
   onJumpToday,
   onChangeMode,
+  onChangeSlot,
   onPrimaryDayAction,
   onDoubleClickDay,
+  onBulkAction,
 }: CalendarGridProps) {
   const [today, setToday] = useState(() => todayISODate());
+  const [dragDates, setDragDates] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  const dragActiveRef = useRef(false);
+  const dragDatesRef = useRef<string[]>([]);
+  const suppressNextClickRef = useRef(false);
+  const pendingClickRef = useRef<{ timer: number; dateISO: string } | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -50,11 +81,6 @@ export function CalendarGrid({
     return () => window.clearInterval(id);
   }, []);
 
-  const cells = useMemo(() => buildMonthMatrix(year, month), [year, month]);
-  const activeMonthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
-
-  const pendingClickRef = useRef<{ timer: number; dateISO: string } | null>(null);
-
   useEffect(() => {
     return () => {
       if (pendingClickRef.current) {
@@ -63,7 +89,72 @@ export function CalendarGrid({
     };
   }, []);
 
+  const cells = useMemo(() => buildMonthMatrix(year, month), [year, month]);
+  const activeMonthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+
+  const canDragPaint =
+    !votingLocked &&
+    (clickMode === 'available' ||
+      clickMode === 'maybe' ||
+      (clickMode === 'unavailable' && !requireReasonOnUnavailable));
+
+  useEffect(() => {
+    function finishDrag() {
+      if (!dragActiveRef.current) return;
+      dragActiveRef.current = false;
+      const painted = [...dragDatesRef.current];
+      dragDatesRef.current = [];
+      setDragDates([]);
+
+      if (painted.length >= 2 && (clickMode === 'available' || clickMode === 'maybe' || clickMode === 'unavailable')) {
+        suppressNextClickRef.current = true;
+        window.setTimeout(() => {
+          suppressNextClickRef.current = false;
+        }, 120);
+        void onBulkAction(painted, clickMode);
+      }
+    }
+
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', finishDrag);
+    return () => {
+      window.removeEventListener('pointerup', finishDrag);
+      window.removeEventListener('pointercancel', finishDrag);
+    };
+  }, [clickMode, onBulkAction]);
+
+  function handlePointerDown(iso: string, selectable: boolean) {
+    if (!canDragPaint || !selectable) return;
+    dragActiveRef.current = true;
+    dragDatesRef.current = [iso];
+    setDragDates([iso]);
+  }
+
+  function handlePointerEnter(iso: string, selectable: boolean) {
+    if (!dragActiveRef.current || !selectable) return;
+    if (!dragDatesRef.current.includes(iso)) {
+      const next = [...dragDatesRef.current, iso];
+      dragDatesRef.current = next;
+      setDragDates(next);
+    }
+  }
+
+  function handleTouchMove(e: React.TouchEvent) {
+    if (!dragActiveRef.current || e.touches.length === 0) return;
+    const touch = e.touches[0];
+    const el = document.elementFromPoint(touch.clientX, touch.clientY) as HTMLElement | null;
+    const btn = el?.closest<HTMLElement>('[data-iso]');
+    const iso = btn?.dataset.iso;
+    if (iso && daySummaries.get(iso)?.selectable && !dragDatesRef.current.includes(iso)) {
+      const next = [...dragDatesRef.current, iso];
+      dragDatesRef.current = next;
+      setDragDates(next);
+    }
+  }
+
   function handleCellClick(dateISO: string) {
+    if (suppressNextClickRef.current) return;
+
     if (clickMode !== 'cycle' || !allowDoubleClickReason || votingLocked) {
       if (pendingClickRef.current) {
         window.clearTimeout(pendingClickRef.current.timer);
@@ -86,7 +177,7 @@ export function CalendarGrid({
     const timer = window.setTimeout(() => {
       pendingClickRef.current = null;
       onPrimaryDayAction(dateISO);
-    }, 200);
+    }, 190);
     pendingClickRef.current = { timer, dateISO };
   }
 
@@ -98,6 +189,34 @@ export function CalendarGrid({
     }
     onDoubleClickDay(dateISO);
   }
+
+  async function runShortcut(kind: 'saturdays' | 'weekends' | 'clear') {
+    if (votingLocked || bulkBusy) return;
+    const monthSelectable = cells.filter(
+      (iso) => monthKeyFromISO(iso) === activeMonthKey && daySummaries.get(iso)?.selectable,
+    );
+    let targets: string[] = [];
+    if (kind === 'saturdays') {
+      targets = monthSelectable.filter((iso) => parseISODate(iso).getDay() === 6);
+    } else if (kind === 'weekends') {
+      targets = monthSelectable.filter((iso) => {
+        const d = parseISODate(iso).getDay();
+        return d === 5 || d === 6 || d === 0;
+      });
+    } else {
+      targets = monthSelectable.filter((iso) => Boolean(daySummaries.get(iso)?.myVote));
+    }
+
+    if (targets.length === 0) return;
+    setBulkBusy(true);
+    try {
+      await onBulkAction(targets, kind === 'clear' ? 'clear' : 'available');
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  const dragSet = useMemo(() => new Set(dragDates), [dragDates]);
 
   return (
     <section className="calendar-panel" aria-label="Calendario del grupo">
@@ -125,7 +244,7 @@ export function CalendarGrid({
           </button>
         </div>
 
-        <div className="mode-bar" role="group" aria-label="Modo de clic en el calendario">
+        <div className="mode-bar" role="group" aria-label="Modo de votación">
           <button
             type="button"
             className={`mode-btn ${clickMode === 'cycle' ? 'is-active' : ''}`}
@@ -142,20 +261,82 @@ export function CalendarGrid({
           </button>
           <button
             type="button"
+            className={`mode-btn ${clickMode === 'maybe' ? 'is-active' : ''}`}
+            onClick={() => onChangeMode('maybe')}
+          >
+            ~ Tal vez
+          </button>
+          <button
+            type="button"
             className={`mode-btn ${clickMode === 'unavailable' ? 'is-active' : ''}`}
             onClick={() => onChangeMode('unavailable')}
           >
-            ✕ No puedo
+            ✕ No
           </button>
           <button
             type="button"
             className={`mode-btn ${clickMode === 'inspect' ? 'is-active' : ''}`}
             onClick={() => onChangeMode('inspect')}
           >
-            Ver detalle
+            Detalle
           </button>
         </div>
       </div>
+
+      {timeMode === 'slots' && (
+        <div className="slot-bar" role="tablist" aria-label="Franja horaria">
+          <span className="field-hint" style={{ fontWeight: 500 }}>
+            Franja:
+          </span>
+          {TIME_SLOT_OPTIONS.map((slot) => (
+            <button
+              key={slot.id}
+              type="button"
+              role="tab"
+              aria-selected={activeSlot === slot.id}
+              className={`drp-preset-btn ${activeSlot === slot.id ? 'is-slot-active' : ''}`}
+              onClick={() => onChangeSlot(slot.id)}
+            >
+              {slot.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!votingLocked && (
+        <div className="bulk-bar">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            <span className="field-hint">Atajos:</span>
+            <button
+              type="button"
+              className="drp-preset-btn"
+              disabled={bulkBusy}
+              onClick={() => runShortcut('saturdays')}
+            >
+              ✓ Sábados del mes
+            </button>
+            <button
+              type="button"
+              className="drp-preset-btn"
+              disabled={bulkBusy}
+              onClick={() => runShortcut('weekends')}
+            >
+              ✓ Fines de semana
+            </button>
+            <button
+              type="button"
+              className="drp-preset-btn"
+              disabled={bulkBusy}
+              onClick={() => runShortcut('clear')}
+            >
+              Limpiar mes
+            </button>
+          </div>
+          {canDragPaint && (
+            <span className="field-hint">Arrastra sobre varios días para pintar</span>
+          )}
+        </div>
+      )}
 
       <div className="calendar-weekdays">
         {WEEKDAY_HEADERS.map((label) => (
@@ -165,7 +346,11 @@ export function CalendarGrid({
         ))}
       </div>
 
-      <div className="calendar-grid">
+      <div
+        className="calendar-grid"
+        style={{ touchAction: canDragPaint ? 'none' : 'auto' }}
+        onTouchMove={handleTouchMove}
+      >
         {cells.map((iso) => {
           const summary = daySummaries.get(iso);
           const isOutside = monthKeyFromISO(iso) !== activeMonthKey;
@@ -176,15 +361,19 @@ export function CalendarGrid({
           const level = summary?.intensityLevel ?? 0;
           const myVote = summary?.myVote;
           const availCount = summary?.availableVotes.length ?? 0;
+          const maybeCount = summary?.maybeVotes.length ?? 0;
           const unavailCount = summary?.unavailableVotes.length ?? 0;
           const hasNotes = (summary?.reasons.length ?? 0) > 0;
           const dayNumber = Number(iso.slice(8, 10));
+          const weather = weatherByDate?.get(iso);
+          const isDragged = dragSet.has(iso) && dragDates.length >= 2;
 
           const classes = [
             'day-cell',
             isOutside ? 'is-outside' : '',
             isToday ? 'is-today' : '',
             isSelected ? 'is-selected' : '',
+            isDragged ? 'is-drag-preview' : '',
             !selectable ? 'is-disabled' : `state-${visualState}`,
             visualState === 'available' && level > 0 ? `level-${level}` : '',
           ]
@@ -195,11 +384,14 @@ export function CalendarGrid({
             <button
               key={iso}
               type="button"
+              data-iso={iso}
               disabled={!selectable}
               className={classes}
+              onPointerDown={() => handlePointerDown(iso, selectable)}
+              onPointerEnter={() => handlePointerEnter(iso, selectable)}
               onClick={() => handleCellClick(iso)}
               onDoubleClick={() => handleCellDoubleClick(iso)}
-              aria-label={`Día ${dayNumber}: ${availCount} disponibles, ${unavailCount} no pueden`}
+              aria-label={`Día ${dayNumber}: ${availCount} disponibles, ${maybeCount} tal vez, ${unavailCount} no pueden`}
             >
               <span className="day-top">
                 <span className="day-num">{dayNumber}</span>
@@ -208,23 +400,37 @@ export function CalendarGrid({
                     className={`day-my-tag ${
                       myVote.status === 'available'
                         ? 'is-ok'
-                        : myVote.status === 'unavailable'
-                          ? 'is-no'
-                          : 'is-note'
+                        : myVote.status === 'maybe'
+                          ? 'is-maybe'
+                          : myVote.status === 'unavailable'
+                            ? 'is-no'
+                            : 'is-note'
                     }`}
                   >
                     {myVote.status === 'available'
                       ? '✓'
-                      : myVote.status === 'unavailable'
-                        ? '✕'
-                        : '•'}
+                      : myVote.status === 'maybe'
+                        ? '~'
+                        : myVote.status === 'unavailable'
+                          ? '✕'
+                          : '•'}
                   </span>
                 )}
               </span>
 
+              {weather && selectable && (
+                <span
+                  className="day-weather"
+                  title={`${weather.label} (${weather.minTemp}°/${weather.maxTemp}°)${weatherPlace ? ` · ${weatherPlace}` : ''}`}
+                >
+                  {weather.icon} {weather.maxTemp}°
+                </span>
+              )}
+
               <span className="day-bottom">
                 <span className="day-counts">
                   {availCount > 0 && <span className="day-count-ok">✓{availCount}</span>}
+                  {maybeCount > 0 && <span className="day-count-maybe">~{maybeCount}</span>}
                   {unavailCount > 0 && <span className="day-count-no">✕{unavailCount}</span>}
                 </span>
                 {hasNotes && <span className="day-note-dot" title="Tiene nota o motivo" />}
@@ -241,12 +447,12 @@ export function CalendarGrid({
             Pueden
           </span>
           <span className="legend-item">
-            <span className="legend-swatch no" />
-            Bloqueado
+            <span className="legend-swatch conflict" />
+            Tal vez / Mixto
           </span>
           <span className="legend-item">
-            <span className="legend-swatch conflict" />
-            Mixto
+            <span className="legend-swatch no" />
+            Bloqueado
           </span>
           <span className="legend-item">
             <span className="legend-swatch confirmed" />
@@ -254,11 +460,7 @@ export function CalendarGrid({
           </span>
         </div>
         <span>
-          {votingLocked
-            ? 'Votación cerrada por el organizador'
-            : allowDoubleClickReason
-              ? 'Doble clic en un día para dejar nota o motivo'
-              : 'Toca un día para votar'}
+          {weatherPlace ? `Clima 14d · ${weatherPlace}` : votingLocked ? 'Votación cerrada' : 'Doble clic para nota'}
         </span>
       </div>
     </section>

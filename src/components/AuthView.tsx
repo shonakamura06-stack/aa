@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import {
+  IS_GOOGLE_AUTH_ENABLED,
   sendMagicLink,
   sendPasswordResetEmail,
+  signInAsGuest,
   signInWithEmail,
+  signInWithGoogle,
   signUpWithEmail,
 } from '../lib/api';
 import { friendlyErrorMessage } from '../lib/security';
@@ -14,7 +17,7 @@ interface AuthViewProps {
   onOpenLegal?: (path: string) => void;
 }
 
-type AuthMode = 'login' | 'signup' | 'magic' | 'reset';
+type AuthMode = 'guest' | 'login' | 'signup' | 'magic' | 'reset';
 
 interface DemoDay {
   day: number;
@@ -39,7 +42,7 @@ export function AuthView({
   onOpenLegal,
 }: AuthViewProps) {
   const [authModalOpen, setAuthModalOpen] = useState(Boolean(pendingInviteTitle));
-  const [mode, setMode] = useState<AuthMode>('signup');
+  const [mode, setMode] = useState<AuthMode>(pendingInviteTitle ? 'guest' : 'signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -48,7 +51,6 @@ export function AuthView({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Interactive landing preview state
   const [demoDays, setDemoDays] = useState<DemoDay[]>(INITIAL_DEMO_DAYS);
   const [demoHint, setDemoHint] = useState('Sábado 16 lidera · 6 de 6 disponibles');
 
@@ -82,19 +84,36 @@ export function AuthView({
     });
   }
 
+  async function handleGoogle() {
+    setError(null);
+    setBusy(true);
+    try {
+      await signInWithGoogle(pendingInvitePath || '/');
+    } catch (err) {
+      setError(friendlyErrorMessage(err));
+      setBusy(false);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setNotice(null);
 
-    if ((mode === 'signup' || mode === 'magic') && !consentAccepted) {
+    if ((mode === 'signup' || mode === 'magic' || mode === 'guest') && !consentAccepted) {
       setError('Acepta la Política de Privacidad y los Términos para continuar.');
       return;
     }
 
     setBusy(true);
     try {
-      if (mode === 'login') {
+      if (mode === 'guest') {
+        if (displayName.trim().length < 2) {
+          throw new Error('INVALID_NAME: Escribe tu nombre (mínimo 2 caracteres).');
+        }
+        await signInAsGuest(displayName);
+        onAuthSuccess();
+      } else if (mode === 'login') {
         await signInWithEmail(email, password);
         onAuthSuccess();
       } else if (mode === 'signup') {
@@ -132,12 +151,45 @@ export function AuthView({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {pendingInviteTitle && (
           <div className="alert alert-ok">
-            Te invitaron a <strong>{pendingInviteTitle}</strong>. Entra o crea tu cuenta para votar.
+            Te invitaron a <strong>{pendingInviteTitle}</strong>. Entra en un toque con solo tu
+            nombre o usa tu cuenta.
           </div>
         )}
 
+        {IS_GOOGLE_AUTH_ENABLED && mode !== 'reset' && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-lg"
+            disabled={busy}
+            onClick={handleGoogle}
+          >
+            Continuar con Google
+          </button>
+        )}
+
         {mode !== 'reset' ? (
-          <div className="auth-tabs" role="tablist">
+          <div
+            className="auth-tabs"
+            style={{
+              gridTemplateColumns: pendingInviteTitle ? 'repeat(4, 1fr)' : 'repeat(3, 1fr)',
+            }}
+            role="tablist"
+          >
+            {pendingInviteTitle && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'guest'}
+                className={`auth-tab ${mode === 'guest' ? 'is-active' : ''}`}
+                onClick={() => {
+                  setMode('guest');
+                  setError(null);
+                  setNotice(null);
+                }}
+              >
+                Invitado
+              </button>
+            )}
             <button
               type="button"
               role="tab"
@@ -149,7 +201,7 @@ export function AuthView({
                 setNotice(null);
               }}
             >
-              Crear cuenta
+              Crear
             </button>
             <button
               type="button"
@@ -175,7 +227,7 @@ export function AuthView({
                 setNotice(null);
               }}
             >
-              Sin clave
+              Enlace
             </button>
           </div>
         ) : (
@@ -196,15 +248,18 @@ export function AuthView({
         )}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {(mode === 'signup' || mode === 'magic') && (
+          {(mode === 'guest' || mode === 'signup' || mode === 'magic') && (
             <label className="field">
               <span className="field-label">
-                Tu nombre {mode === 'magic' && <span className="field-hint">(opcional si ya tienes cuenta)</span>}
+                Tu nombre{' '}
+                {mode === 'magic' && (
+                  <span className="field-hint">(opcional si ya tienes cuenta)</span>
+                )}
               </span>
               <input
                 className="input"
                 type="text"
-                required={mode === 'signup'}
+                required={mode === 'signup' || mode === 'guest'}
                 minLength={2}
                 maxLength={50}
                 autoComplete="name"
@@ -215,18 +270,20 @@ export function AuthView({
             </label>
           )}
 
-          <label className="field">
-            <span className="field-label">Correo electrónico</span>
-            <input
-              className="input"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="tu@correo.com"
-            />
-          </label>
+          {mode !== 'guest' && (
+            <label className="field">
+              <span className="field-label">Correo electrónico</span>
+              <input
+                className="input"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="tu@correo.com"
+              />
+            </label>
+          )}
 
           {(mode === 'login' || mode === 'signup') && (
             <label className="field">
@@ -260,7 +317,7 @@ export function AuthView({
             </label>
           )}
 
-          {(mode === 'signup' || mode === 'magic') && (
+          {(mode === 'guest' || mode === 'signup' || mode === 'magic') && (
             <label className="consent-check">
               <input
                 type="checkbox"
@@ -303,13 +360,15 @@ export function AuthView({
           <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>
             {busy
               ? 'Procesando…'
-              : mode === 'signup'
-                ? 'Crear cuenta gratis'
-                : mode === 'login'
-                  ? 'Iniciar sesión'
-                  : mode === 'magic'
-                    ? 'Enviar enlace de acceso'
-                    : 'Enviar enlace de recuperación'}
+              : mode === 'guest'
+                ? 'Entrar como invitado y votar'
+                : mode === 'signup'
+                  ? 'Crear cuenta gratis'
+                  : mode === 'login'
+                    ? 'Iniciar sesión'
+                    : mode === 'magic'
+                      ? 'Enviar enlace de acceso'
+                      : 'Enviar enlace de recuperación'}
           </button>
         </form>
       </div>
@@ -394,8 +453,8 @@ export function AuthView({
         <article className="feature-tile">
           <h3>Votación directa</h3>
           <p>
-            Marca días disponibles u ocupados en un toque. Si un día no te sirve, agrega el motivo
-            para que el grupo lo vea claro.
+            Marca días disponibles, tal vez u ocupados arrastrando el dedo o en un toque. Si un día
+            no te sirve, agrega el motivo.
           </p>
         </article>
         <article className="feature-tile">
@@ -408,8 +467,8 @@ export function AuthView({
         <article className="feature-tile">
           <h3>Confirmación lista para WhatsApp</h3>
           <p>
-            Cuando eligen el día, descarga la tarjeta visual o el archivo de calendario (.ics) y
-            compártelo en el grupo.
+            Cuando eligen el día, descarga la tarjeta visual, súmalo a Google Calendar o baja el
+            archivo .ics en un clic.
           </p>
         </article>
       </section>
@@ -429,13 +488,15 @@ export function AuthView({
           <div className="modal-sheet modal-sheet-sm">
             <div className="modal-header">
               <h2 id="auth-modal-title" className="modal-title">
-                {mode === 'signup'
-                  ? 'Crea tu cuenta'
-                  : mode === 'login'
-                    ? 'Bienvenido de vuelta'
-                    : mode === 'magic'
-                      ? 'Acceso sin contraseña'
-                      : 'Recuperar acceso'}
+                {mode === 'guest'
+                  ? 'Entrar como invitado'
+                  : mode === 'signup'
+                    ? 'Crea tu cuenta'
+                    : mode === 'login'
+                      ? 'Bienvenido de vuelta'
+                      : mode === 'magic'
+                        ? 'Acceso sin contraseña'
+                        : 'Recuperar acceso'}
               </h2>
               {!pendingInviteTitle && (
                 <button

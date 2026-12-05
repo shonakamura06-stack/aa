@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { addDaysISO, todayISODate, WEEKDAY_LABELS } from '../lib/calendar';
 import { createJunte } from '../lib/api';
 import { friendlyErrorMessage } from '../lib/security';
-import type { BringItemDraft, Junte } from '../types';
+import type { BringItemDraft, Junte, QuorumMode, TimeMode } from '../types';
 import { DateRangePicker } from './DateRangePicker';
 
 interface CreateJunteModalProps {
@@ -42,6 +42,10 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
   const [redOnAnyUnavailable, setRedOnAnyUnavailable] = useState(true);
   const [requireReason, setRequireReason] = useState(false);
   const [allowDoubleClickReason, setAllowDoubleClickReason] = useState(true);
+  const [timeMode, setTimeMode] = useState<TimeMode>('full_day');
+  const [quorumMode, setQuorumMode] = useState<QuorumMode>('strict');
+  const [quorumValue, setQuorumValue] = useState(60);
+  const [votingDeadline, setVotingDeadline] = useState('');
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,6 +106,10 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
         require_reason_on_unavailable: requireReason,
         allow_double_click_reason: allowDoubleClickReason,
         bring_items: bringItems,
+        time_mode: timeMode,
+        quorum_mode: quorumMode,
+        quorum_value: quorumMode === 'strict' ? 1 : quorumValue,
+        voting_deadline: votingDeadline ? new Date(votingDeadline).toISOString() : null,
       });
       onCreated(created);
     } catch (err) {
@@ -343,6 +351,68 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
                   })}
                 </div>
               </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+                <label className="field">
+                  <span className="field-label">Modo de votación</span>
+                  <select
+                    className="select"
+                    value={timeMode}
+                    onChange={(e) => setTimeMode(e.target.value as TimeMode)}
+                  >
+                    <option value="full_day">Día completo</option>
+                    <option value="slots">Por franjas (Mañana / Tarde / Noche)</option>
+                  </select>
+                </label>
+
+                <label className="field">
+                  <span className="field-label">Regla de quórum</span>
+                  <select
+                    className="select"
+                    value={quorumMode}
+                    onChange={(e) => {
+                      const next = e.target.value as QuorumMode;
+                      setQuorumMode(next);
+                      if (next === 'percentage') setQuorumValue(70);
+                      if (next === 'min_count') setQuorumValue(3);
+                    }}
+                  >
+                    <option value="strict">Todos deben poder</option>
+                    <option value="percentage">Porcentaje mínimo</option>
+                    <option value="min_count">Cantidad mínima de personas</option>
+                  </select>
+                </label>
+              </div>
+
+              {quorumMode !== 'strict' && (
+                <label className="field">
+                  <span className="field-label">
+                    {quorumMode === 'percentage'
+                      ? 'Porcentaje mínimo de disponibilidad (%)'
+                      : 'Mínimo de personas disponibles'}
+                  </span>
+                  <input
+                    className="input"
+                    type="number"
+                    min={quorumMode === 'percentage' ? 10 : 1}
+                    max={100}
+                    value={quorumValue}
+                    onChange={(e) => setQuorumValue(Number(e.target.value) || 1)}
+                  />
+                </label>
+              )}
+
+              <label className="field">
+                <span className="field-label">
+                  Fecha límite para votar <span className="field-hint">(opcional)</span>
+                </span>
+                <input
+                  className="input"
+                  type="datetime-local"
+                  value={votingDeadline}
+                  onChange={(e) => setVotingDeadline(e.target.value)}
+                />
+              </label>
 
               <div>
                 <div className="switch-row">

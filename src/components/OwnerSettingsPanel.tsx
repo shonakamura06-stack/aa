@@ -2,8 +2,16 @@ import { useEffect, useState } from 'react';
 import { WEEKDAY_LABELS } from '../lib/calendar';
 import { deleteJunte, rotateInviteCode, updateJunteSettings } from '../lib/api';
 import { friendlyErrorMessage } from '../lib/security';
-import type { Junte } from '../types';
+import type { Junte, QuorumMode, TimeMode } from '../types';
 import { DateRangePicker } from './DateRangePicker';
+
+function toLocalDatetimeInput(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 interface OwnerSettingsPanelProps {
   junte: Junte;
@@ -34,6 +42,12 @@ export function OwnerSettingsPanel({
   const [allowMemberShareInvite, setAllowMemberShareInvite] = useState(
     junte.allow_member_share_invite,
   );
+  const [timeMode, setTimeMode] = useState<TimeMode>(junte.time_mode ?? 'full_day');
+  const [quorumMode, setQuorumMode] = useState<QuorumMode>(junte.quorum_mode ?? 'strict');
+  const [quorumValue, setQuorumValue] = useState<number>(junte.quorum_value ?? 1);
+  const [votingDeadline, setVotingDeadline] = useState<string>(
+    toLocalDatetimeInput(junte.voting_deadline),
+  );
 
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -56,6 +70,10 @@ export function OwnerSettingsPanel({
     setAllowDoubleClickReason(junte.allow_double_click_reason);
     setVotingLocked(junte.voting_locked);
     setAllowMemberShareInvite(junte.allow_member_share_invite);
+    setTimeMode(junte.time_mode ?? 'full_day');
+    setQuorumMode(junte.quorum_mode ?? 'strict');
+    setQuorumValue(junte.quorum_value ?? 1);
+    setVotingDeadline(toLocalDatetimeInput(junte.voting_deadline));
   }, [junte, isDirty]);
 
   function toggleWeekday(day: number) {
@@ -87,6 +105,10 @@ export function OwnerSettingsPanel({
         allow_double_click_reason: allowDoubleClickReason,
         voting_locked: votingLocked,
         allow_member_share_invite: allowMemberShareInvite,
+        time_mode: timeMode,
+        quorum_mode: quorumMode,
+        quorum_value: quorumMode === 'strict' ? 1 : quorumValue,
+        voting_deadline: votingDeadline ? new Date(votingDeadline).toISOString() : null,
       });
       setIsDirty(false);
       onUpdated(updated);
@@ -214,6 +236,76 @@ export function OwnerSettingsPanel({
           })}
         </div>
       </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <label className="field">
+          <span className="field-label">Modo horario</span>
+          <select
+            className="select"
+            value={timeMode}
+            onChange={(e) => {
+              setTimeMode(e.target.value as TimeMode);
+              setIsDirty(true);
+            }}
+          >
+            <option value="full_day">Día completo</option>
+            <option value="slots">Mañana / Tarde / Noche</option>
+          </select>
+        </label>
+
+        <label className="field">
+          <span className="field-label">Quórum</span>
+          <select
+            className="select"
+            value={quorumMode}
+            onChange={(e) => {
+              const next = e.target.value as QuorumMode;
+              setQuorumMode(next);
+              if (next === 'percentage' && quorumValue < 10) setQuorumValue(70);
+              if (next === 'min_count' && quorumValue < 1) setQuorumValue(3);
+              setIsDirty(true);
+            }}
+          >
+            <option value="strict">Todos</option>
+            <option value="percentage">% mínimo</option>
+            <option value="min_count">Mínimo personas</option>
+          </select>
+        </label>
+      </div>
+
+      {quorumMode !== 'strict' && (
+        <label className="field">
+          <span className="field-label">
+            {quorumMode === 'percentage' ? 'Porcentaje mínimo (%)' : 'Mínimo de personas'}
+          </span>
+          <input
+            className="input"
+            type="number"
+            min={quorumMode === 'percentage' ? 10 : 1}
+            max={100}
+            value={quorumValue}
+            onChange={(e) => {
+              setQuorumValue(Number(e.target.value) || 1);
+              setIsDirty(true);
+            }}
+          />
+        </label>
+      )}
+
+      <label className="field">
+        <span className="field-label">
+          Límite para votar <span className="field-hint">(opcional)</span>
+        </span>
+        <input
+          className="input"
+          type="datetime-local"
+          value={votingDeadline}
+          onChange={(e) => {
+            setVotingDeadline(e.target.value);
+            setIsDirty(true);
+          }}
+        />
+      </label>
 
       <div>
         <div className="switch-row">
