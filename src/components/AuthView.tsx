@@ -9,6 +9,7 @@ import {
   signUpWithEmail,
 } from '../lib/api';
 import { friendlyErrorMessage } from '../lib/security';
+import { IconCalendar, IconCheckSquare, IconLock } from './Icons';
 
 interface AuthViewProps {
   pendingInviteTitle?: string | null;
@@ -18,21 +19,33 @@ interface AuthViewProps {
 }
 
 type AuthMode = 'guest' | 'login' | 'signup' | 'magic' | 'reset';
+type DemoState = 'empty' | 'ok' | 'maybe' | 'blocked' | 'best';
 
 interface DemoDay {
   day: number;
-  state: 'empty' | 'ok' | 'best' | 'blocked';
-  ratio?: string;
+  weekday: string;
+  state: DemoState;
+  okCount: number;
+  maybeCount: number;
+  noCount: number;
+  note?: string;
 }
 
 const INITIAL_DEMO_DAYS: DemoDay[] = [
-  { day: 12, state: 'empty' },
-  { day: 13, state: 'ok', ratio: '4/6' },
-  { day: 14, state: 'blocked', ratio: '1 ✕' },
-  { day: 15, state: 'ok', ratio: '5/6' },
-  { day: 16, state: 'best', ratio: '6/6' },
-  { day: 17, state: 'ok', ratio: '5/6' },
-  { day: 18, state: 'empty' },
+  { day: 9, weekday: 'Lun', state: 'empty', okCount: 0, maybeCount: 0, noCount: 0 },
+  { day: 10, weekday: 'Mar', state: 'empty', okCount: 0, maybeCount: 0, noCount: 0 },
+  { day: 11, weekday: 'Mié', state: 'maybe', okCount: 2, maybeCount: 2, noCount: 0, note: 'Mateo: salgo tarde del trabajo' },
+  { day: 12, weekday: 'Jue', state: 'blocked', okCount: 3, maybeCount: 0, noCount: 1, note: 'Vale: viaje de trabajo' },
+  { day: 13, weekday: 'Vie', state: 'ok', okCount: 5, maybeCount: 1, noCount: 0, note: 'Llego desde las 20:30' },
+  { day: 14, weekday: 'Sáb', state: 'best', okCount: 6, maybeCount: 0, noCount: 0, note: 'Todo el grupo coincide' },
+  { day: 15, weekday: 'Dom', state: 'ok', okCount: 4, maybeCount: 1, noCount: 0 },
+  { day: 16, weekday: 'Lun', state: 'empty', okCount: 0, maybeCount: 0, noCount: 0 },
+  { day: 17, weekday: 'Mar', state: 'empty', okCount: 0, maybeCount: 0, noCount: 0 },
+  { day: 18, weekday: 'Mié', state: 'empty', okCount: 0, maybeCount: 0, noCount: 0 },
+  { day: 19, weekday: 'Jue', state: 'maybe', okCount: 2, maybeCount: 1, noCount: 0 },
+  { day: 20, weekday: 'Vie', state: 'ok', okCount: 5, maybeCount: 0, noCount: 0 },
+  { day: 21, weekday: 'Sáb', state: 'ok', okCount: 5, maybeCount: 1, noCount: 0 },
+  { day: 22, weekday: 'Dom', state: 'blocked', okCount: 2, maybeCount: 0, noCount: 2, note: 'Camila: almuerzo familiar' },
 ];
 
 export function AuthView({
@@ -52,7 +65,7 @@ export function AuthView({
   const [notice, setNotice] = useState<string | null>(null);
 
   const [demoDays, setDemoDays] = useState<DemoDay[]>(INITIAL_DEMO_DAYS);
-  const [demoHint, setDemoHint] = useState('Sábado 16 lidera · 6 de 6 disponibles');
+  const [activeDemoIdx, setActiveDemoIdx] = useState<number>(5); // Sáb 14 leading by default
 
   function openAuth(initialMode: AuthMode) {
     setMode(initialMode);
@@ -61,28 +74,27 @@ export function AuthView({
     setAuthModalOpen(true);
   }
 
-  function toggleDemoDay(index: number) {
-    setDemoDays((prev) => {
-      const next = prev.map((item, idx) => {
+  function cycleDemoDay(index: number) {
+    setActiveDemoIdx(index);
+    setDemoDays((prev) =>
+      prev.map((item, idx) => {
         if (idx !== index) return item;
-        if (item.state === 'empty') return { ...item, state: 'ok' as const, ratio: '5/6' };
-        if (item.state === 'ok') return { ...item, state: 'blocked' as const, ratio: '1 ✕' };
-        if (item.state === 'blocked') return { ...item, state: 'empty' as const, ratio: undefined };
-        return item;
-      });
-      const clicked = next[index];
-      if (clicked.state === 'ok') {
-        setDemoHint(`Día ${clicked.day} marcado como disponible`);
-      } else if (clicked.state === 'blocked') {
-        setDemoHint(`Día ${clicked.day} marcado como ocupado`);
-      } else if (clicked.state === 'best') {
-        setDemoHint(`Sábado ${clicked.day} · todo el grupo coincide`);
-      } else {
-        setDemoHint('Toca cualquier día para probar cómo vota tu grupo');
-      }
-      return next;
-    });
+        if (item.state === 'best') return item;
+        if (item.state === 'empty') {
+          return { ...item, state: 'ok', okCount: 1, maybeCount: 0, noCount: 0, note: 'Marcaste que puedes' };
+        }
+        if (item.state === 'ok') {
+          return { ...item, state: 'maybe', okCount: Math.max(0, item.okCount - 1), maybeCount: item.maybeCount + 1, note: 'Marcaste tal vez' };
+        }
+        if (item.state === 'maybe') {
+          return { ...item, state: 'blocked', maybeCount: Math.max(0, item.maybeCount - 1), noCount: item.noCount + 1, note: 'Marcaste que no puedes' };
+        }
+        return { ...item, state: 'empty', okCount: 0, maybeCount: 0, noCount: 0, note: undefined };
+      }),
+    );
   }
+
+  const activeDay = demoDays[activeDemoIdx] ?? demoDays[5];
 
   async function handleGoogle() {
     setError(null);
@@ -363,7 +375,7 @@ export function AuthView({
               : mode === 'guest'
                 ? 'Entrar como invitado y votar'
                 : mode === 'signup'
-                  ? 'Crear cuenta gratis'
+                  ? 'Crear cuenta y empezar'
                   : mode === 'login'
                     ? 'Iniciar sesión'
                     : mode === 'magic'
@@ -377,99 +389,231 @@ export function AuthView({
 
   return (
     <main className="landing-shell">
+      {/* ─── HERO: EDITORIAL AGENDA IDENTITY ─── */}
       <section className="landing-hero">
         <div className="landing-copy">
-          <div>
-            <span className="badge badge-brand">Calendario privado para grupos</span>
-          </div>
+          <p className="landing-eyebrow">Agenda grupal · Privada por enlace</p>
 
           <h1 className="landing-title">
-            Encuentra el día en que todos pueden juntarse.
+            Pónganle fecha al próximo junte.
           </h1>
 
           <p className="landing-lead">
-            Crea un calendario en segundos, comparte un enlace privado y deja que tu grupo marque
-            disponibilidad, motivos y qué va a llevar en tiempo real.
+            Comparte un enlace, cada quien marca cuándo puede y el grupo confirma el día que mejor
+            les queda. Después, acuerdan qué lleva cada persona.
           </p>
 
-          <div className="landing-cta-row">
-            <button
-              type="button"
-              className="btn btn-primary btn-lg"
-              onClick={() => openAuth('signup')}
-            >
-              Crear mi primer junte
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-lg"
-              onClick={() => openAuth('login')}
-            >
-              Ya tengo cuenta
-            </button>
+          <div className="landing-cta-block">
+            <div className="landing-cta-row">
+              <button
+                type="button"
+                className="btn btn-accent btn-lg"
+                onClick={() => openAuth('signup')}
+              >
+                Crear calendario gratis
+              </button>
+              <button
+                type="button"
+                className="cta-secondary-link"
+                onClick={() => openAuth('login')}
+              >
+                Ya tengo cuenta
+              </button>
+            </div>
+            <p className="landing-note">
+              Te pedirá crear una cuenta gratuita para guardar y administrar tus calendarios. Quienes
+              reciban tu enlace pueden entrar como invitados solo con su nombre.
+            </p>
           </div>
-
-          <p className="landing-note">
-            Gratis, privado por enlace y sin publicidad.
-          </p>
         </div>
 
-        <div className="demo-card" aria-label="Vista previa interactiva de un calendario en Junte">
-          <div className="demo-card-head">
+        {/* ─── AUTHENTIC INTERACTIVE CALENDAR SAMPLE ─── */}
+        <div
+          className="agenda-preview"
+          aria-label="Ejemplo interactivo de un calendario grupal en Junte"
+        >
+          <div className="agenda-preview-head">
             <div>
-              <div className="demo-card-title">Cena de cumpleaños de Diego</div>
-              <div className="demo-card-sub">6 integrantes · 20:00 · Zona Norte</div>
+              <span className="agenda-preview-month">Octubre · Asado del sábado</span>
+              <p className="agenda-preview-meta">6 integrantes · 20:00 · Zona Norte</p>
             </div>
-            <span className="badge badge-ok">En vivo</span>
+            <span className="agenda-sample-tag">Ejemplo interactivo</span>
           </div>
 
-          <div className="demo-grid">
+          <div className="agenda-grid" role="group" aria-label="Días de muestra para probar votos">
             {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => (
               <div key={d} className="demo-dow">
                 {d}
               </div>
             ))}
-            {demoDays.map((item, idx) => (
-              <button
-                key={item.day}
-                type="button"
-                className={`demo-cell is-interactive state-${item.state}`}
-                onClick={() => toggleDemoDay(idx)}
-              >
-                <span>{item.day}</span>
-                <span className="demo-cell-ratio">{item.ratio ?? '·'}</span>
-              </button>
-            ))}
+            {demoDays.map((item, idx) => {
+              const isActive = idx === activeDemoIdx;
+              const statusLabel =
+                item.state === 'best'
+                  ? `✓ ${item.okCount}/6`
+                  : item.state === 'ok'
+                    ? `✓ ${item.okCount}`
+                    : item.state === 'maybe'
+                      ? `~ ${item.maybeCount}`
+                      : item.state === 'blocked'
+                        ? `✕ ${item.noCount}`
+                        : '';
+              return (
+                <button
+                  key={item.day}
+                  type="button"
+                  className={`agenda-cell state-${item.state} ${isActive ? 'is-focused' : ''}`}
+                  onClick={() => cycleDemoDay(idx)}
+                  aria-label={`${item.weekday} ${item.day}: ${statusLabel || 'sin votos'}`}
+                >
+                  <span className="agenda-cell-num">{item.day}</span>
+                  <span className="agenda-cell-mark">{statusLabel || '·'}</span>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="demo-card-footer">
-            <span>{demoHint}</span>
-            <span style={{ color: 'var(--ink-muted)' }}>Toca un día</span>
+          <div className="agenda-readout">
+            <div className="agenda-readout-main">
+              <strong className="tabular-nums">
+                {activeDay.weekday} {activeDay.day}
+              </strong>
+              <span>
+                {activeDay.note
+                  ? activeDay.note
+                  : activeDay.state === 'empty'
+                    ? 'Sin votos aún — tócalo para probar'
+                    : `${activeDay.okCount} pueden · ${activeDay.maybeCount} tal vez · ${activeDay.noCount} no`}
+              </span>
+            </div>
+            <span className="agenda-readout-hint">Toca cualquier día</span>
+          </div>
+
+          <div className="agenda-legend" aria-label="Leyenda de estados">
+            <span className="agenda-legend-item">
+              <span className="legend-swatch ok" aria-hidden="true" />✓ Puedo
+            </span>
+            <span className="agenda-legend-item">
+              <span className="legend-swatch conflict" aria-hidden="true" />~ Tal vez
+            </span>
+            <span className="agenda-legend-item">
+              <span className="legend-swatch no" aria-hidden="true" />✕ No puedo
+            </span>
+            <span className="agenda-legend-item">
+              <span className="legend-swatch confirmed" aria-hidden="true" />
+              Mejor fecha
+            </span>
           </div>
         </div>
       </section>
 
-      <section className="landing-features" aria-label="Cómo funciona">
-        <article className="feature-tile">
-          <h3>Votación directa</h3>
-          <p>
-            Marca días disponibles, tal vez u ocupados arrastrando el dedo o en un toque. Si un día
-            no te sirve, agrega el motivo.
-          </p>
+      {/* ─── EDITORIAL 3-MOMENT PRODUCT JOURNEY (NO 3 CLONED CARDS) ─── */}
+      <section className="landing-journey" aria-labelledby="journey-title">
+        <header className="journey-header">
+          <p className="landing-eyebrow">Cómo funciona</p>
+          <h2 id="journey-title" className="journey-heading">
+            De “¿cuándo nos vemos?” al plan armado.
+          </h2>
+        </header>
+
+        {/* Moment 01 */}
+        <article className="journey-row">
+          <div className="journey-text">
+            <span className="journey-step-num tabular-nums">01</span>
+            <h3>Propones el rango y mandas un enlace</h3>
+            <p>
+              Defines el plan, los días posibles y una hora tentativa. Junte genera un enlace privado
+              que pegas en tu grupo de WhatsApp: solo entran quienes tienen ese enlace.
+            </p>
+          </div>
+          <div className="journey-artifact" aria-hidden="true">
+            <div className="artifact-link-bar">
+              <IconLock size={14} />
+              <span className="artifact-url">junte-agenda.vercel.app/j/8f3a…c921</span>
+              <span className="artifact-pill">Privado</span>
+            </div>
+            <div className="artifact-meta-row">
+              <span className="icon-inline">
+                <IconCalendar size={14} /> Vie – Dom · Octubre
+              </span>
+              <span>Solo con invitación</span>
+            </div>
+          </div>
         </article>
-        <article className="feature-tile">
-          <h3>Lista de qué llevar</h3>
-          <p>
-            Cada persona marca lo que se compromete a traer para evitar duplicados o faltantes a
-            última hora.
-          </p>
+
+        {/* Moment 02 */}
+        <article className="journey-row is-reversed">
+          <div className="journey-text">
+            <span className="journey-step-num tabular-nums">02</span>
+            <h3>Cada quien vota y avisa si un día no puede</h3>
+            <p>
+              Con un toque marcas <strong>Puedo (✓)</strong>, <strong>Tal vez (~)</strong> o{' '}
+              <strong>No puedo (✕)</strong>. Si tienes un compromiso, dejas el motivo en la casilla
+              para que el grupo entienda por qué ese día no conviene.
+            </p>
+          </div>
+          <div className="journey-artifact" aria-hidden="true">
+            <div className="artifact-vote-row">
+              <div>
+                <strong>Sáb 14</strong>
+                <span className="artifact-sub">Todos coinciden · listo para confirmar</span>
+              </div>
+              <span className="badge badge-ok">✓ 6/6</span>
+            </div>
+            <div className="artifact-vote-row">
+              <div>
+                <strong>Jue 12</strong>
+                <span className="artifact-sub">Vale: “Viaje de trabajo hasta el viernes”</span>
+              </div>
+              <span className="badge badge-danger">✕ 1</span>
+            </div>
+          </div>
         </article>
-        <article className="feature-tile">
-          <h3>Confirmación lista para WhatsApp</h3>
-          <p>
-            Cuando eligen el día, descarga la tarjeta visual, súmalo a Google Calendar o baja el
-            archivo .ics en un clic.
-          </p>
+
+        {/* Moment 03 — Full-width structured band */}
+        <article className="journey-band">
+          <div className="journey-band-copy">
+            <span className="journey-step-num tabular-nums">03</span>
+            <h3>Confirman la fecha, reparten qué llevar y cierran el plan</h3>
+            <p>
+              Cuando definen el día, organizan la lista en dos columnas —lo que lleva cada persona y
+              lo que se reparte por cupos— y pueden llevar la vaquita en el mismo lugar.
+            </p>
+            <ul className="journey-exports">
+              <li>Resumen corto y ordenado listo para pegar en WhatsApp</li>
+              <li>Tarjeta visual en PNG con fecha, hora y lugar</li>
+              <li>Exportación directa a Google Calendar o archivo .ics</li>
+            </ul>
+          </div>
+
+          <div className="journey-band-visual" aria-hidden="true">
+            <div className="artifact-bring-col">
+              <span className="artifact-col-head">Para todos</span>
+              <div className="artifact-check-row is-done">
+                <IconCheckSquare size={14} />
+                <span>Abrigo</span>
+                <span className="artifact-who">4/6</span>
+              </div>
+              <div className="artifact-check-row">
+                <IconCheckSquare size={14} />
+                <span>Vaso propio</span>
+                <span className="artifact-who">Faltan 2</span>
+              </div>
+            </div>
+            <div className="artifact-bring-col">
+              <span className="artifact-col-head">¿Quién trae qué?</span>
+              <div className="artifact-check-row is-done">
+                <IconLock size={13} />
+                <span>Carbón y hielo</span>
+                <span className="artifact-who">Leo</span>
+              </div>
+              <div className="artifact-check-row">
+                <IconCheckSquare size={14} />
+                <span>Bebidas</span>
+                <span className="artifact-who">Libre</span>
+              </div>
+            </div>
+          </div>
         </article>
       </section>
 
@@ -487,17 +631,24 @@ export function AuthView({
         >
           <div className="modal-sheet modal-sheet-sm">
             <div className="modal-header">
-              <h2 id="auth-modal-title" className="modal-title">
-                {mode === 'guest'
-                  ? 'Entrar como invitado'
-                  : mode === 'signup'
-                    ? 'Crea tu cuenta'
-                    : mode === 'login'
-                      ? 'Bienvenido de vuelta'
-                      : mode === 'magic'
-                        ? 'Acceso sin contraseña'
-                        : 'Recuperar acceso'}
-              </h2>
+              <div>
+                <h2 id="auth-modal-title" className="modal-title">
+                  {mode === 'guest'
+                    ? 'Entrar como invitado'
+                    : mode === 'signup'
+                      ? 'Crea tu cuenta gratis'
+                      : mode === 'login'
+                        ? 'Iniciar sesión'
+                        : mode === 'magic'
+                          ? 'Acceso por correo'
+                          : 'Recuperar contraseña'}
+                </h2>
+                {mode === 'signup' && (
+                  <p style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 4 }}>
+                    Así podrás crear, editar y confirmar tus calendarios cuando quieras.
+                  </p>
+                )}
+              </div>
               {!pendingInviteTitle && (
                 <button
                   type="button"

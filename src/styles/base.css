@@ -462,7 +462,6 @@ p {
   inset: 0;
   z-index: 60;
   background: var(--backdrop);
-  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -697,3 +696,16 @@ kbd {
     max-width: none;
   }
 }
+
+/* Respect user motion preferences across the entire app */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

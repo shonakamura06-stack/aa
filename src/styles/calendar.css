@@ -27,7 +27,8 @@
 }
 
 .calendar-month-title {
-  font-size: 17px;
+  font-family: var(--font-display);
+  font-size: 19px;
   font-weight: 600;
   letter-spacing: -0.015em;
   min-width: 152px;
