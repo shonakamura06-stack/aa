@@ -406,34 +406,58 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
                 </label>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
-                <label className="field">
-                  <span className="field-label">
-                    Calle, # de casa y referencia <span className="field-hint">(para no llamar)</span>
-                  </span>
-                  <input
-                    className="input"
-                    type="text"
-                    maxLength={240}
-                    value={locationAddress}
-                    onChange={(e) => setLocationAddress(e.target.value)}
-                    placeholder="Ej. Av. Busch #412, portón negro, timbre 2"
-                  />
-                </label>
+              <div
+                style={{
+                  padding: '12px 14px',
+                  borderRadius: 'var(--radius-md)',
+                  background: 'var(--bg-subtle)',
+                  border: '1px solid var(--border-subtle)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                  <span aria-hidden="true" style={{ fontSize: 15 }}>🔒</span>
+                  <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', lineHeight: 1.45 }}>
+                    <strong style={{ color: 'var(--ink-primary)' }}>
+                      Ubicación privada y segura:
+                    </strong>{' '}
+                    La calle, el número de casa y el enlace de mapa{' '}
+                    <strong>solo los verán las personas que invites al junte</strong>. Así ahorras
+                    tiempo y nadie tiene que estar llamándote para preguntar cómo llegar.
+                  </div>
+                </div>
 
-                <label className="field">
-                  <span className="field-label">
-                    Enlace de ubicación (Maps / Waze) <span className="field-hint">(opcional)</span>
-                  </span>
-                  <input
-                    className="input"
-                    type="url"
-                    maxLength={400}
-                    value={locationUrl}
-                    onChange={(e) => setLocationUrl(e.target.value)}
-                    placeholder="https://maps.google.com/..."
-                  />
-                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
+                  <label className="field">
+                    <span className="field-label">
+                      Calle, # de casa y referencia <span className="field-hint">(opcional)</span>
+                    </span>
+                    <input
+                      className="input"
+                      type="text"
+                      maxLength={240}
+                      value={locationAddress}
+                      onChange={(e) => setLocationAddress(e.target.value)}
+                      placeholder="Ej. Av. Busch #412, portón negro, timbre 2"
+                    />
+                  </label>
+
+                  <label className="field">
+                    <span className="field-label">
+                      Enlace de ubicación (Maps / Waze) <span className="field-hint">(opcional)</span>
+                    </span>
+                    <input
+                      className="input"
+                      type="url"
+                      maxLength={400}
+                      value={locationUrl}
+                      onChange={(e) => setLocationUrl(e.target.value)}
+                      placeholder="https://maps.google.com/..."
+                    />
+                  </label>
+                </div>
               </div>
             </>
           )}

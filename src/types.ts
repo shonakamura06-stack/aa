@@ -64,6 +64,7 @@ export interface JunteVote {
   time_slot: TimeSlot;
   status: VoteStatus;
   reason: string;
+  emoji?: string;
   created_at: string;
   updated_at: string;
 }
@@ -263,7 +264,7 @@ export interface DaySummary {
   unavailableVotes: JunteVote[];
   noteVotes: JunteVote[];
   myVote: JunteVote | null;
-  reasons: Array<{ userId: string; status: VoteStatus; reason: string }>;
+  reasons: Array<{ userId: string; status: VoteStatus; reason: string; emoji?: string }>;
   availableRatio: number; // 0..1
   intensityLevel: 0 | 1 | 2 | 3;
   meetsQuorum: boolean;

@@ -481,6 +481,7 @@ export function BringChecklistPanel({
     <section
       className={`bring-canvas ${priority ? 'is-priority' : ''}`}
       aria-label="Organización de qué llevar"
+      data-tour="bring-canvas"
     >
       <div className="bring-canvas-header">
         <div>

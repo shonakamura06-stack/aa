@@ -198,31 +198,31 @@ export function PlanHubPanel({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div className="auth-tabs" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+      <div className="plan-subtabs" role="tablist">
         <button
           type="button"
-          className={`auth-tab ${subTab === 'polls' ? 'is-active' : ''}`}
+          className={`drp-preset-btn ${subTab === 'polls' ? 'is-slot-active' : ''}`}
           onClick={() => setSubTab('polls')}
         >
           Encuestas ({polls.length})
         </button>
         <button
           type="button"
-          className={`auth-tab ${subTab === 'vaquita' ? 'is-active' : ''}`}
+          className={`drp-preset-btn ${subTab === 'vaquita' ? 'is-slot-active' : ''}`}
           onClick={() => setSubTab('vaquita')}
         >
           Vaquita ({expenses.length})
         </button>
         <button
           type="button"
-          className={`auth-tab ${subTab === 'tasks' ? 'is-active' : ''}`}
+          className={`drp-preset-btn ${subTab === 'tasks' ? 'is-slot-active' : ''}`}
           onClick={() => setSubTab('tasks')}
         >
           Tareas ({tasks.filter((t) => !t.is_done).length})
         </button>
         <button
           type="button"
-          className={`auth-tab ${subTab === 'notes' ? 'is-active' : ''}`}
+          className={`drp-preset-btn ${subTab === 'notes' ? 'is-slot-active' : ''}`}
           onClick={() => setSubTab('notes')}
         >
           Notas ({notes.length})

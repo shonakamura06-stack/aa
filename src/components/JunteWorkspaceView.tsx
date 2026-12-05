@@ -47,7 +47,10 @@ import { Avatar } from './BrandMark';
 import { BringChecklistPanel } from './BringChecklistPanel';
 import { CalendarGrid } from './CalendarGrid';
 import { ConfirmDateModal } from './ConfirmDateModal';
+import { GuidedTour } from './GuidedTour';
 import { ReasonModal } from './ReasonModal';
+
+const TOUR_STORAGE_KEY = 'junte_guided_tour_v1_seen';
 
 const ShareConfirmedModal = lazy(() =>
   import('./ShareConfirmedModal').then((m) => ({ default: m.ShareConfirmedModal })),
@@ -148,13 +151,39 @@ export function JunteWorkspaceView({
     dateISO: string;
     status: VoteStatus;
     reason: string;
+    emoji: string;
     hasExisting: boolean;
   } | null>(null);
 
   const [confirmModalDate, setConfirmModalDate] = useState<string | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [mobileDaySheetOpen, setMobileDaySheetOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [leavingBusy, setLeavingBusy] = useState(false);
+
+  // Auto-open the spotlight tutorial ONLY once on a user's first visit to a junte
+  useEffect(() => {
+    if (loading || !data) return;
+    try {
+      const seen = window.localStorage.getItem(TOUR_STORAGE_KEY);
+      if (!seen) {
+        const timer = window.setTimeout(() => setTourOpen(true), 600);
+        return () => window.clearTimeout(timer);
+      }
+    } catch {
+      // Ignore storage errors in private browsing
+    }
+  }, [loading, data]);
+
+  function handleCloseTour() {
+    setTourOpen(false);
+    try {
+      window.localStorage.setItem(TOUR_STORAGE_KEY, '1');
+    } catch {
+      // ignore
+    }
+  }
 
   const [weatherByDate, setWeatherByDate] = useState<Map<string, DailyWeather>>(new Map());
   const [weatherPlace, setWeatherPlace] = useState<string | null>(null);
@@ -615,9 +644,9 @@ export function JunteWorkspaceView({
     }
   }
 
-  async function saveVote(dateISO: string, status: VoteStatus, reason = '') {
+  async function saveVote(dateISO: string, status: VoteStatus, reason = '', emoji = '') {
     try {
-      const saved = await upsertJunteVote(junte.id, dateISO, status, reason, effectiveSlot);
+      const saved = await upsertJunteVote(junte.id, dateISO, status, reason, effectiveSlot, emoji);
       setData((prev) => {
         if (!prev) return prev;
         const filtered = prev.votes.filter(
@@ -696,6 +725,7 @@ export function JunteWorkspaceView({
       dateISO,
       status: defaultStatus ?? existing?.status ?? 'unavailable',
       reason: existing?.reason ?? '',
+      emoji: existing?.emoji ?? '',
       hasExisting: Boolean(existing),
     });
   }
@@ -705,6 +735,9 @@ export function JunteWorkspaceView({
 
     if (clickMode === 'inspect' || effectiveVotingLocked) {
       setDesktopTab('detail');
+      if (typeof window !== 'undefined' && window.innerWidth <= 900) {
+        setMobileDaySheetOpen(true);
+      }
       return;
     }
 
@@ -1037,6 +1070,17 @@ export function JunteWorkspaceView({
               </button>
             </>
           )}
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              setMobileSection('calendar');
+              setTourOpen(true);
+            }}
+            title="Ver guía interactiva rápida"
+          >
+            ¿Cómo se usa?
+          </button>
           <button
             type="button"
             className="btn btn-ghost btn-sm"
@@ -1426,7 +1470,12 @@ export function JunteWorkspaceView({
                                   {info?.name ?? 'Integrante'}
                                   {info?.isRequired ? ' ★' : ''}
                                 </div>
-                                {v.reason && <div className="vote-row-reason">{v.reason}</div>}
+                                {(v.emoji || v.reason) && (
+                                  <div className="vote-row-reason">
+                                    {v.emoji ? `${v.emoji} ` : ''}
+                                    {v.reason}
+                                  </div>
+                                )}
                               </div>
                             </div>
                             <span className="badge badge-ok">✓</span>
@@ -1447,7 +1496,12 @@ export function JunteWorkspaceView({
                               <Avatar name={info?.name ?? 'M'} tone={info?.tone} />
                               <div>
                                 <div className="vote-row-name">{info?.name ?? 'Integrante'}</div>
-                                {v.reason && <div className="vote-row-reason">{v.reason}</div>}
+                                {(v.emoji || v.reason) && (
+                                  <div className="vote-row-reason">
+                                    {v.emoji ? `${v.emoji} ` : ''}
+                                    {v.reason}
+                                  </div>
+                                )}
                               </div>
                             </div>
                             <span className="badge badge-warn">~</span>
@@ -1471,7 +1525,12 @@ export function JunteWorkspaceView({
                                   {info?.name ?? 'Integrante'}
                                   {info?.isRequired ? ' ★' : ''}
                                 </div>
-                                {v.reason && <div className="vote-row-reason">{v.reason}</div>}
+                                {(v.emoji || v.reason) && (
+                                  <div className="vote-row-reason">
+                                    {v.emoji ? `${v.emoji} ` : ''}
+                                    {v.reason}
+                                  </div>
+                                )}
                               </div>
                             </div>
                             <span className="badge badge-danger">✕</span>
@@ -1492,7 +1551,10 @@ export function JunteWorkspaceView({
                               <Avatar name={info?.name ?? 'M'} tone={info?.tone} />
                               <div>
                                 <div className="vote-row-name">{info?.name ?? 'Integrante'}</div>
-                                <div className="vote-row-reason">{v.reason}</div>
+                                <div className="vote-row-reason">
+                                  {v.emoji ? `${v.emoji} ` : ''}
+                                  {v.reason}
+                                </div>
                               </div>
                             </div>
                           </div>
@@ -1791,14 +1853,193 @@ export function JunteWorkspaceView({
         )}
       </nav>
 
+      {mobileDaySheetOpen && selectedDate && selectedSummary && (
+        <div
+          className="mobile-sheet-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Detalle del día"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileDaySheetOpen(false);
+          }}
+        >
+          <div className="mobile-day-sheet">
+            <div className="mobile-sheet-handle" />
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+              <div>
+                <p className="section-kicker">Detalle del día</p>
+                <h3 style={{ fontSize: 18, fontWeight: 700, textTransform: 'capitalize' }}>
+                  {formatLongDate(selectedDate)}
+                </h3>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon btn-sm"
+                onClick={() => setMobileDaySheetOpen(false)}
+                aria-label="Cerrar"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <span className="badge badge-ok">✓ {selectedSummary.availableVotes.length} pueden</span>
+              {selectedSummary.maybeVotes.length > 0 && (
+                <span className="badge badge-warn">~ {selectedSummary.maybeVotes.length} tal vez</span>
+              )}
+              <span className="badge badge-danger">✕ {selectedSummary.unavailableVotes.length} no pueden</span>
+              {selectedSummary.meetsQuorum && <span className="badge badge-brand">★ Quórum</span>}
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {!effectiveVotingLocked && selectedSummary.selectable && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setMobileDaySheetOpen(false);
+                    openReasonFor(selectedDate);
+                  }}
+                >
+                  ✎ Voto / nota / emoji
+                </button>
+              )}
+              {isOwner && selectedSummary.selectable && junte.confirmed_date !== selectedDate && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    setMobileDaySheetOpen(false);
+                    setConfirmModalDate(selectedDate);
+                  }}
+                >
+                  Confirmar este día…
+                </button>
+              )}
+            </div>
+
+            {selectedSummary.availableVotes.length > 0 && (
+              <div className="vote-chip-list">
+                <span className="section-kicker">Pueden asistir</span>
+                {selectedSummary.availableVotes.map((v) => {
+                  const info = memberMap.get(v.user_id);
+                  return (
+                    <div key={v.id} className="vote-row">
+                      <div className="vote-row-left">
+                        <Avatar name={info?.name ?? 'M'} tone={info?.tone} />
+                        <div>
+                          <div className="vote-row-name">{info?.name ?? 'Integrante'}</div>
+                          {(v.emoji || v.reason) && (
+                            <div className="vote-row-reason">
+                              {v.emoji ? `${v.emoji} ` : ''}
+                              {v.reason}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <span className="badge badge-ok">✓</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {selectedSummary.maybeVotes.length > 0 && (
+              <div className="vote-chip-list">
+                <span className="section-kicker">Tal vez</span>
+                {selectedSummary.maybeVotes.map((v) => {
+                  const info = memberMap.get(v.user_id);
+                  return (
+                    <div key={v.id} className="vote-row">
+                      <div className="vote-row-left">
+                        <Avatar name={info?.name ?? 'M'} tone={info?.tone} />
+                        <div>
+                          <div className="vote-row-name">{info?.name ?? 'Integrante'}</div>
+                          {(v.emoji || v.reason) && (
+                            <div className="vote-row-reason">
+                              {v.emoji ? `${v.emoji} ` : ''}
+                              {v.reason}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <span className="badge badge-warn">~</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {selectedSummary.unavailableVotes.length > 0 && (
+              <div className="vote-chip-list">
+                <span className="section-kicker">No pueden</span>
+                {selectedSummary.unavailableVotes.map((v) => {
+                  const info = memberMap.get(v.user_id);
+                  return (
+                    <div key={v.id} className="vote-row">
+                      <div className="vote-row-left">
+                        <Avatar name={info?.name ?? 'M'} tone={info?.tone} />
+                        <div>
+                          <div className="vote-row-name">{info?.name ?? 'Integrante'}</div>
+                          {(v.emoji || v.reason) && (
+                            <div className="vote-row-reason">
+                              {v.emoji ? `${v.emoji} ` : ''}
+                              {v.reason}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <span className="badge badge-danger">✕</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {selectedSummary.noteVotes.length > 0 && (
+              <div className="vote-chip-list">
+                <span className="section-kicker">Notas</span>
+                {selectedSummary.noteVotes.map((v) => {
+                  const info = memberMap.get(v.user_id);
+                  return (
+                    <div key={v.id} className="vote-row">
+                      <div className="vote-row-left">
+                        <Avatar name={info?.name ?? 'M'} tone={info?.tone} />
+                        <div>
+                          <div className="vote-row-name">{info?.name ?? 'Integrante'}</div>
+                          <div className="vote-row-reason">
+                            {v.emoji ? `${v.emoji} ` : ''}
+                            {v.reason}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {selectedSummary.availableVotes.length === 0 &&
+              selectedSummary.maybeVotes.length === 0 &&
+              selectedSummary.unavailableVotes.length === 0 &&
+              selectedSummary.noteVotes.length === 0 && (
+                <p style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}>
+                  Todavía no hay votos ni notas para esta fecha.
+                </p>
+              )}
+          </div>
+        </div>
+      )}
+
       {reasonModal && (
         <ReasonModal
           dateISO={reasonModal.dateISO}
           initialStatus={reasonModal.status}
           initialReason={reasonModal.reason}
+          initialEmoji={reasonModal.emoji}
           requireReasonOnUnavailable={junte.require_reason_on_unavailable}
-          onSave={async (status, reason) => {
-            await saveVote(reasonModal.dateISO, status, reason);
+          onSave={async (status, reason, emoji) => {
+            await saveVote(reasonModal.dateISO, status, reason, emoji);
           }}
           onRemove={
             reasonModal.hasExisting
@@ -1810,6 +2051,8 @@ export function JunteWorkspaceView({
           onClose={() => setReasonModal(null)}
         />
       )}
+
+      <GuidedTour open={tourOpen} onClose={handleCloseTour} />
 
       {confirmModalDate && (
         <ConfirmDateModal

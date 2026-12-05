@@ -6,16 +6,37 @@ interface ReasonModalProps {
   dateISO: string;
   initialStatus: VoteStatus;
   initialReason: string;
+  initialEmoji?: string;
   requireReasonOnUnavailable: boolean;
-  onSave: (status: VoteStatus, reason: string) => Promise<void>;
+  onSave: (status: VoteStatus, reason: string, emoji: string) => Promise<void>;
   onRemove?: () => Promise<void>;
   onClose: () => void;
 }
+
+const QUICK_EMOJIS = [
+  '🎓',
+  '🎂',
+  '🍖',
+  '⚽',
+  '✈️',
+  '💼',
+  '📚',
+  '🏥',
+  '🎉',
+  '🎵',
+  '❤️',
+  '🌧️',
+  '🚗',
+  '🍻',
+  '🎮',
+  '📌',
+];
 
 export function ReasonModal({
   dateISO,
   initialStatus,
   initialReason,
+  initialEmoji = '',
   requireReasonOnUnavailable,
   onSave,
   onRemove,
@@ -23,6 +44,7 @@ export function ReasonModal({
 }: ReasonModalProps) {
   const [status, setStatus] = useState<VoteStatus>(initialStatus);
   const [reason, setReason] = useState(initialReason);
+  const [emoji, setEmoji] = useState(initialEmoji);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,9 +52,10 @@ export function ReasonModal({
     e.preventDefault();
     setError(null);
     const trimmed = reason.trim();
+    const trimmedEmoji = emoji.trim();
 
-    if (status === 'note' && !trimmed) {
-      setError('Escribe una nota breve para guardarla.');
+    if (status === 'note' && !trimmed && !trimmedEmoji) {
+      setError('Escribe una nota o elige un emoji para guardarlo.');
       return;
     }
     if (status === 'unavailable' && requireReasonOnUnavailable && !trimmed) {
@@ -42,7 +65,7 @@ export function ReasonModal({
 
     setBusy(true);
     try {
-      await onSave(status, trimmed);
+      await onSave(status, trimmed, trimmedEmoji);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar.');
@@ -76,7 +99,7 @@ export function ReasonModal({
       <form className="modal-sheet modal-sheet-sm" onSubmit={handleSubmit}>
         <div className="modal-header">
           <div>
-            <p className="section-kicker">Disponibilidad y motivo</p>
+            <p className="section-kicker">Disponibilidad y asunto</p>
             <h2 id="reason-modal-title" className="modal-title" style={{ textTransform: 'capitalize' }}>
               {formatLongDate(dateISO)}
             </h2>
@@ -123,10 +146,49 @@ export function ReasonModal({
             </button>
           </div>
 
+          <div className="field">
+            <span className="field-label">
+              Ícono / Emoji del asunto <span className="field-hint">(se verá en el calendario)</span>
+            </span>
+            <div className="emoji-picker-grid">
+              {QUICK_EMOJIS.map((em) => (
+                <button
+                  key={em}
+                  type="button"
+                  className={`emoji-chip-btn ${emoji === em ? 'is-active' : ''}`}
+                  onClick={() => setEmoji((prev) => (prev === em ? '' : em))}
+                  aria-label={`Elegir emoji ${em}`}
+                >
+                  {em}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 6, alignItems: 'center' }}>
+              <input
+                className="input"
+                type="text"
+                maxLength={8}
+                value={emoji}
+                onChange={(e) => setEmoji(e.target.value)}
+                placeholder="O pega cualquier emoji aquí (ej. 🎓)"
+                style={{ flex: 1 }}
+              />
+              {emoji && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setEmoji('')}
+                >
+                  Quitar
+                </button>
+              )}
+            </div>
+          </div>
+
           <label className="field">
             <span className="field-label">
               {status === 'unavailable'
-                ? 'Motivo'
+                ? 'Motivo / Asunto'
                 : status === 'maybe'
                   ? 'De qué depende (opcional)'
                   : status === 'note'
@@ -142,7 +204,7 @@ export function ReasonModal({
               onChange={(e) => setReason(e.target.value)}
               placeholder={
                 status === 'unavailable'
-                  ? 'Ej. Viaje de trabajo o turno de noche'
+                  ? 'Ej. Fiesta de Graduación o viaje de trabajo'
                   : status === 'maybe'
                     ? 'Ej. Depende de a qué hora salga de clases'
                     : 'Ej. Llego a partir de las 20:30'
@@ -150,31 +212,37 @@ export function ReasonModal({
             />
           </label>
 
+          {(emoji || reason.trim()) && (
+            <div className="emoji-preview-row">
+              <span className="field-hint">Vista en la casilla:</span>
+              <span className="day-event-chip is-preview">
+                {emoji ? `${emoji} ` : ''}
+                {reason.trim() || 'Asunto marcado'}
+              </span>
+            </div>
+          )}
+
           {error && <div className="alert alert-danger">{error}</div>}
         </div>
 
-        <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
-          {onRemove ? (
+        <div className="modal-footer">
+          {onRemove && (
             <button
               type="button"
               className="btn btn-ghost btn-sm"
+              style={{ marginRight: 'auto', color: 'var(--danger-text)' }}
               disabled={busy}
               onClick={handleRemove}
             >
-              Quitar mi marca
+              Quitar marca
             </button>
-          ) : (
-            <span />
           )}
-
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
-              Cancelar
-            </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
-              {busy ? 'Guardando…' : 'Guardar'}
-            </button>
-          </div>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+            Cancelar
+          </button>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+            {busy ? 'Guardando…' : 'Guardar'}
+          </button>
         </div>
       </form>
     </div>

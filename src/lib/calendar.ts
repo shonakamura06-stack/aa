@@ -183,11 +183,12 @@ export function computeDaySummary(
   const myVote = votesForDay.find((v) => v.user_id === currentUserId) ?? null;
 
   const reasons = votesForDay
-    .filter((v) => v.reason.trim().length > 0)
+    .filter((v) => v.reason.trim().length > 0 || (v.emoji ?? '').trim().length > 0)
     .map((v) => ({
       userId: v.user_id,
       status: v.status,
       reason: v.reason.trim(),
+      emoji: (v.emoji ?? '').trim(),
     }));
 
   const safeMembers = Math.max(1, totalMembers);

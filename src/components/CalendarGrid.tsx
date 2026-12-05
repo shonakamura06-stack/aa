@@ -244,11 +244,12 @@ export function CalendarGrid({
           </button>
         </div>
 
-        <div className="mode-bar" role="group" aria-label="Modo de votación">
+        <div className="mode-bar" role="group" aria-label="Modo de votación" data-tour="mode-bar">
           <button
             type="button"
             className={`mode-btn ${clickMode === 'cycle' ? 'is-active' : ''}`}
             onClick={() => onChangeMode('cycle')}
+            title="Cada clic cambia: Puedo → Tal vez → No → Quitar"
           >
             Alternar
           </button>
@@ -256,6 +257,7 @@ export function CalendarGrid({
             type="button"
             className={`mode-btn ${clickMode === 'available' ? 'is-active' : ''}`}
             onClick={() => onChangeMode('available')}
+            title="Pinta días como Puedo (puedes arrastrar)"
           >
             ✓ Puedo
           </button>
@@ -263,6 +265,7 @@ export function CalendarGrid({
             type="button"
             className={`mode-btn ${clickMode === 'maybe' ? 'is-active' : ''}`}
             onClick={() => onChangeMode('maybe')}
+            title="Pinta días como Tal vez"
           >
             ~ Tal vez
           </button>
@@ -270,6 +273,7 @@ export function CalendarGrid({
             type="button"
             className={`mode-btn ${clickMode === 'unavailable' ? 'is-active' : ''}`}
             onClick={() => onChangeMode('unavailable')}
+            title="Pinta días como No puedo"
           >
             ✕ No
           </button>
@@ -277,6 +281,7 @@ export function CalendarGrid({
             type="button"
             className={`mode-btn ${clickMode === 'inspect' ? 'is-active' : ''}`}
             onClick={() => onChangeMode('inspect')}
+            title="Toca cualquier día para ver motivos y votos sin cambiar tu voto"
           >
             Detalle
           </button>
@@ -304,7 +309,7 @@ export function CalendarGrid({
       )}
 
       {!votingLocked && (
-        <div className="bulk-bar">
+        <div className="bulk-bar" data-tour="bulk-bar">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
             <span className="field-hint">Atajos:</span>
             <button
@@ -348,6 +353,7 @@ export function CalendarGrid({
 
       <div
         className="calendar-grid"
+        data-tour="calendar-grid"
         style={{ touchAction: canDragPaint ? 'none' : 'auto' }}
         onTouchMove={handleTouchMove}
       >
@@ -363,10 +369,15 @@ export function CalendarGrid({
           const availCount = summary?.availableVotes.length ?? 0;
           const maybeCount = summary?.maybeVotes.length ?? 0;
           const unavailCount = summary?.unavailableVotes.length ?? 0;
-          const hasNotes = (summary?.reasons.length ?? 0) > 0;
+          const reasons = summary?.reasons ?? [];
+          const hasNotes = reasons.length > 0;
           const dayNumber = Number(iso.slice(8, 10));
           const weather = weatherByDate?.get(iso);
           const isDragged = dragSet.has(iso) && dragDates.length >= 2;
+          const notesTooltip = reasons
+            .map((r) => `${r.emoji ? `${r.emoji} ` : ''}${r.reason}`.trim())
+            .filter(Boolean)
+            .join(' · ');
 
           const classes = [
             'day-cell',
@@ -387,6 +398,7 @@ export function CalendarGrid({
               data-iso={iso}
               disabled={!selectable}
               className={classes}
+              title={notesTooltip || undefined}
               onPointerDown={() => handlePointerDown(iso, selectable)}
               onPointerEnter={() => handlePointerEnter(iso, selectable)}
               onClick={() => handleCellClick(iso)}
@@ -418,12 +430,38 @@ export function CalendarGrid({
                 )}
               </span>
 
-              {weather && selectable && (
+              {weather && selectable && !hasNotes && (
                 <span
                   className="day-weather"
                   title={`${weather.label} (${weather.minTemp}°/${weather.maxTemp}°)${weatherPlace ? ` · ${weatherPlace}` : ''}`}
                 >
                   {weather.icon} {weather.maxTemp}°
+                </span>
+              )}
+
+              {hasNotes && selectable && (
+                <span className="day-events-wrap">
+                  {reasons.length === 1 ? (
+                    <span className="day-event-chip">
+                      {reasons[0].emoji && (
+                        <span className="day-event-emoji">{reasons[0].emoji}</span>
+                      )}
+                      {reasons[0].reason && (
+                        <span className="day-event-text">{reasons[0].reason}</span>
+                      )}
+                    </span>
+                  ) : (
+                    <span className="day-emoji-row">
+                      {reasons.slice(0, 4).map((r, idx) => (
+                        <span key={`${r.userId}-${idx}`} className="day-emoji-pill">
+                          {r.emoji || '📝'}
+                        </span>
+                      ))}
+                      {reasons.length > 4 && (
+                        <span className="day-emoji-more">+{reasons.length - 4}</span>
+                      )}
+                    </span>
+                  )}
                 </span>
               )}
 
@@ -433,7 +471,6 @@ export function CalendarGrid({
                   {maybeCount > 0 && <span className="day-count-maybe">~{maybeCount}</span>}
                   {unavailCount > 0 && <span className="day-count-no">✕{unavailCount}</span>}
                 </span>
-                {hasNotes && <span className="day-note-dot" title="Tiene nota o motivo" />}
               </span>
             </button>
           );

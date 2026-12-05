@@ -766,6 +766,7 @@ export async function upsertJunteVote(
   status: VoteStatus,
   reason = '',
   timeSlot: TimeSlot = 'full_day',
+  emoji = '',
 ): Promise<JunteVote> {
   const { data, error } = await supabase.rpc('upsert_junte_vote', {
     p_junte_id: junteId,
@@ -773,6 +774,7 @@ export async function upsertJunteVote(
     p_status: status,
     p_reason: reason,
     p_time_slot: timeSlot,
+    p_emoji: emoji,
   });
   if (error) throw error;
   return data as JunteVote;
