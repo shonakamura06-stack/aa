@@ -1,110 +1,135 @@
+/* ==========================================================================
+   Junte · Modern Minimalist Design Tokens (Light & Dark Mode)
+   ========================================================================== */
+
 :root {
-  /* Surfaces — Warm cotton paper & fine stationery */
-  --paper: #F6F3EC;
-  --sheet: #FCFBF8;
-  --linen: #ECE6DA;
-  --linen-hover: #E4DDD0;
+  /* Light mode surfaces */
+  --bg-canvas: #f7f8fa;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --bg-hover: #eef2f6;
+  --bg-subtle: #f8fafc;
 
-  /* Ink — High-contrast editorial typography (WCAG 2.2 AA verified) */
-  --ink: #1B1917;
-  --ink-2: #4E4942;
-  --ink-3: #686158;
-  --ink-inverse: #FAF8F3;
+  /* Ink & typography */
+  --ink-primary: #0f172a;
+  --ink-secondary: #475569;
+  --ink-muted: #64748b;
+  --ink-inverse: #ffffff;
 
-  /* Rules & Hairlines */
-  --rule: #DDD5C7;
-  --rule-strong: #B9AF9D;
-  --rule-ink: #1B1917;
+  /* Borders */
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --border-focus: #2563eb;
 
-  /* Brand Action — Deep Botanical Forest Ink */
-  --brand: #213629;
-  --brand-hover: #17271D;
-  --brand-soft: #E5EFE8;
-  --brand-ink: #1D4A2F;
+  /* Primary & interactive accents */
+  --accent-primary: #111827;
+  --accent-primary-hover: #1f2937;
+  --accent-primary-soft: rgba(17, 24, 39, 0.06);
+  --accent-brand: #2563eb;
+  --accent-brand-hover: #1d4ed8;
+  --accent-brand-soft: rgba(37, 99, 235, 0.1);
 
-  /* Calendar Semantic States */
-  --go-1: #E8F2EA;
-  --go-2: #D4E8D8;
-  --go-3: #B9DBBF;
-  --go-border: #74A380;
-  --go-ink: #1B4B2E;
+  /* Semantic calendar & status tones */
+  --ok-text: #15803d;
+  --ok-bg: #ecfdf3;
+  --ok-bg-mid: #d1fae5;
+  --ok-bg-strong: #a7f3d0;
+  --ok-border: #86efac;
 
-  --block-bg: #F9E5E0;
-  --block-bg-strong: #F4D4CC;
-  --block-border: #D18477;
-  --block-ink: #992B1E;
+  --danger-text: #b91c1c;
+  --danger-bg: #fef2f2;
+  --danger-border: #fecaca;
 
-  --warn-bg: #F6ECD6;
-  --warn-border: #CCA556;
-  --warn-ink: #7A4D0D;
+  --warn-text: #b45309;
+  --warn-bg: #fffbeb;
+  --warn-border: #fde68a;
 
-  --note-bg: #EEF0F2;
-  --note-border: #9CA6AE;
-  --note-ink: #364552;
+  --confirmed-bg: #111827;
+  --confirmed-text: #ffffff;
+  --confirmed-border: #111827;
+  --confirmed-accent: #4ade80;
 
-  --confirmed-bg: #1B1917;
-  --confirmed-accent: #C7983E;
-
-  /* Avatar editorial ink tones */
-  --tone-olive-bg: #DCEAD8;
-  --tone-olive-ink: #244729;
-  --tone-terracotta-bg: #F4DDD6;
-  --tone-terracotta-ink: #7F2D1E;
-  --tone-ochre-bg: #F2E6C8;
-  --tone-ochre-ink: #6D480F;
-  --tone-slate-bg: #DDE4EA;
-  --tone-slate-ink: #273E52;
-  --tone-plum-bg: #E9DFE8;
-  --tone-plum-ink: #4E2C4B;
-  --tone-pine-bg: #D6E7E3;
-  --tone-pine-ink: #1A4640;
+  /* Brand mark SVG fills */
+  --bm-bg: #111827;
+  --bm-fg: #f8fafc;
+  --bm-muted: #334155;
 
   /* Typography */
-  --font-serif: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
-  --font-sans: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-  /* Fluid Editorial Scale */
-  --text-display: clamp(1.9rem, 3.2vw, 2.75rem);
-  --text-h1: clamp(1.5rem, 2.4vw, 2.05rem);
-  --text-h2: clamp(1.15rem, 1.6vw, 1.38rem);
-  --text-h3: 1rem;
-  --text-body: 0.95rem;
-  --text-sm: 0.85rem;
-  --text-xs: 0.75rem;
+  /* Geometry & shadows */
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-full: 999px;
 
-  /* Spacing Scale */
-  --s-1: 4px;
-  --s-2: 8px;
-  --s-3: 12px;
-  --s-4: 16px;
-  --s-5: 24px;
-  --s-6: 32px;
-  --s-7: 48px;
-  --s-8: 64px;
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 24px 56px rgba(15, 23, 42, 0.14);
 
-  /* Geometry — Restraint & Coherence */
-  --radius-xs: 2px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  --backdrop: rgba(15, 23, 42, 0.48);
+  --skeleton-base: #e9eef4;
+  --skeleton-shine: #f4f7fa;
 
-  /* Elevation — Paper contrast first, subtle shadow only on overlays */
-  --shadow-sheet: 0 1px 0 rgba(27, 25, 23, 0.04);
-  --shadow-popover: 0 14px 36px rgba(27, 25, 23, 0.11), 0 2px 6px rgba(27, 25, 23, 0.05);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-fast: 140ms;
+  --t-med: 220ms;
+}
 
-  /* Motion — Crisp, GPU-only */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 130ms;
-  --dur-med: 200ms;
+html[data-theme='dark'] {
+  --bg-canvas: #0b0d12;
+  --bg-surface: #12151c;
+  --bg-elevated: #1a1f29;
+  --bg-hover: #212836;
+  --bg-subtle: #151922;
 
-  /* Layout */
-  --max-width: 1240px;
-  --header-height: 60px;
+  --ink-primary: #f8fafc;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #94a3b8;
+  --ink-inverse: #0b0d12;
 
-  /* Z-index layers */
-  --z-header: 20;
-  --z-sticky: 30;
-  --z-modal: 50;
-  --z-toast: 70;
+  --border-subtle: #242b38;
+  --border-strong: #364152;
+  --border-focus: #60a5fa;
+
+  --accent-primary: #f8fafc;
+  --accent-primary-hover: #e2e8f0;
+  --accent-primary-soft: rgba(248, 250, 252, 0.08);
+  --accent-brand: #60a5fa;
+  --accent-brand-hover: #93c5fd;
+  --accent-brand-soft: rgba(96, 165, 250, 0.14);
+
+  --ok-text: #4ade80;
+  --ok-bg: rgba(34, 197, 94, 0.12);
+  --ok-bg-mid: rgba(34, 197, 94, 0.2);
+  --ok-bg-strong: rgba(34, 197, 94, 0.3);
+  --ok-border: rgba(74, 222, 128, 0.36);
+
+  --danger-text: #f87171;
+  --danger-bg: rgba(239, 68, 68, 0.13);
+  --danger-border: rgba(248, 113, 113, 0.34);
+
+  --warn-text: #fbbf24;
+  --warn-bg: rgba(245, 158, 11, 0.14);
+  --warn-border: rgba(251, 191, 36, 0.34);
+
+  --confirmed-bg: #2563eb;
+  --confirmed-text: #ffffff;
+  --confirmed-border: #3b82f6;
+  --confirmed-accent: #bbf7d0;
+
+  --bm-bg: #f8fafc;
+  --bm-fg: #0f172a;
+  --bm-muted: #cbd5e1;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 28px 64px rgba(0, 0, 0, 0.6);
+
+  --backdrop: rgba(0, 0, 0, 0.68);
+  --skeleton-base: #191f2a;
+  --skeleton-shine: #232b3a;
 }

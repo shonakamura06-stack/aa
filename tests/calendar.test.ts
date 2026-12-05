@@ -15,6 +15,7 @@ const BASE_JUNTE: Junte = {
   time_hint: '19:30',
   location_hint: '',
   invite_code: 'aaaaaaaaaaaaaaaaaaaaaaaa',
+  allow_member_share_invite: true,
   date_range_start: '2026-12-04',
   date_range_end: '2026-12-31',
   allowed_weekdays: [0, 1, 2, 3, 4, 5, 6],

@@ -1,4 +1,5 @@
 import type { RealtimeChannel, Session } from '@supabase/supabase-js';
+import { getSiteOrigin } from './security';
 import { supabase } from './supabase';
 import type {
   AvatarTone,
@@ -12,8 +13,12 @@ import type {
   JuntePreview,
   JunteVote,
   Profile,
+  SupportCategory,
   VoteStatus,
 } from '../types';
+
+const JUNTE_PUBLIC_COLUMNS =
+  'id, owner_id, title, description, time_hint, location_hint, allow_member_share_invite, date_range_start, date_range_end, allowed_weekdays, red_on_any_unavailable, require_reason_on_unavailable, allow_double_click_reason, voting_locked, confirmed_date, confirmed_time, created_at, updated_at';
 
 export interface CreateJunteInput {
   title: string;
@@ -41,6 +46,7 @@ export interface UpdateJunteSettingsInput {
   require_reason_on_unavailable: boolean;
   allow_double_click_reason: boolean;
   voting_locked: boolean;
+  allow_member_share_invite: boolean;
 }
 
 export interface JunteWorkspaceData {
@@ -58,7 +64,11 @@ export async function getCurrentSession(): Promise<Session | null> {
   return data.session;
 }
 
-export async function signUpWithEmail(email: string, password: string, displayName: string): Promise<Session | null> {
+export async function signUpWithEmail(
+  email: string,
+  password: string,
+  displayName: string,
+): Promise<Session | null> {
   const { data, error } = await supabase.auth.signUp({
     email: email.trim().toLowerCase(),
     password,
@@ -87,7 +97,7 @@ export async function signOut(): Promise<void> {
 }
 
 export async function sendPasswordResetEmail(email: string): Promise<void> {
-  const redirectTo = `${window.location.origin}/`;
+  const redirectTo = `${getSiteOrigin()}/`;
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
     redirectTo,
   });
@@ -99,12 +109,16 @@ export async function updateMyPassword(newPassword: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function sendMagicLink(email: string, displayName?: string, redirectPath = '/'): Promise<void> {
+export async function sendMagicLink(
+  email: string,
+  displayName?: string,
+  redirectPath = '/',
+): Promise<void> {
   const safePath = redirectPath.startsWith('/') ? redirectPath : '/';
   const { error } = await supabase.auth.signInWithOtp({
     email: email.trim().toLowerCase(),
     options: {
-      emailRedirectTo: `${window.location.origin}${safePath}`,
+      emailRedirectTo: `${getSiteOrigin()}${safePath}`,
       data: displayName && displayName.trim().length >= 2 ? { display_name: displayName.trim() } : undefined,
     },
   });
@@ -140,8 +154,14 @@ export async function exportMyData(userId: string): Promise<Record<string, unkno
   const [profileRes, membershipsRes, votesRes, checksRes] = await Promise.all([
     supabase.from('junte_profiles').select('*').eq('id', userId).maybeSingle(),
     supabase.from('junte_members').select('junte_id, role, joined_at').eq('user_id', userId),
-    supabase.from('junte_votes').select('junte_id, vote_date, status, reason, created_at, updated_at').eq('user_id', userId),
-    supabase.from('junte_bring_checks').select('junte_id, item_id, checked_at').eq('user_id', userId),
+    supabase
+      .from('junte_votes')
+      .select('junte_id, vote_date, status, reason, created_at, updated_at')
+      .eq('user_id', userId),
+    supabase
+      .from('junte_bring_checks')
+      .select('junte_id, item_id, checked_at')
+      .eq('user_id', userId),
   ]);
 
   if (profileRes.error) throw profileRes.error;
@@ -154,14 +174,16 @@ export async function exportMyData(userId: string): Promise<Record<string, unkno
     junteIds.length > 0
       ? await supabase
           .from('juntes')
-          .select('id, title, description, time_hint, location_hint, date_range_start, date_range_end, confirmed_date, confirmed_time, created_at')
+          .select(
+            'id, title, description, time_hint, location_hint, date_range_start, date_range_end, confirmed_date, confirmed_time, created_at',
+          )
           .in('id', junteIds)
       : { data: [], error: null };
   if (jErr) throw jErr;
 
   return {
     exported_at: new Date().toISOString(),
-    service: 'Junte · Agenda de grupo',
+    service: 'Junte · Calendario grupal (Sho Nakamura)',
     profile: profileRes.data,
     memberships: membershipsRes.data ?? [],
     juntes: juntesData ?? [],
@@ -173,54 +195,33 @@ export async function exportMyData(userId: string): Promise<Record<string, unkno
 export async function deleteMyAccount(): Promise<void> {
   const { error } = await supabase.rpc('delete_my_account');
   if (error) throw error;
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
 }
 
-export async function fetchMyJuntes(userId: string): Promise<JunteListItem[]> {
-  const { data: memberships, error: memError } = await supabase
-    .from('junte_members')
-    .select('junte_id, role')
-    .eq('user_id', userId);
-
-  if (memError) throw memError;
-  if (!memberships || memberships.length === 0) return [];
-
-  const roleByJunte = new Map<string, 'owner' | 'member'>();
-  const ids = memberships.map((m) => {
-    roleByJunte.set(m.junte_id, m.role as 'owner' | 'member');
-    return m.junte_id;
+export async function submitSupportMessage(input: {
+  category: SupportCategory;
+  name: string;
+  replyContact?: string;
+  subject: string;
+  message: string;
+  pagePath?: string;
+}): Promise<{ ok: boolean; id: string }> {
+  const { data, error } = await supabase.rpc('submit_support_message', {
+    p_category: input.category,
+    p_name: input.name,
+    p_reply_contact: input.replyContact ?? '',
+    p_subject: input.subject,
+    p_message: input.message,
+    p_page_path: input.pagePath ?? (typeof window !== 'undefined' ? window.location.pathname : '/'),
   });
+  if (error) throw error;
+  return data as { ok: boolean; id: string };
+}
 
-  const [{ data: juntes, error: jErr }, { data: allMembers, error: mErr }] = await Promise.all([
-    supabase.from('juntes').select('*').in('id', ids).order('updated_at', { ascending: false }),
-    supabase.from('junte_members').select('junte_id, user_id, role').in('junte_id', ids),
-  ]);
-
-  if (jErr) throw jErr;
-  if (mErr) throw mErr;
-
-  const ownerIds = [...new Set((juntes ?? []).map((j) => j.owner_id))];
-  const { data: profiles } =
-    ownerIds.length > 0
-      ? await supabase.from('junte_profiles').select('id, display_name').in('id', ownerIds)
-      : { data: [] };
-
-  const ownerNameMap = new Map<string, string>();
-  for (const p of profiles ?? []) {
-    ownerNameMap.set(p.id, p.display_name);
-  }
-
-  const countMap = new Map<string, number>();
-  for (const m of allMembers ?? []) {
-    countMap.set(m.junte_id, (countMap.get(m.junte_id) ?? 0) + 1);
-  }
-
-  return (juntes ?? []).map((j) => ({
-    ...(j as Junte),
-    member_count: countMap.get(j.id) ?? 1,
-    my_role: roleByJunte.get(j.id) ?? (j.owner_id === userId ? 'owner' : 'member'),
-    owner_name: ownerNameMap.get(j.owner_id) ?? 'Organizador',
-  }));
+export async function fetchMyJuntes(): Promise<JunteListItem[]> {
+  const { data, error } = await supabase.rpc('list_my_juntes_summary');
+  if (error) throw error;
+  return (Array.isArray(data) ? data : []) as JunteListItem[];
 }
 
 export async function createJunte(input: CreateJunteInput): Promise<Junte> {
@@ -266,35 +267,34 @@ export async function joinJunteByCode(code: string): Promise<string> {
 }
 
 export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspaceData> {
-  const [junteRes, membersRes, votesRes, activityRes, bringItemsRes, bringChecksRes] = await Promise.all([
-    supabase.from('juntes').select('*').eq('id', junteId).single(),
-    supabase
-      .from('junte_members')
-      .select('junte_id, user_id, role, joined_at, profile:junte_profiles(id, display_name, avatar_tone)')
-      .eq('junte_id', junteId)
-      .order('joined_at', { ascending: true }),
-    supabase
-      .from('junte_votes')
-      .select('*')
-      .eq('junte_id', junteId)
-      .order('vote_date', { ascending: true }),
-    supabase
-      .from('junte_activity')
-      .select('*')
-      .eq('junte_id', junteId)
-      .order('created_at', { ascending: false })
-      .limit(35),
-    supabase
-      .from('junte_bring_items')
-      .select('*')
-      .eq('junte_id', junteId)
-      .order('sort_order', { ascending: true })
-      .order('created_at', { ascending: true }),
-    supabase
-      .from('junte_bring_checks')
-      .select('*')
-      .eq('junte_id', junteId),
-  ]);
+  const [junteRes, inviteCodeRes, membersRes, votesRes, activityRes, bringItemsRes, bringChecksRes] =
+    await Promise.all([
+      supabase.from('juntes').select(JUNTE_PUBLIC_COLUMNS).eq('id', junteId).single(),
+      supabase.rpc('get_junte_invite_code', { p_junte_id: junteId }),
+      supabase
+        .from('junte_members')
+        .select('junte_id, user_id, role, joined_at, profile:junte_profiles(id, display_name, avatar_tone)')
+        .eq('junte_id', junteId)
+        .order('joined_at', { ascending: true }),
+      supabase
+        .from('junte_votes')
+        .select('*')
+        .eq('junte_id', junteId)
+        .order('vote_date', { ascending: true }),
+      supabase
+        .from('junte_activity')
+        .select('*')
+        .eq('junte_id', junteId)
+        .order('created_at', { ascending: false })
+        .limit(35),
+      supabase
+        .from('junte_bring_items')
+        .select('*')
+        .eq('junte_id', junteId)
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: true }),
+      supabase.from('junte_bring_checks').select('*').eq('junte_id', junteId),
+    ]);
 
   if (junteRes.error) throw junteRes.error;
   if (membersRes.error) throw membersRes.error;
@@ -318,8 +318,13 @@ export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspa
     };
   });
 
+  const junteWithCode: Junte = {
+    ...(junteRes.data as Omit<Junte, 'invite_code'>),
+    invite_code: inviteCodeRes.error ? null : ((inviteCodeRes.data as string | null) ?? null),
+  };
+
   return {
-    junte: junteRes.data as Junte,
+    junte: junteWithCode,
     members: normalizedMembers,
     votes: (votesRes.data ?? []) as JunteVote[],
     activity: (activityRes.data ?? []) as JunteActivity[],
@@ -416,6 +421,7 @@ export async function updateJunteSettings(
     p_require_reason_on_unavailable: input.require_reason_on_unavailable,
     p_allow_double_click_reason: input.allow_double_click_reason,
     p_voting_locked: input.voting_locked,
+    p_allow_member_share_invite: input.allow_member_share_invite,
   });
   if (error) throw error;
   return data as Junte;

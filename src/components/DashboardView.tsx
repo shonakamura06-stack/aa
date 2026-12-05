@@ -1,220 +1,207 @@
-import { useState, type FormEvent } from 'react';
-import { ArrowRight, CalendarCheck2, Link2, Plus, Users } from 'lucide-react';
-import { formatFullDateEs, formatShortDateEs } from '../lib/calendar';
-import { extractInviteCode } from '../lib/security';
+import { useState } from 'react';
+import { formatShortDate } from '../lib/calendar';
+import { buildInviteUrl, extractInviteCode } from '../lib/security';
 import type { JunteListItem } from '../types';
 
 interface DashboardViewProps {
   userName: string;
   juntes: JunteListItem[];
   loading: boolean;
-  onOpenCreate: () => void;
   onOpenJunte: (junteId: string) => void;
-  onOpenInviteCode: (code: string) => void;
+  onCreateNew: () => void;
+  onJoinByCode: (code: string) => void;
+  onToast: (msg: string, tone?: 'default' | 'ok' | 'danger') => void;
 }
 
 export function DashboardView({
   userName,
   juntes,
   loading,
-  onOpenCreate,
   onOpenJunte,
-  onOpenInviteCode,
+  onCreateNew,
+  onJoinByCode,
+  onToast,
 }: DashboardViewProps) {
-  const [showJoinBar, setShowJoinBar] = useState(false);
-  const [joinInput, setJoinInput] = useState('');
+  const [inviteInput, setInviteInput] = useState('');
   const [joinError, setJoinError] = useState<string | null>(null);
 
-  const openJuntes = juntes.filter((j) => !j.confirmed_date);
-  const confirmedJuntes = juntes.filter((j) => Boolean(j.confirmed_date));
-
-  const handleJoinSubmit = (e: FormEvent) => {
+  function handleJoinSubmit(e: React.FormEvent) {
     e.preventDefault();
     setJoinError(null);
-    const code = extractInviteCode(joinInput);
+    const code = extractInviteCode(inviteInput);
     if (!code) {
-      setJoinError('No reconocemos ese enlace. Pega la URL completa o el código de 24 caracteres.');
+      setJoinError('Pega un enlace de invitación válido de Junte o el código de 24 caracteres.');
       return;
     }
-    setJoinInput('');
-    setShowJoinBar(false);
-    onOpenInviteCode(code);
-  };
+    setInviteInput('');
+    onJoinByCode(code);
+  }
+
+  async function handleQuickCopy(e: React.MouseEvent, code: string) {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(buildInviteUrl(code));
+      onToast('Enlace de invitación copiado', 'ok');
+    } catch {
+      onToast('No se pudo copiar el enlace', 'danger');
+    }
+  }
 
   return (
-    <main className="page-wrap">
+    <main className="page-shell">
       <header className="dash-header">
         <div>
-          <div className="eyebrow">Tu agenda compartida</div>
-          <h1 className="dash-title">Hola, {userName}</h1>
+          <h1 className="dash-title">Tus juntes</h1>
+          <p className="dash-sub">
+            Hola, {userName}. Abre un calendario o crea uno nuevo (atajo <kbd>N</kbd>).
+          </p>
         </div>
-        <div className="dash-actions">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
-              setShowJoinBar((v) => !v);
-              setJoinError(null);
-            }}
-          >
-            <Link2 size={15} />
-            Unirme con enlace
-          </button>
-          <button type="button" className="btn btn-primary" onClick={onOpenCreate}>
-            <Plus size={16} />
-            Nuevo junte
-          </button>
-        </div>
+
+        <button type="button" className="btn btn-primary" onClick={onCreateNew}>
+          + Nuevo junte
+        </button>
       </header>
 
-      {showJoinBar && (
-        <form className="join-strip" onSubmit={handleJoinSubmit}>
-          <input
-            className="input join-strip-input"
-            type="text"
-            autoFocus
-            placeholder="Pega aquí el enlace o código privado que te pasó un amigo..."
-            value={joinInput}
-            onChange={(e) => setJoinInput(e.target.value)}
-            aria-label="Enlace o código de invitación"
-          />
-          <button type="submit" className="btn btn-primary btn-sm">
-            Abrir invitación
-          </button>
-          {joinError && (
-            <div style={{ width: '100%', fontSize: 'var(--text-xs)', color: 'var(--block-ink)' }}>
-              {joinError}
-            </div>
-          )}
-        </form>
+      <form className="join-strip" onSubmit={handleJoinSubmit}>
+        <input
+          className="input"
+          type="text"
+          value={inviteInput}
+          onChange={(e) => {
+            setInviteInput(e.target.value);
+            setJoinError(null);
+          }}
+          placeholder="¿Tienes un enlace o código de invitación? Pégalo aquí"
+          aria-label="Enlace o código de invitación"
+        />
+        <button type="submit" className="btn btn-secondary btn-sm">
+          Unirme
+        </button>
+      </form>
+
+      {joinError && (
+        <div className="alert alert-danger" style={{ marginBottom: 20 }}>
+          {joinError}
+        </div>
       )}
 
       {loading ? (
-        <div className="loading-center">
-          <div className="spinner" />
-          <span>Cargando tus juntes...</span>
+        <div className="junte-grid" aria-busy="true" aria-label="Cargando tus juntes">
+          {[1, 2, 3].map((idx) => (
+            <div key={idx} className="skeleton-card">
+              <div className="skeleton" style={{ height: 22, width: '68%' }} />
+              <div className="skeleton" style={{ height: 14, width: '48%' }} />
+              <div className="skeleton" style={{ height: 8, width: '100%', marginTop: 8 }} />
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 10 }}>
+                <div className="skeleton" style={{ height: 32, width: 96 }} />
+                <div className="skeleton" style={{ height: 32, width: 84 }} />
+              </div>
+            </div>
+          ))}
         </div>
       ) : juntes.length === 0 ? (
-        <section className="empty-agenda">
-          <div>
-            <div className="eyebrow">Agenda vacía</div>
-            <h2 className="font-serif" style={{ fontSize: '1.45rem', fontWeight: 500, marginTop: 6 }}>
-              Todavía no tienes ningún junte activo.
-            </h2>
-            <p style={{ marginTop: 8, color: 'var(--ink-2)', maxWidth: '52ch', fontSize: 'var(--text-sm)' }}>
-              Crea tu primer junte con nombre y descripción, compártelo con tus amigos y acuerden el
-              mejor día en el calendario en vivo.
-            </p>
-          </div>
-          <button type="button" className="btn btn-primary" onClick={onOpenCreate}>
-            <Plus size={16} />
-            Crear primer junte
+        <section className="empty-state">
+          <h3>Todavía no tienes calendarios</h3>
+          <p>
+            Crea tu primer junte para coordinar fechas con tu grupo, o pega arriba un enlace que te
+            hayan compartido.
+          </p>
+          <button type="button" className="btn btn-primary" onClick={onCreateNew}>
+            Crear mi primer junte
           </button>
         </section>
       ) : (
-        <>
-          {openJuntes.length > 0 && (
-            <section className="agenda-section" aria-label="Juntes por acordar fecha">
-              <div className="agenda-section-head">
-                <h2 className="eyebrow">Por acordar día ({openJuntes.length})</h2>
-              </div>
+        <section className="junte-grid" aria-label="Lista de tus juntes">
+          {juntes.map((j) => {
+            const total = Math.max(j.member_count, 1);
+            const voted = Math.min(j.voted_member_count, total);
+            const pct = Math.round((voted / total) * 100);
+            const allVoted = voted >= total;
 
-              <div className="agenda-list">
-                {openJuntes.map((j) => (
+            return (
+              <article key={j.id} className="junte-card">
+                <div className="junte-card-top">
+                  <h2
+                    className="junte-card-title"
+                    onClick={() => onOpenJunte(j.id)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onOpenJunte(j.id);
+                      }
+                    }}
+                  >
+                    {j.title}
+                  </h2>
+
+                  {j.confirmed_date ? (
+                    <span className="badge badge-ok">
+                      ✓ {formatShortDate(j.confirmed_date)}
+                    </span>
+                  ) : j.voting_locked ? (
+                    <span className="badge badge-warn">Cerrado</span>
+                  ) : (
+                    <span className="badge">{j.my_role === 'owner' ? 'Organizas' : 'Miembro'}</span>
+                  )}
+                </div>
+
+                <div className="junte-card-meta tabular-nums">
+                  <span>
+                    {formatShortDate(j.date_range_start)} — {formatShortDate(j.date_range_end)}
+                  </span>
+                  {j.location_hint && <span>· {j.location_hint}</span>}
+                </div>
+
+                <div className="progress-block">
+                  <div className="progress-row">
+                    <span>
+                      {voted}/{total} {total === 1 ? 'votó' : 'votaron'}
+                    </span>
+                    {!j.confirmed_date && j.top_date ? (
+                      <span className="badge badge-brand">
+                        Lidera {formatShortDate(j.top_date)} ({j.top_date_available} ✓)
+                      </span>
+                    ) : j.confirmed_date ? (
+                      <span style={{ color: 'var(--ok-text)', fontWeight: 500 }}>Fecha definida</span>
+                    ) : (
+                      <span style={{ color: 'var(--ink-muted)' }}>Sin votos aún</span>
+                    )}
+                  </div>
+                  <div className="progress-track">
+                    <div
+                      className={`progress-fill ${allVoted ? 'is-complete' : ''}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="junte-card-actions">
+                  {j.invite_code ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={(e) => handleQuickCopy(e, j.invite_code!)}
+                    >
+                      Copiar enlace
+                    </button>
+                  ) : (
+                    <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>Enlace privado</span>
+                  )}
+
                   <button
-                    key={j.id}
                     type="button"
-                    className="agenda-row"
+                    className="btn btn-secondary btn-sm"
                     onClick={() => onOpenJunte(j.id)}
                   >
-                    <div>
-                      <div className="agenda-row-title">{j.title}</div>
-                      {j.description && <p className="agenda-row-desc">{j.description}</p>}
-                      <div className="agenda-row-meta">
-                        <span>Organiza {j.owner_name}</span>
-                        <span>
-                          {formatShortDateEs(j.date_range_start)} — {formatShortDateEs(j.date_range_end)}
-                        </span>
-                        {j.time_hint && <span>{j.time_hint}</span>}
-                        {j.location_hint && <span>{j.location_hint}</span>}
-                      </div>
-                    </div>
-
-                    <div className="agenda-row-status">
-                      <span className={`stamp ${j.voting_locked ? 'stamp-warn' : 'stamp-go'}`}>
-                        {j.voting_locked ? 'Cerrado' : 'Abierto'}
-                      </span>
-                      <span
-                        className="font-mono"
-                        style={{
-                          fontSize: '0.74rem',
-                          color: 'var(--ink-3)',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                        }}
-                      >
-                        <Users size={12} />
-                        {j.member_count} {j.member_count === 1 ? 'persona' : 'personas'}
-                      </span>
-                    </div>
-
-                    <span className="btn btn-secondary btn-sm" aria-hidden="true">
-                      Acordar día
-                      <ArrowRight size={14} />
-                    </span>
+                    Abrir →
                   </button>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {confirmedJuntes.length > 0 && (
-            <section className="agenda-section" aria-label="Juntes con fecha confirmada">
-              <div className="agenda-section-head">
-                <h2 className="eyebrow">Fecha confirmada ({confirmedJuntes.length})</h2>
-              </div>
-
-              <div className="agenda-list">
-                {confirmedJuntes.map((j) => (
-                  <button
-                    key={j.id}
-                    type="button"
-                    className="agenda-row"
-                    onClick={() => onOpenJunte(j.id)}
-                  >
-                    <div>
-                      <div className="agenda-row-title">{j.title}</div>
-                      {j.description && <p className="agenda-row-desc">{j.description}</p>}
-                      <div className="agenda-row-meta">
-                        <span style={{ color: 'var(--ink)', fontWeight: 500 }}>
-                          {j.confirmed_date ? formatFullDateEs(j.confirmed_date) : ''}
-                          {j.confirmed_time || j.time_hint ? ` · ${j.confirmed_time || j.time_hint}` : ''}
-                        </span>
-                        {j.location_hint && <span>{j.location_hint}</span>}
-                      </div>
-                    </div>
-
-                    <div className="agenda-row-status">
-                      <span className="stamp stamp-confirmed">
-                        <CalendarCheck2 size={11} />
-                        Confirmado
-                      </span>
-                      <span className="font-mono" style={{ fontSize: '0.74rem', color: 'var(--ink-3)' }}>
-                        {j.member_count} {j.member_count === 1 ? 'persona' : 'personas'}
-                      </span>
-                    </div>
-
-                    <span className="btn btn-ghost btn-sm" aria-hidden="true">
-                      Abrir
-                      <ArrowRight size={14} />
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-        </>
+                </div>
+              </article>
+            );
+          })}
+        </section>
       )}
     </main>
   );

@@ -1,69 +1,67 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { X } from 'lucide-react';
-import { formatFullDateEs } from '../lib/calendar';
+import { useState } from 'react';
+import { formatLongDate } from '../lib/calendar';
 import type { VoteStatus } from '../types';
 
 interface ReasonModalProps {
-  isoDate: string;
+  dateISO: string;
   initialStatus: VoteStatus;
   initialReason: string;
   requireReasonOnUnavailable: boolean;
-  onClose: () => void;
   onSave: (status: VoteStatus, reason: string) => Promise<void>;
+  onRemove?: () => Promise<void>;
+  onClose: () => void;
 }
 
-const SUGGESTED_REASONS = [
-  'Tenemos nuestra graduación',
-  'Examen o entrega importante',
-  'Viaje fuera de la ciudad',
-  'Compromiso familiar',
-  'Turno de trabajo',
-];
-
 export function ReasonModal({
-  isoDate,
+  dateISO,
   initialStatus,
   initialReason,
   requireReasonOnUnavailable,
-  onClose,
   onSave,
+  onRemove,
+  onClose,
 }: ReasonModalProps) {
   const [status, setStatus] = useState<VoteStatus>(initialStatus);
   const [reason, setReason] = useState(initialReason);
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
-
-  const handleSubmit = async (e: FormEvent) => {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     const trimmed = reason.trim();
 
-    if (status === 'note' && trimmed.length < 2) {
-      setError('Escribe un breve aviso o motivo para el grupo.');
+    if (status === 'note' && !trimmed) {
+      setError('Escribe una nota breve para guardarla.');
       return;
     }
-    if (status === 'unavailable' && requireReasonOnUnavailable && trimmed.length < 2) {
-      setError('El organizador configuró que debes escribir el motivo cuando no puedes ese día.');
+    if (status === 'unavailable' && requireReasonOnUnavailable && !trimmed) {
+      setError('El organizador pidió escribir un motivo cuando marcas “No puedo”.');
       return;
     }
 
-    setSaving(true);
+    setBusy(true);
     try {
       await onSave(status, trimmed);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo guardar el motivo.');
-      setSaving(false);
+      setError(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
     }
-  };
+  }
+
+  async function handleRemove() {
+    if (!onRemove) return;
+    setBusy(true);
+    try {
+      await onRemove();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo quitar el voto.');
+      setBusy(false);
+    }
+  }
 
   return (
     <div
@@ -75,100 +73,99 @@ export function ReasonModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-sheet modal-sheet-sm">
-        <div className="modal-head">
+      <form className="modal-sheet modal-sheet-sm" onSubmit={handleSubmit}>
+        <div className="modal-header">
           <div>
-            <div className="eyebrow">Anotación del día</div>
-            <h2 id="reason-modal-title" className="modal-title">
-              {formatFullDateEs(isoDate)}
+            <p className="section-kicker">Disponibilidad y motivo</p>
+            <h2 id="reason-modal-title" className="modal-title" style={{ textTransform: 'capitalize' }}>
+              {formatLongDate(dateISO)}
             </h2>
           </div>
-          <button type="button" className="btn-icon" onClick={onClose} aria-label="Cerrar">
-            <X size={18} />
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon btn-sm"
+            onClick={onClose}
+            aria-label="Cerrar"
+          >
+            ✕
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'contents' }}>
-          <div className="modal-body">
-            {error && (
-              <div className="alert-bar" role="alert">
-                <span>{error}</span>
-              </div>
-            )}
-
-            <div className="field">
-              <span className="field-label">¿Cómo marcar este día?</span>
-              <div className="reason-status-grid">
-                <button
-                  type="button"
-                  className={`btn btn-sm btn-block ${status === 'unavailable' ? 'is-active' : ''}`}
-                  onClick={() => setStatus('unavailable')}
-                >
-                  No puedo
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-sm btn-secondary ${status === 'note' ? 'btn-primary' : ''}`}
-                  onClick={() => setStatus('note')}
-                >
-                  Solo aviso
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-sm btn-go ${status === 'available' ? 'is-active' : ''}`}
-                  onClick={() => setStatus('available')}
-                >
-                  Puedo + nota
-                </button>
-              </div>
-            </div>
-
-            <div className="field">
-              <label className="field-label" htmlFor="reason-text">
-                Asunto o motivo para el grupo
-                <span className="field-hint">{reason.length}/280</span>
-              </label>
-              <textarea
-                id="reason-text"
-                className="textarea"
-                autoFocus
-                maxLength={280}
-                rows={3}
-                placeholder="Ej. Tenemos nuestra graduación ese día, mejor pasar al sábado..."
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </div>
-
-            <div>
-              <div className="eyebrow" style={{ marginBottom: 6 }}>
-                Motivos frecuentes
-              </div>
-              <div className="quick-chips">
-                {SUGGESTED_REASONS.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    className="quick-chip"
-                    onClick={() => setReason(chip)}
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-            </div>
+        <div className="modal-body">
+          <div className="auth-tabs">
+            <button
+              type="button"
+              className={`auth-tab ${status === 'available' ? 'is-active' : ''}`}
+              onClick={() => setStatus('available')}
+            >
+              ✓ Puedo
+            </button>
+            <button
+              type="button"
+              className={`auth-tab ${status === 'unavailable' ? 'is-active' : ''}`}
+              onClick={() => setStatus('unavailable')}
+            >
+              ✕ No puedo
+            </button>
+            <button
+              type="button"
+              className={`auth-tab ${status === 'note' ? 'is-active' : ''}`}
+              onClick={() => setStatus('note')}
+            >
+              Nota
+            </button>
           </div>
 
-          <div className="modal-foot">
-            <button type="button" className="btn btn-ghost" onClick={onClose} disabled={saving}>
+          <label className="field">
+            <span className="field-label">
+              {status === 'unavailable'
+                ? 'Motivo'
+                : status === 'note'
+                  ? 'Nota para el grupo'
+                  : 'Comentario opcional'}
+              <span className="field-hint">{reason.length}/220</span>
+            </span>
+            <textarea
+              className="textarea"
+              maxLength={220}
+              autoFocus
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder={
+                status === 'unavailable'
+                  ? 'Ej. Viaje de trabajo o turno de noche'
+                  : 'Ej. Llego a partir de las 20:30'
+              }
+            />
+          </label>
+
+          {error && <div className="alert alert-danger">{error}</div>}
+        </div>
+
+        <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
+          {onRemove ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={busy}
+              onClick={handleRemove}
+            >
+              Quitar mi marca
+            </button>
+          ) : (
+            <span />
+          )}
+
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
               Cancelar
             </button>
-            <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? 'Guardando...' : 'Guardar en calendario'}
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+              {busy ? 'Guardando…' : 'Guardar'}
             </button>
           </div>
-        </form>
-      </div>
+        </div>
+      </form>
     </div>
   );
 }

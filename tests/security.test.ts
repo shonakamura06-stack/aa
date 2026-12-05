@@ -19,6 +19,7 @@ const SAMPLE_JUNTE: Junte = {
   time_hint: '20:00',
   location_hint: 'Quinta Norte',
   invite_code: '0123456789abcdef01234567',
+  allow_member_share_invite: true,
   date_range_start: '2026-12-04',
   date_range_end: '2027-01-15',
   allowed_weekdays: [0, 1, 2, 3, 4, 5, 6],

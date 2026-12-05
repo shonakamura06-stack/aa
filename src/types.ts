@@ -15,7 +15,8 @@ export interface Junte {
   description: string;
   time_hint: string;
   location_hint: string;
-  invite_code: string;
+  invite_code: string | null;
+  allow_member_share_invite: boolean;
   date_range_start: string; // YYYY-MM-DD
   date_range_end: string;   // YYYY-MM-DD
   allowed_weekdays: number[]; // 0=Dom .. 6=Sab
@@ -115,9 +116,15 @@ export interface JuntePreview {
 
 export interface JunteListItem extends Junte {
   member_count: number;
+  voted_member_count: number;
+  top_date: string | null;
+  top_date_available: number;
+  top_date_unavailable: number;
   my_role: 'owner' | 'member';
   owner_name: string;
 }
+
+export type SupportCategory = 'soporte' | 'arco' | 'bug' | 'sugerencia';
 
 export type DayVisualState =
   | 'disabled'

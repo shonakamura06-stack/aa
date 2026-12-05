@@ -1,36 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft,
-  Award,
-  CalendarCheck2,
-  CalendarDays,
-  Check,
-  Clock,
-  Copy,
-  Download,
-  Image as ImageIcon,
-  ListChecks,
-  Lock,
-  LogOut,
-  MapPin,
-  MessageSquareText,
-  Send,
-  Settings,
-  UserMinus,
-  Users,
-  X,
-} from 'lucide-react';
-import {
-  computeBestDays,
   computeDaySummary,
-  formatFullDateEs,
-  formatRelativeTimeEs,
-  formatShortDateEs,
-  getRangeMonths,
-  getTodayISO,
-  isDateSelectable,
-  parseISODate,
+  enumerateSelectableDates,
+  formatLongDate,
+  formatRelativeTime,
+  formatShortDate,
+  parseDateParts,
+  rankBestDates,
+  shiftMonth,
+  todayISODate,
 } from '../lib/calendar';
+import {
+  fetchJunteWorkspace,
+  kickJunteMember,
+  leaveJunte,
+  removeJunteVote,
+  setConfirmedDate,
+  subscribeToJunteRealtime,
+  upsertJunteVote,
+  type JunteWorkspaceData,
+} from '../lib/api';
 import {
   buildIcsCalendarFile,
   buildInviteUrl,
@@ -38,516 +27,434 @@ import {
   friendlyErrorMessage,
   isAccessLostError,
 } from '../lib/security';
-import {
-  addBringItem,
-  deleteBringItem,
-  deleteJunte,
-  fetchJunteWorkspace,
-  kickJunteMember,
-  leaveJunte,
-  removeJunteVote,
-  rotateInviteCode,
-  setConfirmedDate,
-  subscribeToJunteRealtime,
-  toggleBringCheck,
-  updateBringItem,
-  updateJunteSettings,
-  upsertJunteVote,
-  type JunteWorkspaceData,
-  type UpdateJunteSettingsInput,
-} from '../lib/api';
-import type { CalendarClickMode, DaySummary, JunteActivity, VoteStatus } from '../types';
+import type { CalendarClickMode, JunteVote, VoteStatus } from '../types';
 import { Avatar } from './BrandMark';
 import { BringChecklistPanel } from './BringChecklistPanel';
 import { CalendarGrid } from './CalendarGrid';
 import { OwnerSettingsPanel } from './OwnerSettingsPanel';
 import { ReasonModal } from './ReasonModal';
-import { ShareConfirmedModal } from './ShareConfirmedModal';
+
+const ShareConfirmedModal = lazy(() =>
+  import('./ShareConfirmedModal').then((m) => ({ default: m.ShareConfirmedModal })),
+);
 
 interface JunteWorkspaceViewProps {
   junteId: string;
   currentUserId: string;
-  profileVersion?: number;
+  profileVersion: number;
   onBack: () => void;
-  onNotify: (message: string, isError?: boolean) => void;
+  onToast: (msg: string, tone?: 'default' | 'ok' | 'danger') => void;
 }
 
-type SideTab = 'day' | 'bring' | 'best' | 'group' | 'settings';
-type MobileSection = 'calendar' | 'bring' | 'group' | 'settings';
+type DesktopTab = 'detail' | 'top' | 'bring' | 'group' | 'settings';
+type MobileSection = 'calendar' | 'top' | 'bring' | 'group' | 'settings';
 
-function describeActivity(item: JunteActivity): string {
-  const datePart = item.target_date ? ` el ${formatShortDateEs(item.target_date)}` : '';
-  switch (item.action) {
+function describeActivity(action: string, actorName: string, targetDate: string | null, detail: string): string {
+  const datePart = targetDate ? ` (${formatShortDate(targetDate)})` : '';
+  switch (action) {
     case 'created':
-      return 'creó este junte';
+      return `${actorName} creó el junte`;
     case 'joined':
-      return 'se sumó al grupo';
+      return `${actorName} se unió al grupo`;
     case 'vote_available':
-      return `marcó que puede${datePart}${item.detail ? ` ("${item.detail}")` : ''}`;
+      return `${actorName} marcó que puede${datePart}`;
     case 'vote_unavailable':
-      return `marcó que no puede${datePart}${item.detail ? `: "${item.detail}"` : ''}`;
+      return `${actorName} marcó que no puede${datePart}${detail ? ` — “${detail}”` : ''}`;
     case 'vote_note':
-      return `dejó un aviso${datePart}: "${item.detail}"`;
+      return `${actorName} dejó una nota${datePart}${detail ? ` — “${detail}”` : ''}`;
     case 'vote_removed':
-      return `quitó su voto${datePart}`;
+      return `${actorName} quitó su marca${datePart}`;
     case 'confirmed_date':
-      return `fijó la fecha definitiva${datePart}`;
+      return `${actorName} confirmó la fecha${datePart}`;
     case 'cleared_confirmed_date':
-      return 'quitó la fecha confirmada para seguir votando';
-    case 'invite_rotated':
-      return 'regeneró el enlace privado';
-    case 'member_removed':
-      return item.detail ? `actualizó el grupo (${item.detail})` : 'actualizó el grupo';
+      return `${actorName} quitó la fecha confirmada`;
     case 'settings_updated':
-      return 'actualizó los ajustes del calendario';
+      return `${actorName} actualizó los ajustes`;
+    case 'invite_rotated':
+      return `${actorName} renovó el enlace de invitación`;
+    case 'member_removed':
+      return `${actorName} removió a un integrante`;
     default:
-      return 'actualizó el junte';
+      return `${actorName} actualizó el calendario`;
   }
 }
 
 export function JunteWorkspaceView({
   junteId,
   currentUserId,
-  profileVersion = 0,
+  profileVersion,
   onBack,
-  onNotify,
+  onToast,
 }: JunteWorkspaceViewProps) {
   const [data, setData] = useState<JunteWorkspaceData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
+  const today = todayISODate();
+  const initialDate = parseDateParts(today);
+  const [viewYear, setViewYear] = useState(initialDate.year);
+  const [viewMonth, setViewMonth] = useState(initialDate.month);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [clickMode, setClickMode] = useState<CalendarClickMode>('cycle');
-  const [sideTab, setSideTab] = useState<SideTab>('day');
-  const [mobileSection, setMobileSection] = useState<MobileSection>('calendar');
-  const [monthIdx, setMonthIdx] = useState(0);
-  const [showShareModal, setShowShareModal] = useState(false);
-  const [todayISO, setTodayISO] = useState<string>(() => getTodayISO());
-  const [confirmKickId, setConfirmKickId] = useState<string | null>(null);
-  const [confirmLeave, setConfirmLeave] = useState(false);
 
-  const [reasonModalState, setReasonModalState] = useState<{
-    isoDate: string;
-    initialStatus: VoteStatus;
-    initialReason: string;
+  const [desktopTab, setDesktopTab] = useState<DesktopTab>('detail');
+  const [mobileSection, setMobileSection] = useState<MobileSection>('calendar');
+
+  const [reasonModal, setReasonModal] = useState<{
+    dateISO: string;
+    status: VoteStatus;
+    reason: string;
+    hasExisting: boolean;
   } | null>(null);
 
-  const calendarSectionRef = useRef<HTMLDivElement | null>(null);
-  const refreshTimerRef = useRef<number | null>(null);
-  const kickedHandledRef = useRef(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [confirmTimeInput, setConfirmTimeInput] = useState('');
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [leavingBusy, setLeavingBusy] = useState(false);
 
-  // Keep todayISO fresh if the tab stays open past midnight
-  useEffect(() => {
-    const syncToday = () => {
-      const next = getTodayISO();
-      setTodayISO((prev) => (prev === next ? prev : next));
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') syncToday();
-    };
-    window.addEventListener('focus', syncToday);
-    document.addEventListener('visibilitychange', onVisibility);
-    const interval = window.setInterval(syncToday, 60_000);
-    return () => {
-      window.removeEventListener('focus', syncToday);
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.clearInterval(interval);
-    };
-  }, []);
+  const initializedMonthRef = useRef(false);
 
   const loadWorkspace = useCallback(
     async (silent = false) => {
       if (!silent) setLoading(true);
       try {
         const ws = await fetchJunteWorkspace(junteId);
-        // If current user is no longer in members (e.g. kicked in real time), exit cleanly
-        const stillMember = ws.members.some((m) => m.user_id === currentUserId);
-        if (!stillMember) {
-          if (!kickedHandledRef.current) {
-            kickedHandledRef.current = true;
-            onNotify('Ya no eres parte de este junte.', true);
-            onBack();
-          }
-          return;
-        }
         setData(ws);
-        setError(null);
+        setLoadError(null);
+
+        if (!initializedMonthRef.current) {
+          initializedMonthRef.current = true;
+          const anchor =
+            ws.junte.confirmed_date ||
+            (ws.junte.date_range_start > today ? ws.junte.date_range_start : today);
+          const parsed = parseDateParts(anchor);
+          setViewYear(parsed.year);
+          setViewMonth(parsed.month);
+          setSelectedDate(ws.junte.confirmed_date ?? null);
+          setConfirmTimeInput(ws.junte.confirmed_time || ws.junte.time_hint || '');
+        }
       } catch (err) {
-        if (silent && isAccessLostError(err)) {
-          if (!kickedHandledRef.current) {
-            kickedHandledRef.current = true;
-            onNotify('Ya no tienes acceso a este junte (fue eliminado o fuiste retirado).', true);
-            onBack();
-          }
+        if (isAccessLostError(err)) {
+          onToast('Ya no tienes acceso a este junte.', 'danger');
+          onBack();
           return;
         }
-        if (!silent) setError(friendlyErrorMessage(err));
+        if (!silent) {
+          setLoadError(friendlyErrorMessage(err));
+        }
       } finally {
         if (!silent) setLoading(false);
       }
     },
-    [junteId, currentUserId, onBack, onNotify],
+    [junteId, onBack, onToast, today],
   );
 
   useEffect(() => {
+    initializedMonthRef.current = false;
     void loadWorkspace(false);
   }, [loadWorkspace]);
 
-  // Immediately reflect local profile edits (name / avatar color) inside the open workspace
+  // Refresh silently when current user edits their profile name/avatar
   useEffect(() => {
     if (profileVersion > 0) {
       void loadWorkspace(true);
     }
   }, [profileVersion, loadWorkspace]);
 
+  // Realtime subscription
   useEffect(() => {
+    let debounceTimer: number | null = null;
     const unsubscribe = subscribeToJunteRealtime(junteId, () => {
-      if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
-      refreshTimerRef.current = window.setTimeout(() => {
+      if (debounceTimer) window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => {
         void loadWorkspace(true);
-      }, 160);
+      }, 220);
     });
     return () => {
-      if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
+      if (debounceTimer) window.clearTimeout(debounceTimer);
       unsubscribe();
     };
   }, [junteId, loadWorkspace]);
 
-  const junte = data?.junte ?? null;
-  const members = data?.members ?? [];
-  const votes = data?.votes ?? [];
-  const activity = data?.activity ?? [];
-  const bringItems = data?.bringItems ?? [];
-  const bringChecks = data?.bringChecks ?? [];
-  const isOwner = junte?.owner_id === currentUserId;
-
-  const myBringCheckedCount = useMemo(
-    () => bringChecks.filter((c) => c.user_id === currentUserId).length,
-    [bringChecks, currentUserId],
-  );
-
-  const rangeMonths = useMemo(() => {
-    if (!junte) return [{ year: new Date().getFullYear(), month: new Date().getMonth() }];
-    return getRangeMonths(junte.date_range_start, junte.date_range_end);
-  }, [junte]);
-
-  const safeMonthIdx = Math.min(monthIdx, Math.max(0, rangeMonths.length - 1));
-  const currentMonth = rangeMonths[safeMonthIdx];
-
+  // Keyboard shortcuts ← / → for previous / next month on desktop
   useEffect(() => {
-    if (!junte || selectedDate) return;
-    if (junte.confirmed_date) {
-      setSelectedDate(junte.confirmed_date);
-      return;
-    }
-    const candidateStart = junte.date_range_start > todayISO ? junte.date_range_start : todayISO;
-    const startDate = parseISODate(candidateStart);
-    const endDate = parseISODate(junte.date_range_end);
-    const maxSpan = Math.min(
-      366,
-      Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / 86_400_000) + 1),
-    );
-    for (let offset = 0; offset < maxSpan; offset++) {
-      const d = new Date(startDate);
-      d.setDate(startDate.getDate() + offset);
-      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      if (isDateSelectable(junte, iso, todayISO)) {
-        setSelectedDate(iso);
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
         return;
       }
-    }
-    // Always fall back to range start so the "Día" tab is never blank
-    setSelectedDate(junte.date_range_start);
-  }, [junte, selectedDate, todayISO]);
+      if (reasonModal || shareModalOpen) return;
 
-  const memberMap = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        display_name: string;
-        avatar_tone: 'olive' | 'terracotta' | 'ochre' | 'slate' | 'plum' | 'pine';
-        role: 'owner' | 'member';
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setViewMonth((m) => {
+          const next = shiftMonth(viewYear, m, -1);
+          setViewYear(next.year);
+          return next.month;
+        });
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setViewMonth((m) => {
+          const next = shiftMonth(viewYear, m, 1);
+          setViewYear(next.year);
+          return next.month;
+        });
       }
-    >();
-    for (const m of members) {
-      map.set(m.user_id, {
-        display_name: m.profile.display_name,
-        avatar_tone: m.profile.avatar_tone,
-        role: m.role,
-      });
     }
-    return map;
-  }, [members]);
-
-  const ownerName = junte ? memberMap.get(junte.owner_id)?.display_name ?? 'Organizador' : 'Organizador';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [viewYear, reasonModal, shareModalOpen]);
 
   const votesByDate = useMemo(() => {
-    const map = new Map<string, typeof votes>();
-    for (const v of votes) {
-      const list = map.get(v.vote_date);
-      if (list) list.push(v);
-      else map.set(v.vote_date, [v]);
+    const map = new Map<string, JunteVote[]>();
+    if (!data) return map;
+    for (const v of data.votes) {
+      const arr = map.get(v.vote_date) ?? [];
+      arr.push(v);
+      map.set(v.vote_date, arr);
     }
     return map;
-  }, [votes]);
+  }, [data]);
 
-  const selectedSummary = useMemo(() => {
-    if (!junte || !selectedDate) return null;
-    return computeDaySummary(
-      selectedDate,
-      junte,
-      votesByDate.get(selectedDate) ?? [],
-      currentUserId,
-      members.length,
-      todayISO,
-    );
-  }, [junte, selectedDate, votesByDate, currentUserId, members.length, todayISO]);
-
-  const pendingMembersForSelectedDay = useMemo(() => {
-    if (!selectedSummary) return [];
-    const votedIds = new Set([
-      ...selectedSummary.availableVotes.map((v) => v.user_id),
-      ...selectedSummary.unavailableVotes.map((v) => v.user_id),
-    ]);
-    return members.filter((m) => !votedIds.has(m.user_id));
-  }, [selectedSummary, members]);
-
-  const bestDays = useMemo(() => {
-    if (!junte) return [];
-    return computeBestDays(junte, votes, todayISO);
-  }, [junte, votes, todayISO]);
-
-  const groupNotices = useMemo(() => {
-    if (!junte) return [];
-    return votes
-      .filter(
-        (v) =>
-          v.reason.trim().length > 0 &&
-          v.vote_date >= todayISO &&
-          isDateSelectable(junte, v.vote_date, todayISO),
-      )
-      .sort((a, b) => a.vote_date.localeCompare(b.vote_date));
-  }, [junte, votes, todayISO]);
-
-  const jumpToDate = (iso: string) => {
-    setSelectedDate(iso);
-    setSideTab('day');
-    setMobileSection('calendar');
-    const parsed = parseISODate(iso);
-    const idx = rangeMonths.findIndex(
-      (m) => m.year === parsed.getFullYear() && m.month === parsed.getMonth(),
-    );
-    if (idx !== -1) setMonthIdx(idx);
-  };
-
-  const openBringView = () => {
-    setSideTab('bring');
-    setMobileSection('bring');
-  };
-
-  const handleMobileSwitch = (section: MobileSection) => {
-    setMobileSection(section);
-    if (section === 'bring') setSideTab('bring');
-    else if (section === 'settings') setSideTab('settings');
-    else if (section === 'group') setSideTab('group');
-    else setSideTab('day');
-  };
-
-  const applyVote = async (isoDate: string, status: VoteStatus, reason = '') => {
-    if (!junte) return;
-    if (junte.voting_locked) {
-      onNotify('La votación está cerrada por el organizador.', true);
-      return;
-    }
-
-    if (status === 'unavailable' && junte.require_reason_on_unavailable && reason.trim().length < 2) {
-      setReasonModalState({
-        isoDate,
-        initialStatus: 'unavailable',
-        initialReason: reason,
+  const memberMap = useMemo(() => {
+    const map = new Map<string, { name: string; tone: 'olive' | 'terracotta' | 'ochre' | 'slate' | 'plum' | 'pine' }>();
+    if (!data) return map;
+    for (const m of data.members) {
+      map.set(m.user_id, {
+        name: m.profile.display_name,
+        tone: m.profile.avatar_tone,
       });
-      return;
+    }
+    return map;
+  }, [data]);
+
+  const daySummaries = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof computeDaySummary>>();
+    if (!data) return map;
+    const start = parseDateParts(`${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-01`);
+    const prev = shiftMonth(start.year, start.month, -1);
+    const next = shiftMonth(start.year, start.month, 2);
+    const cursor = new Date(prev.year, prev.month, 20);
+    const limit = new Date(next.year, next.month, 10);
+
+    while (cursor <= limit) {
+      const iso = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(
+        cursor.getDate(),
+      ).padStart(2, '0')}`;
+      map.set(
+        iso,
+        computeDaySummary(
+          iso,
+          data.junte,
+          votesByDate.get(iso) ?? [],
+          currentUserId,
+          data.members.length,
+          today,
+        ),
+      );
+      cursor.setDate(cursor.getDate() + 1);
     }
 
+    // Ensure selected date is always computed even if outside current view month
+    if (selectedDate && !map.has(selectedDate)) {
+      map.set(
+        selectedDate,
+        computeDaySummary(
+          selectedDate,
+          data.junte,
+          votesByDate.get(selectedDate) ?? [],
+          currentUserId,
+          data.members.length,
+          today,
+        ),
+      );
+    }
+    return map;
+  }, [data, viewYear, viewMonth, votesByDate, currentUserId, today, selectedDate]);
+
+  const rankedDates = useMemo(() => {
+    if (!data) return [];
+    const allSelectable = enumerateSelectableDates(data.junte, today);
+    const summaries = allSelectable.map((iso) =>
+      computeDaySummary(
+        iso,
+        data.junte,
+        votesByDate.get(iso) ?? [],
+        currentUserId,
+        data.members.length,
+        today,
+      ),
+    );
+    return rankBestDates(summaries).slice(0, 8);
+  }, [data, votesByDate, currentUserId, today]);
+
+  if (loading) {
+    return (
+      <main className="page-shell">
+        <div className="skeleton-card" style={{ marginBottom: 18 }}>
+          <div className="skeleton" style={{ height: 26, width: '42%' }} />
+          <div className="skeleton" style={{ height: 15, width: '64%' }} />
+        </div>
+        <div className="ws-layout">
+          <div className="skeleton-card" style={{ minHeight: 420 }}>
+            <div className="skeleton" style={{ height: 32, width: '100%' }} />
+            <div className="skeleton" style={{ height: 340, width: '100%' }} />
+          </div>
+          <div className="skeleton-card" style={{ minHeight: 320 }}>
+            <div className="skeleton" style={{ height: 28, width: '100%' }} />
+            <div className="skeleton" style={{ height: 180, width: '100%' }} />
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (loadError || !data) {
+    return (
+      <main className="page-shell">
+        <div className="alert alert-danger" style={{ marginBottom: 14 }}>
+          {loadError || 'No se pudo cargar este junte.'}
+        </div>
+        <button type="button" className="btn btn-secondary" onClick={onBack}>
+          ← Volver a mis juntes
+        </button>
+      </main>
+    );
+  }
+
+  const { junte, members, activity, bringItems, bringChecks } = data;
+  const isOwner = junte.owner_id === currentUserId;
+  const selectedSummary = selectedDate ? daySummaries.get(selectedDate) ?? null : null;
+
+  async function saveVote(dateISO: string, status: VoteStatus, reason = '') {
     try {
-      const saved = await upsertJunteVote(junte.id, isoDate, status, reason);
+      const saved = await upsertJunteVote(junte.id, dateISO, status, reason);
       setData((prev) => {
         if (!prev) return prev;
         const filtered = prev.votes.filter(
-          (v) => !(v.user_id === currentUserId && v.vote_date === isoDate),
+          (v) => !(v.vote_date === dateISO && v.user_id === currentUserId),
         );
         return { ...prev, votes: [...filtered, saved] };
       });
     } catch (err) {
-      onNotify(friendlyErrorMessage(err), true);
-      void loadWorkspace(true);
+      onToast(friendlyErrorMessage(err), 'danger');
+      throw err;
     }
-  };
+  }
 
-  const clearMyVote = async (isoDate: string) => {
-    if (!junte) return;
+  async function clearVote(dateISO: string) {
     try {
-      await removeJunteVote(junte.id, isoDate);
+      await removeJunteVote(junte.id, dateISO);
       setData((prev) => {
         if (!prev) return prev;
         return {
           ...prev,
           votes: prev.votes.filter(
-            (v) => !(v.user_id === currentUserId && v.vote_date === isoDate),
+            (v) => !(v.vote_date === dateISO && v.user_id === currentUserId),
           ),
         };
       });
     } catch (err) {
-      onNotify(friendlyErrorMessage(err), true);
+      onToast(friendlyErrorMessage(err), 'danger');
+      throw err;
     }
-  };
+  }
 
-  const handleSingleClickVote = (summary: DaySummary) => {
-    if (!junte || junte.voting_locked) return;
-    const currentStatus = summary.myVote?.status ?? null;
-    const existingReason = summary.myVote?.reason ?? '';
+  function openReasonFor(dateISO: string, defaultStatus?: VoteStatus) {
+    const existing = daySummaries.get(dateISO)?.myVote ?? null;
+    setReasonModal({
+      dateISO,
+      status: defaultStatus ?? existing?.status ?? 'unavailable',
+      reason: existing?.reason ?? '',
+      hasExisting: Boolean(existing),
+    });
+  }
+
+  async function handlePrimaryDayAction(dateISO: string) {
+    setSelectedDate(dateISO);
+
+    if (clickMode === 'inspect' || junte.voting_locked) {
+      setDesktopTab('detail');
+      return;
+    }
+
+    const myVote = daySummaries.get(dateISO)?.myVote ?? null;
 
     if (clickMode === 'available') {
-      if (currentStatus === 'available') void clearMyVote(summary.date);
-      else void applyVote(summary.date, 'available', existingReason);
+      if (myVote?.status === 'available') {
+        await clearVote(dateISO).catch(() => {});
+      } else {
+        await saveVote(dateISO, 'available', '').catch(() => {});
+      }
       return;
     }
 
     if (clickMode === 'unavailable') {
-      if (currentStatus === 'unavailable') void clearMyVote(summary.date);
-      else void applyVote(summary.date, 'unavailable', existingReason);
-      return;
-    }
-
-    if (!currentStatus || currentStatus === 'note') {
-      void applyVote(summary.date, 'available', existingReason);
-    } else if (currentStatus === 'available') {
-      void applyVote(summary.date, 'unavailable', existingReason);
-    } else {
-      void clearMyVote(summary.date);
-    }
-  };
-
-  const handleDoubleClickDate = (summary: DaySummary) => {
-    if (!junte || !junte.allow_double_click_reason || junte.voting_locked || !summary.selectable) {
-      return;
-    }
-    setReasonModalState({
-      isoDate: summary.date,
-      initialStatus: summary.myVote?.status ?? 'unavailable',
-      initialReason: summary.myVote?.reason ?? '',
-    });
-  };
-
-  // Checklist "Qué llevar" handlers (optimistic check for instant tactile feel!)
-  const handleToggleBringCheck = async (itemId: string) => {
-    if (!junte) return;
-    const wasChecked = bringChecks.some(
-      (c) => c.item_id === itemId && c.user_id === currentUserId,
-    );
-
-    setData((prev) => {
-      if (!prev) return prev;
-      if (wasChecked) {
-        return {
-          ...prev,
-          bringChecks: prev.bringChecks.filter(
-            (c) => !(c.item_id === itemId && c.user_id === currentUserId),
-          ),
-        };
+      if (myVote?.status === 'unavailable') {
+        await clearVote(dateISO).catch(() => {});
+      } else if (junte.require_reason_on_unavailable) {
+        openReasonFor(dateISO, 'unavailable');
+      } else {
+        await saveVote(dateISO, 'unavailable', '').catch(() => {});
       }
-      return {
-        ...prev,
-        bringChecks: [
-          ...prev.bringChecks,
-          {
-            item_id: itemId,
-            junte_id: junte.id,
-            user_id: currentUserId,
-            checked_at: new Date().toISOString(),
-          },
-        ],
-      };
-    });
-
-    try {
-      await toggleBringCheck(itemId);
-    } catch (err) {
-      onNotify(friendlyErrorMessage(err), true);
-      void loadWorkspace(true);
-    }
-  };
-
-  const handleAddBringItem = async (label: string, note: string) => {
-    if (!junte) return;
-    try {
-      const created = await addBringItem(junte.id, label, note);
-      setData((prev) =>
-        prev ? { ...prev, bringItems: [...prev.bringItems, created] } : prev,
-      );
-    } catch (err) {
-      onNotify(friendlyErrorMessage(err), true);
-    }
-  };
-
-  const handleUpdateBringItem = async (itemId: string, label: string, note: string) => {
-    try {
-      const updated = await updateBringItem(itemId, label, note);
-      setData((prev) =>
-        prev
-          ? {
-              ...prev,
-              bringItems: prev.bringItems.map((i) => (i.id === itemId ? updated : i)),
-            }
-          : prev,
-      );
-      onNotify('Lista actualizada.');
-    } catch (err) {
-      onNotify(friendlyErrorMessage(err), true);
-    }
-  };
-
-  const handleDeleteBringItem = async (itemId: string) => {
-    try {
-      await deleteBringItem(itemId);
-      setData((prev) =>
-        prev
-          ? {
-              ...prev,
-              bringItems: prev.bringItems.filter((i) => i.id !== itemId),
-              bringChecks: prev.bringChecks.filter((c) => c.item_id !== itemId),
-            }
-          : prev,
-      );
-    } catch (err) {
-      onNotify(friendlyErrorMessage(err), true);
-    }
-  };
-
-  const handleCopyInvite = async () => {
-    if (!junte) return;
-    const url = buildInviteUrl(junte.invite_code);
-    try {
-      await navigator.clipboard.writeText(url);
-      onNotify('Enlace privado copiado. Compártelo con tus amigos.');
-    } catch {
-      onNotify(`Enlace: ${url}`);
-    }
-  };
-
-  const handleShareWhatsApp = () => {
-    if (!junte) return;
-    if (junte.confirmed_date) {
-      setShowShareModal(true);
       return;
     }
-    const url = buildInviteUrl(junte.invite_code);
-    const text = buildWhatsAppShareText(junte, url, undefined, bringItems);
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
-  };
 
-  const handleDownloadIcs = () => {
-    if (!junte) return;
+    // Cycle mode: empty -> available -> unavailable -> clear
+    if (!myVote) {
+      await saveVote(dateISO, 'available', '').catch(() => {});
+    } else if (myVote.status === 'available') {
+      if (junte.require_reason_on_unavailable) {
+        openReasonFor(dateISO, 'unavailable');
+      } else {
+        await saveVote(dateISO, 'unavailable', '').catch(() => {});
+      }
+    } else {
+      await clearVote(dateISO).catch(() => {});
+    }
+  }
+
+  async function handleConfirmDate(dateISO: string | null) {
+    setConfirmBusy(true);
+    try {
+      const updated = await setConfirmedDate(
+        junte.id,
+        dateISO,
+        dateISO ? confirmTimeInput.trim() || junte.time_hint || null : null,
+      );
+      setData((prev) => (prev ? { ...prev, junte: { ...updated, invite_code: prev.junte.invite_code } } : prev));
+      onToast(dateISO ? 'Fecha confirmada para todo el grupo' : 'Confirmación retirada', 'ok');
+    } catch (err) {
+      onToast(friendlyErrorMessage(err), 'danger');
+    } finally {
+      setConfirmBusy(false);
+    }
+  }
+
+  async function handleCopyInvite() {
+    if (!junte.invite_code) return;
+    try {
+      await navigator.clipboard.writeText(buildInviteUrl(junte.invite_code));
+      onToast('Enlace de invitación copiado', 'ok');
+    } catch {
+      onToast('No se pudo copiar el enlace', 'danger');
+    }
+  }
+
+  function handleShareWhatsAppInvite() {
+    if (!junte.invite_code) return;
+    const text = buildWhatsAppShareText(junte, buildInviteUrl(junte.invite_code));
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  }
+
+  function handleDownloadIcs() {
     const ics = buildIcsCalendarFile(junte);
     if (!ics) return;
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
@@ -559,926 +466,591 @@ export function JunteWorkspaceView({
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    onNotify('Archivo de calendario (.ics) descargado.');
-  };
+    onToast('Archivo .ics descargado', 'ok');
+  }
 
-  const handleConfirmDate = async (isoDate: string | null) => {
-    if (!junte || !isOwner) return;
+  async function handleKickMember(memberId: string) {
     try {
-      const updated = await setConfirmedDate(junte.id, isoDate, junte.time_hint || null);
-      setData((prev) => (prev ? { ...prev, junte: updated } : prev));
-      onNotify(
-        isoDate
-          ? `Fecha definitiva fijada para el ${formatFullDateEs(isoDate)}. Ya puedes mandar la tarjeta por WhatsApp.`
-          : 'Fecha confirmada retirada. El grupo puede seguir votando.',
-      );
-      void loadWorkspace(true);
+      await kickJunteMember(junte.id, memberId);
+      onToast('Integrante removido del junte', 'ok');
+      await loadWorkspace(true);
     } catch (err) {
-      onNotify(friendlyErrorMessage(err), true);
+      onToast(friendlyErrorMessage(err), 'danger');
     }
-  };
+  }
 
-  const handleSaveSettings = async (input: UpdateJunteSettingsInput) => {
-    if (!junte) return;
-    try {
-      const updated = await updateJunteSettings(junte.id, input);
-      setData((prev) => (prev ? { ...prev, junte: updated } : prev));
-      onNotify('Ajustes del junte guardados.');
-    } catch (err) {
-      onNotify(friendlyErrorMessage(err), true);
-    }
-  };
-
-  const handleRotateInvite = async () => {
-    if (!junte) return;
-    try {
-      const newCode = await rotateInviteCode(junte.id);
-      setData((prev) =>
-        prev ? { ...prev, junte: { ...prev.junte, invite_code: newCode } } : prev,
-      );
-      onNotify('Nuevo enlace generado. El enlace anterior quedó revocado.');
-    } catch (err) {
-      onNotify(friendlyErrorMessage(err), true);
-    }
-  };
-
-  const handleKickMember = async (targetUserId: string, name: string) => {
-    if (!junte) return;
-    try {
-      await kickJunteMember(junte.id, targetUserId);
-      onNotify(`${name} fue retirado del junte.`);
-      void loadWorkspace(true);
-    } catch (err) {
-      onNotify(friendlyErrorMessage(err), true);
-    }
-  };
-
-  const handleLeaveJunte = async () => {
-    if (!junte) return;
+  async function handleLeaveJunte() {
+    setLeavingBusy(true);
     try {
       await leaveJunte(junte.id);
-      onNotify('Saliste del junte.');
+      onToast('Saliste del junte', 'ok');
       onBack();
     } catch (err) {
-      onNotify(friendlyErrorMessage(err), true);
+      onToast(friendlyErrorMessage(err), 'danger');
+      setLeavingBusy(false);
     }
-  };
-
-  const handleDeleteJunte = async () => {
-    if (!junte) return;
-    try {
-      await deleteJunte(junte.id);
-      onNotify('El junte fue eliminado.');
-      onBack();
-    } catch (err) {
-      onNotify(friendlyErrorMessage(err), true);
-    }
-  };
-
-  if (loading) {
-    return (
-      <main className="page-wrap">
-        <div className="loading-center">
-          <div className="spinner" />
-          <span>Abriendo calendario del junte...</span>
-        </div>
-      </main>
-    );
   }
 
-  if (error || !junte) {
-    return (
-      <main className="page-wrap">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onBack}>
-          <ArrowLeft size={15} />
-          Volver a mi agenda
-        </button>
-        <div className="invite-card">
-          <div className="eyebrow">Sin acceso</div>
-          <h1 className="font-serif" style={{ fontSize: '1.5rem', marginTop: 6 }}>
-            No pudimos cargar este junte
-          </h1>
-          <p style={{ marginTop: 8, color: 'var(--ink-2)', fontSize: 'var(--text-sm)' }}>
-            {error || 'Es posible que haya sido eliminado o que no tengas acceso.'}
-          </p>
-        </div>
-      </main>
-    );
+  function jumpToDate(iso: string) {
+    const parsed = parseDateParts(iso);
+    setViewYear(parsed.year);
+    setViewMonth(parsed.month);
+    setSelectedDate(iso);
+    setDesktopTab('detail');
+    setMobileSection('calendar');
   }
 
-  const bringBadgeLabel =
-    bringItems.length > 0 ? `${myBringCheckedCount}/${bringItems.length}` : isOwner ? '+' : '';
+  const activeSidePanel: DesktopTab =
+    mobileSection === 'calendar' ? desktopTab : mobileSection;
+
+  const showCalendarOnMobile = mobileSection === 'calendar';
+  const showSideOnMobile = mobileSection !== 'calendar' || Boolean(selectedDate);
 
   return (
-    <main className="page-wrap workspace-page">
-      <div className="workspace-crumb">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onBack}>
-          <ArrowLeft size={15} />
-          Mis juntes
-        </button>
+    <main className="page-shell">
+      <header className="ws-header">
+        <div className="ws-title-group">
+          <div className="ws-title-row">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onBack}>
+              ← Juntes
+            </button>
+            <h1 className="ws-title">{junte.title}</h1>
+            {junte.voting_locked && <span className="badge badge-warn">Votación cerrada</span>}
+          </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          {junte.voting_locked && (
-            <span className="stamp stamp-warn">
-              <Lock size={11} />
-              Votación cerrada
+          <div className="ws-meta tabular-nums">
+            <span>
+              {members.length} {members.length === 1 ? 'persona' : 'personas'}
             </span>
+            <span>
+              · {formatShortDate(junte.date_range_start)} — {formatShortDate(junte.date_range_end)}
+            </span>
+            {junte.time_hint && <span>· {junte.time_hint}</span>}
+            {junte.location_hint && <span>· {junte.location_hint}</span>}
+          </div>
+          {junte.description && (
+            <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', maxWidth: '68ch' }}>
+              {junte.description}
+            </p>
           )}
-          <span className="stamp">
-            {junte.red_on_any_unavailable ? 'Rojo automático' : 'Conflicto ámbar'}
-          </span>
-        </div>
-      </div>
-
-      {/* Compact editorial header — keeps calendar + checklist immediately accessible */}
-      <header className="junte-hero junte-hero-compact">
-        <div>
-          <div className="eyebrow">
-            {isOwner ? 'Organizas este junte' : `Organiza ${ownerName}`}
-            {' · '}
-            {members.length} {members.length === 1 ? 'persona' : 'personas'}
-          </div>
-          <h1 className="junte-hero-title">{junte.title}</h1>
-          {junte.description && <p className="junte-hero-desc">{junte.description}</p>}
-
-          <div className="junte-meta-strip">
-            <span className="junte-meta-item">
-              <CalendarDays size={14} />
-              {formatShortDateEs(junte.date_range_start)} — {formatShortDateEs(junte.date_range_end)}
-            </span>
-            {junte.time_hint && (
-              <span className="junte-meta-item">
-                <Clock size={14} />
-                {junte.time_hint}
-              </span>
-            )}
-            {junte.location_hint && (
-              <span className="junte-meta-item">
-                <MapPin size={14} />
-                {junte.location_hint}
-              </span>
-            )}
-          </div>
         </div>
 
-        <div className="junte-hero-actions">
-          <button type="button" className="btn btn-primary btn-sm" onClick={openBringView}>
-            <ListChecks size={15} />
-            Qué llevar
-            {bringItems.length > 0 && (
-              <span className="btn-count-pill">
-                {myBringCheckedCount}/{bringItems.length}
-              </span>
-            )}
-          </button>
-          <div className="junte-hero-share-row">
+        <div className="ws-actions">
+          {junte.invite_code && (
+            <>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopyInvite}>
+                Copiar enlace
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleShareWhatsAppInvite}
+              >
+                WhatsApp
+              </button>
+            </>
+          )}
+          {junte.confirmed_date && (
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
-              style={{ flex: 1 }}
-              onClick={handleCopyInvite}
+              className="btn btn-primary btn-sm"
+              onClick={() => setShareModalOpen(true)}
             >
-              <Copy size={14} />
-              Copiar enlace
+              Tarjeta PNG
             </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={handleShareWhatsApp}
-              aria-label="Compartir por WhatsApp"
-            >
-              <Send size={14} />
-              WhatsApp
-            </button>
-          </div>
+          )}
         </div>
       </header>
 
-      {/* Confirmed Date Ribbon — with direct Tarjeta WhatsApp CTA */}
       {junte.confirmed_date && (
-        <section className="confirmed-ribbon" aria-label="Fecha confirmada">
-          <div>
-            <div className="eyebrow" style={{ color: 'var(--confirmed-accent)' }}>
-              Día designado
-            </div>
-            <div className="confirmed-ribbon-date">
-              {formatFullDateEs(junte.confirmed_date)}
+        <section className="confirmed-banner" aria-label="Fecha confirmada">
+          <div className="confirmed-banner-info">
+            <span className="confirmed-banner-kicker">Fecha confirmada</span>
+            <span className="confirmed-banner-date">
+              {formatLongDate(junte.confirmed_date)}
               {junte.confirmed_time || junte.time_hint
                 ? ` · ${junte.confirmed_time || junte.time_hint}`
                 : ''}
-            </div>
+            </span>
           </div>
-          <div className="confirmed-ribbon-actions">
+          <div className="confirmed-banner-actions">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadIcs}>
+              Agregar a calendario (.ics)
+            </button>
             <button
               type="button"
-              className="btn btn-gold btn-sm"
-              onClick={() => setShowShareModal(true)}
+              className="btn btn-secondary btn-sm"
+              onClick={() => setShareModalOpen(true)}
             >
-              <ImageIcon size={14} />
-              Mandar tarjeta a WhatsApp
-            </button>
-            <button type="button" className="btn btn-on-dark btn-sm" onClick={handleDownloadIcs}>
-              <Download size={14} />
-              .ics
+              Compartir tarjeta
             </button>
             {isOwner && (
               <button
                 type="button"
-                className="btn btn-on-dark btn-sm"
+                className="btn btn-secondary btn-sm"
+                disabled={confirmBusy}
                 onClick={() => handleConfirmDate(null)}
               >
-                Cambiar día
+                Quitar confirmación
               </button>
             )}
           </div>
         </section>
       )}
 
-      {/* Sticky Instant Switcher for Mobile / Tablet (zero endless scrolling up and down!) */}
-      <nav className="mobile-workspace-nav" aria-label="Cambiar vista rápida">
-        <button
-          type="button"
-          className={`mobile-nav-btn ${mobileSection === 'calendar' ? 'is-active' : ''}`}
-          onClick={() => handleMobileSwitch('calendar')}
-        >
-          <CalendarDays size={15} />
-          <span>Calendario</span>
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-btn ${mobileSection === 'bring' ? 'is-active' : ''}`}
-          onClick={() => handleMobileSwitch('bring')}
-        >
-          <ListChecks size={15} />
-          <span>Llevar</span>
-          {bringBadgeLabel && <span className="mobile-nav-count">{bringBadgeLabel}</span>}
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-btn ${mobileSection === 'group' ? 'is-active' : ''}`}
-          onClick={() => handleMobileSwitch('group')}
-        >
-          <Users size={15} />
-          <span>Grupo</span>
-        </button>
-        {isOwner && (
-          <button
-            type="button"
-            className={`mobile-nav-btn ${mobileSection === 'settings' ? 'is-active' : ''}`}
-            onClick={() => handleMobileSwitch('settings')}
-          >
-            <Settings size={15} />
-            <span>Ajustes</span>
-          </button>
-        )}
-      </nav>
-
-      {/* Main Workspace Split: Left Calendar (8 cols) | Right Sticky Notebook (4 cols) */}
-      <div
-        ref={calendarSectionRef}
-        className={`workspace-grid mobile-mode-${mobileSection}`}
-      >
-        <div className="workspace-calendar-col">
+      <div className="ws-layout">
+        <div className={showCalendarOnMobile ? '' : 'ws-mobile-hidden'}>
           <CalendarGrid
-            junte={junte}
-            votesByDate={votesByDate}
-            currentUserId={currentUserId}
-            totalMembers={members.length}
-            todayISO={todayISO}
-            viewYear={currentMonth.year}
-            viewMonth={currentMonth.month}
-            canPrevMonth={safeMonthIdx > 0}
-            canNextMonth={safeMonthIdx < rangeMonths.length - 1}
+            year={viewYear}
+            month={viewMonth}
             selectedDate={selectedDate}
             clickMode={clickMode}
-            onChangeClickMode={setClickMode}
-            onPrevMonth={() => setMonthIdx((i) => Math.max(0, i - 1))}
-            onNextMonth={() => setMonthIdx((i) => Math.min(rangeMonths.length - 1, i + 1))}
-            onSelectDate={(iso) => {
-              setSelectedDate(iso);
-              if (sideTab !== 'day' && sideTab !== 'bring') setSideTab('day');
+            votingLocked={junte.voting_locked}
+            allowDoubleClickReason={junte.allow_double_click_reason}
+            daySummaries={daySummaries}
+            onPrevMonth={() => {
+              const next = shiftMonth(viewYear, viewMonth, -1);
+              setViewYear(next.year);
+              setViewMonth(next.month);
             }}
-            onSingleClickAction={handleSingleClickVote}
-            onDoubleClickDate={handleDoubleClickDate}
+            onNextMonth={() => {
+              const next = shiftMonth(viewYear, viewMonth, 1);
+              setViewYear(next.year);
+              setViewMonth(next.month);
+            }}
+            onJumpToday={() => {
+              const now = parseDateParts(today);
+              setViewYear(now.year);
+              setViewMonth(now.month);
+            }}
+            onChangeMode={setClickMode}
+            onPrimaryDayAction={handlePrimaryDayAction}
+            onDoubleClickDay={(iso) => openReasonFor(iso)}
           />
-
-          {/* Compact inline selected-day quick bar on mobile so you never have to scroll far */}
-          {selectedSummary && (
-            <div className="mobile-quick-day-bar">
-              <div className="mobile-quick-day-top">
-                <strong>{formatFullDateEs(selectedSummary.date)}</strong>
-                <span className="font-mono" style={{ fontSize: '0.72rem', color: 'var(--ink-3)' }}>
-                  {selectedSummary.availableVotes.length}✓ · {selectedSummary.unavailableVotes.length}✕ · {pendingMembersForSelectedDay.length}?
-                </span>
-              </div>
-              {selectedSummary.selectable && !junte.voting_locked && (
-                <div className="mobile-quick-day-btns">
-                  <button
-                    type="button"
-                    className={`btn btn-sm btn-go ${selectedSummary.myVote?.status === 'available' ? 'is-active' : ''}`}
-                    onClick={() =>
-                      void applyVote(
-                        selectedSummary.date,
-                        'available',
-                        selectedSummary.myVote?.reason ?? '',
-                      )
-                    }
-                  >
-                    <Check size={13} />
-                    Puedo
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn btn-sm btn-block ${selectedSummary.myVote?.status === 'unavailable' ? 'is-active' : ''}`}
-                    onClick={() =>
-                      void applyVote(
-                        selectedSummary.date,
-                        'unavailable',
-                        selectedSummary.myVote?.reason ?? '',
-                      )
-                    }
-                  >
-                    <X size={13} />
-                    No puedo
-                  </button>
-                  {junte.allow_double_click_reason && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-secondary"
-                      onClick={() =>
-                        setReasonModalState({
-                          isoDate: selectedSummary.date,
-                          initialStatus: selectedSummary.myVote?.status ?? 'unavailable',
-                          initialReason: selectedSummary.myVote?.reason ?? '',
-                        })
-                      }
-                    >
-                      <MessageSquareText size={13} />
-                      Motivo
-                    </button>
-                  )}
-                </div>
-              )}
-              {isOwner && selectedSummary.selectable && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  style={{ width: '100%', marginTop: 8 }}
-                  onClick={() =>
-                    void handleConfirmDate(
-                      junte.confirmed_date === selectedSummary.date ? null : selectedSummary.date,
-                    )
-                  }
-                >
-                  <CalendarCheck2 size={13} />
-                  {junte.confirmed_date === selectedSummary.date
-                    ? 'Quitar día confirmado'
-                    : 'Fijar este día como definitivo'}
-                </button>
-              )}
-            </div>
-          )}
-
-          {groupNotices.length > 0 && (
-            <section className="notices-strip" aria-label="Motivos y avisos del grupo">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <h2 className="eyebrow">Motivos y fechas señaladas por el grupo</h2>
-                <span className="font-mono" style={{ fontSize: '0.72rem', color: 'var(--ink-3)' }}>
-                  {groupNotices.length}
-                </span>
-              </div>
-              <div className="notices-list">
-                {groupNotices.slice(0, 6).map((v) => {
-                  const author = memberMap.get(v.user_id)?.display_name ?? 'Amigo';
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      className={`notice-row ${v.status === 'note' ? 'is-note' : ''}`}
-                      onClick={() => jumpToDate(v.vote_date)}
-                    >
-                      <span>
-                        <strong>{author}:</strong> {v.reason}
-                      </span>
-                      <span className="font-mono" style={{ fontSize: '0.75rem', color: 'var(--ink-3)', flexShrink: 0 }}>
-                        {formatShortDateEs(v.vote_date)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
         </div>
 
-        <aside className="notebook-panel" aria-label="Detalle, lista qué llevar y ajustes">
-          <div className="notebook-tabs" role="tablist">
+        <aside className={`side-panel ${showSideOnMobile ? '' : 'ws-mobile-hidden'}`}>
+          <div className="desktop-side-tabs" role="tablist">
             <button
               type="button"
               role="tab"
-              aria-selected={sideTab === 'day'}
-              className={`notebook-tab ${sideTab === 'day' ? 'is-active' : ''}`}
-              onClick={() => setSideTab('day')}
+              aria-selected={desktopTab === 'detail'}
+              className={`side-tab-btn ${desktopTab === 'detail' ? 'is-active' : ''}`}
+              onClick={() => setDesktopTab('detail')}
             >
-              <CalendarDays size={14} />
               Día
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={sideTab === 'bring'}
-              className={`notebook-tab ${sideTab === 'bring' ? 'is-active' : ''}`}
-              onClick={() => setSideTab('bring')}
+              aria-selected={desktopTab === 'top'}
+              className={`side-tab-btn ${desktopTab === 'top' ? 'is-active' : ''}`}
+              onClick={() => setDesktopTab('top')}
             >
-              <ListChecks size={14} />
-              Llevar
-              {bringItems.length > 0 && (
-                <span className="notebook-tab-badge">
-                  {myBringCheckedCount}/{bringItems.length}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={sideTab === 'best'}
-              className={`notebook-tab ${sideTab === 'best' ? 'is-active' : ''}`}
-              onClick={() => setSideTab('best')}
-            >
-              <Award size={14} />
               Top
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={sideTab === 'group'}
-              className={`notebook-tab ${sideTab === 'group' ? 'is-active' : ''}`}
-              onClick={() => setSideTab('group')}
+              aria-selected={desktopTab === 'bring'}
+              className={`side-tab-btn ${desktopTab === 'bring' ? 'is-active' : ''}`}
+              onClick={() => setDesktopTab('bring')}
             >
-              <Users size={14} />
-              Grupo
+              Llevar ({bringItems.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={desktopTab === 'group'}
+              className={`side-tab-btn ${desktopTab === 'group' ? 'is-active' : ''}`}
+              onClick={() => setDesktopTab('group')}
+            >
+              Grupo ({members.length})
             </button>
             {isOwner && (
               <button
                 type="button"
                 role="tab"
-                aria-selected={sideTab === 'settings'}
-                className={`notebook-tab ${sideTab === 'settings' ? 'is-active' : ''}`}
-                onClick={() => setSideTab('settings')}
+                aria-selected={desktopTab === 'settings'}
+                className={`side-tab-btn ${desktopTab === 'settings' ? 'is-active' : ''}`}
+                onClick={() => setDesktopTab('settings')}
               >
-                <Settings size={14} />
-                Más
+                Ajustes
               </button>
             )}
           </div>
 
-          <div className="notebook-body">
-            {sideTab === 'day' && selectedSummary && (
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span className="eyebrow">Detalle del día</span>
-                  <span
-                    className={`stamp ${
-                      selectedSummary.visualState === 'confirmed'
-                        ? 'stamp-confirmed'
-                        : selectedSummary.visualState === 'available'
-                          ? 'stamp-go'
-                          : selectedSummary.visualState === 'blocked'
-                            ? 'stamp-block'
-                            : selectedSummary.visualState === 'conflict'
-                              ? 'stamp-warn'
-                              : ''
-                    }`}
-                  >
-                    {selectedSummary.visualState === 'confirmed'
-                      ? 'Fijado'
-                      : selectedSummary.visualState === 'available'
-                        ? 'En verde'
-                        : selectedSummary.visualState === 'blocked'
-                          ? 'En rojo'
-                          : selectedSummary.visualState === 'conflict'
-                            ? 'Conflicto parcial'
-                            : selectedSummary.visualState === 'disabled'
-                              ? 'No habilitado'
-                              : 'Disponible'}
-                  </span>
+          {activeSidePanel === 'detail' && (
+            <div className="inspector-section">
+              {!selectedDate || !selectedSummary ? (
+                <div className="alert">
+                  Selecciona un día en el calendario para ver quién puede, motivos y notas.
                 </div>
-
-                <h3 className="day-inspector-date" style={{ marginTop: 6 }}>
-                  {formatFullDateEs(selectedSummary.date)}
-                </h3>
-
-                {selectedSummary.selectable && !junte.voting_locked ? (
-                  <>
-                    <div className="day-vote-actions">
+              ) : (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+                    <div>
+                      <p className="section-kicker">Detalle del día</p>
+                      <h3 style={{ fontSize: 17, fontWeight: 600, textTransform: 'capitalize' }}>
+                        {formatLongDate(selectedDate)}
+                      </h3>
+                    </div>
+                    {!junte.voting_locked && selectedSummary.selectable && (
                       <button
                         type="button"
-                        className={`btn btn-sm btn-go ${selectedSummary.myVote?.status === 'available' ? 'is-active' : ''}`}
-                        onClick={() =>
-                          void applyVote(
-                            selectedSummary.date,
-                            'available',
-                            selectedSummary.myVote?.reason ?? '',
-                          )
-                        }
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => openReasonFor(selectedDate)}
                       >
-                        <Check size={14} />
-                        Este día puedo
+                        Editar voto / nota
                       </button>
-                      <button
-                        type="button"
-                        className={`btn btn-sm btn-block ${selectedSummary.myVote?.status === 'unavailable' ? 'is-active' : ''}`}
-                        onClick={() =>
-                          void applyVote(
-                            selectedSummary.date,
-                            'unavailable',
-                            selectedSummary.myVote?.reason ?? '',
-                          )
-                        }
-                      >
-                        <X size={14} />
-                        No puedo
-                      </button>
-                    </div>
-
-                    <div className="day-secondary-actions">
-                      {junte.allow_double_click_reason && (
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          style={{ flex: 1 }}
-                          onClick={() =>
-                            setReasonModalState({
-                              isoDate: selectedSummary.date,
-                              initialStatus: selectedSummary.myVote?.status ?? 'unavailable',
-                              initialReason: selectedSummary.myVote?.reason ?? '',
-                            })
-                          }
-                        >
-                          <MessageSquareText size={14} />
-                          {selectedSummary.myVote?.reason ? 'Editar motivo' : 'Escribir motivo / aviso'}
-                        </button>
-                      )}
-                      {selectedSummary.myVote && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => void clearMyVote(selectedSummary.date)}
-                        >
-                          Quitar voto
-                        </button>
-                      )}
-                    </div>
-                  </>
-                ) : (
-                  <p style={{ marginTop: 10, fontSize: 'var(--text-xs)', color: 'var(--ink-3)' }}>
-                    {junte.voting_locked
-                      ? 'La votación está cerrada por el dueño del junte.'
-                      : 'Este día está fuera de los días hábiles configurados para el junte.'}
-                  </p>
-                )}
-
-                {isOwner && selectedSummary.selectable && (
-                  <div style={{ marginTop: 12 }}>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      style={{ width: '100%' }}
-                      onClick={() =>
-                        void handleConfirmDate(
-                          junte.confirmed_date === selectedSummary.date ? null : selectedSummary.date,
-                        )
-                      }
-                    >
-                      <CalendarCheck2 size={14} />
-                      {junte.confirmed_date === selectedSummary.date
-                        ? 'Quitar confirmación de este día'
-                        : 'Fijar este día como definitivo'}
-                    </button>
-                  </div>
-                )}
-
-                <div className="voter-group">
-                  <div className="eyebrow">
-                    Pueden asistir ({selectedSummary.availableVotes.length}/{members.length})
-                  </div>
-                  {selectedSummary.availableVotes.length === 0 ? (
-                    <p style={{ marginTop: 6, fontSize: 'var(--text-xs)', color: 'var(--ink-3)' }}>
-                      Nadie marcó todavía que puede este día.
-                    </p>
-                  ) : (
-                    <ul className="voter-list">
-                      {selectedSummary.availableVotes.map((v) => {
-                        const m = memberMap.get(v.user_id);
-                        return (
-                          <li key={v.id} className="voter-item">
-                            <Avatar name={m?.display_name ?? 'A'} tone={m?.avatar_tone ?? 'olive'} />
-                            <div style={{ flex: 1 }}>
-                              <div style={{ fontWeight: 500 }}>
-                                {m?.display_name ?? 'Participante'}
-                                {v.user_id === currentUserId ? ' (tú)' : ''}
-                              </div>
-                              {v.reason && (
-                                <div className="voter-reason-quote is-go">{v.reason}</div>
-                              )}
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-
-                <div className="voter-group">
-                  <div className="eyebrow">
-                    No pueden ({selectedSummary.unavailableVotes.length})
-                  </div>
-                  {selectedSummary.unavailableVotes.length === 0 ? (
-                    <p style={{ marginTop: 6, fontSize: 'var(--text-xs)', color: 'var(--ink-3)' }}>
-                      Sin conflictos reportados este día.
-                    </p>
-                  ) : (
-                    <ul className="voter-list">
-                      {selectedSummary.unavailableVotes.map((v) => {
-                        const m = memberMap.get(v.user_id);
-                        return (
-                          <li key={v.id} className="voter-item">
-                            <Avatar name={m?.display_name ?? 'A'} tone={m?.avatar_tone ?? 'terracotta'} />
-                            <div style={{ flex: 1 }}>
-                              <div style={{ fontWeight: 500 }}>
-                                {m?.display_name ?? 'Participante'}
-                                {v.user_id === currentUserId ? ' (tú)' : ''}
-                              </div>
-                              {v.reason && (
-                                <div className="voter-reason-quote">{v.reason}</div>
-                              )}
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-
-                {pendingMembersForSelectedDay.length > 0 && (
-                  <div className="voter-group">
-                    <div className="eyebrow">
-                      Sin respuesta aún ({pendingMembersForSelectedDay.length})
-                    </div>
-                    <div className="pending-chips">
-                      {pendingMembersForSelectedDay.map((m) => (
-                        <span key={m.user_id} className="pending-chip">
-                          {m.profile.display_name}
-                          {m.user_id === currentUserId ? ' (tú)' : ''}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {selectedSummary.noteVotes.length > 0 && (
-                  <div className="voter-group">
-                    <div className="eyebrow">Avisos del grupo</div>
-                    <ul className="voter-list">
-                      {selectedSummary.noteVotes.map((v) => {
-                        const m = memberMap.get(v.user_id);
-                        return (
-                          <li key={v.id} className="voter-item">
-                            <Avatar name={m?.display_name ?? 'A'} tone={m?.avatar_tone ?? 'slate'} />
-                            <div style={{ flex: 1 }}>
-                              <div style={{ fontWeight: 500 }}>{m?.display_name ?? 'Participante'}</div>
-                              <div className="voter-reason-quote is-note">{v.reason}</div>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {sideTab === 'bring' && (
-              <BringChecklistPanel
-                items={bringItems}
-                checks={bringChecks}
-                currentUserId={currentUserId}
-                isOwner={isOwner}
-                ownerName={ownerName}
-                memberMap={memberMap}
-                onToggleCheck={handleToggleBringCheck}
-                onAddItem={handleAddBringItem}
-                onUpdateItem={handleUpdateBringItem}
-                onDeleteItem={handleDeleteBringItem}
-              />
-            )}
-
-            {sideTab === 'best' && (
-              <div>
-                <div className="eyebrow">Consenso en vivo</div>
-                <p style={{ marginTop: 6, fontSize: 'var(--text-xs)', color: 'var(--ink-2)' }}>
-                  Priorizamos días 100% verdes (sin nadie en rojo) con más amigos confirmados.
-                </p>
-
-                {bestDays.length === 0 ? (
-                  <p style={{ marginTop: 16, fontSize: 'var(--text-sm)', color: 'var(--ink-3)' }}>
-                    Todavía no hay votos positivos. Toca los días en que puedes en el calendario para
-                    empezar a calcular las mejores fechas.
-                  </p>
-                ) : (
-                  <div style={{ marginTop: 12 }}>
-                    {bestDays.map((item) => {
-                      const pct = Math.min(1, item.availableCount / Math.max(1, members.length));
-                      return (
-                        <div key={item.date} className="rank-item">
-                          <div className="rank-item-top">
-                            <button
-                              type="button"
-                              style={{ textAlign: 'left', fontWeight: 600, fontSize: 'var(--text-sm)' }}
-                              onClick={() => jumpToDate(item.date)}
-                            >
-                              {formatFullDateEs(item.date)}
-                            </button>
-                            <span className={`stamp ${item.isUnanimousGreen ? 'stamp-go' : 'stamp-warn'}`}>
-                              {item.availableCount}/{members.length} ✓
-                              {item.unavailableCount > 0 ? ` · ${item.unavailableCount}✕` : ''}
-                            </span>
-                          </div>
-
-                          <div className="rank-bar-track" aria-hidden="true">
-                            <div
-                              className={`rank-bar-fill ${item.isUnanimousGreen ? '' : 'has-conflict'}`}
-                              style={{ transform: `scaleX(${Math.max(0.08, pct)})` }}
-                            />
-                          </div>
-
-                          {isOwner && (
-                            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                              <button
-                                type="button"
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => void handleConfirmDate(item.date)}
-                              >
-                                <CalendarCheck2 size={13} />
-                                {junte.confirmed_date === item.date ? 'Fecha actual' : 'Fijar este día'}
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {sideTab === 'group' && (
-              <div>
-                <div className="eyebrow">Participantes ({members.length})</div>
-                <div style={{ marginTop: 8 }}>
-                  {members.map((m) => (
-                    <div key={m.user_id} className="member-row">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <Avatar name={m.profile.display_name} tone={m.profile.avatar_tone} />
-                        <div>
-                          <div style={{ fontSize: 'var(--text-sm)', fontWeight: 500 }}>
-                            {m.profile.display_name}
-                            {m.user_id === currentUserId ? ' (tú)' : ''}
-                          </div>
-                          <div className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--ink-3)' }}>
-                            {m.role === 'owner' ? 'Organizador' : 'Participante'}
-                          </div>
-                        </div>
-                      </div>
-
-                      {isOwner && m.role !== 'owner' && (
-                        confirmKickId === m.user_id ? (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <button
-                              type="button"
-                              className="btn btn-block is-active btn-sm"
-                              onClick={() => {
-                                setConfirmKickId(null);
-                                void handleKickMember(m.user_id, m.profile.display_name);
-                              }}
-                            >
-                              Retirar
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => setConfirmKickId(null)}
-                            >
-                              No
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn-icon"
-                            title={`Retirar a ${m.profile.display_name}`}
-                            aria-label={`Retirar a ${m.profile.display_name}`}
-                            onClick={() => setConfirmKickId(m.user_id)}
-                          >
-                            <UserMinus size={14} />
-                          </button>
-                        )
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                {!isOwner && (
-                  <div style={{ marginTop: 12 }}>
-                    {!confirmLeave ? (
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-sm"
-                        style={{ width: '100%' }}
-                        onClick={() => setConfirmLeave(true)}
-                      >
-                        <LogOut size={14} />
-                        Salir de este junte
-                      </button>
-                    ) : (
-                      <div className="alert-bar" style={{ flexDirection: 'column', gap: 10 }}>
-                        <span>
-                          ¿Salir de este junte? Se borrarán tus votos y marcas de la lista &ldquo;Qué llevar&rdquo;.
-                        </span>
-                        <div style={{ display: 'flex', gap: 8 }}>
-                          <button
-                            type="button"
-                            className="btn btn-block is-active btn-sm"
-                            onClick={() => {
-                              setConfirmLeave(false);
-                              void handleLeaveJunte();
-                            }}
-                          >
-                            Sí, salir
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => setConfirmLeave(false)}
-                          >
-                            Cancelar
-                          </button>
-                        </div>
-                      </div>
                     )}
                   </div>
-                )}
 
-                <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid var(--rule)' }}>
-                  <div className="eyebrow">Actividad reciente</div>
-                  <ul className="activity-list" style={{ marginTop: 6 }}>
-                    {activity.slice(0, 15).map((item) => (
-                      <li key={item.id} className="activity-item">
-                        <strong>{item.actor_name}</strong> {describeActivity(item)}
-                        <span className="activity-time">{formatRelativeTimeEs(item.created_at)}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <span className="badge badge-ok">
+                      ✓ {selectedSummary.availableVotes.length} pueden
+                    </span>
+                    <span className="badge badge-danger">
+                      ✕ {selectedSummary.unavailableVotes.length} no pueden
+                    </span>
+                  </div>
+
+                  {isOwner && selectedSummary.selectable && junte.confirmed_date !== selectedDate && (
+                    <div
+                      style={{
+                        padding: 12,
+                        borderRadius: 'var(--radius-md)',
+                        background: 'var(--bg-subtle)',
+                        border: '1px solid var(--border-subtle)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 8,
+                      }}
+                    >
+                      <label className="field">
+                        <span className="field-label">Horario al confirmar (opcional)</span>
+                        <input
+                          className="input"
+                          type="text"
+                          maxLength={60}
+                          value={confirmTimeInput}
+                          onChange={(e) => setConfirmTimeInput(e.target.value)}
+                          placeholder="Ej. 20:00"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={confirmBusy}
+                        onClick={() => handleConfirmDate(selectedDate)}
+                      >
+                        {confirmBusy ? 'Confirmando…' : 'Confirmar este día'}
+                      </button>
+                    </div>
+                  )}
+
+                  {selectedSummary.availableVotes.length > 0 && (
+                    <div className="vote-chip-list">
+                      <span className="section-kicker">Pueden asistir</span>
+                      {selectedSummary.availableVotes.map((v) => {
+                        const info = memberMap.get(v.user_id);
+                        return (
+                          <div key={v.id} className="vote-row">
+                            <div className="vote-row-left">
+                              <Avatar name={info?.name ?? 'M'} tone={info?.tone} />
+                              <div>
+                                <div className="vote-row-name">{info?.name ?? 'Integrante'}</div>
+                                {v.reason && <div className="vote-row-reason">{v.reason}</div>}
+                              </div>
+                            </div>
+                            <span className="badge badge-ok">✓</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {selectedSummary.unavailableVotes.length > 0 && (
+                    <div className="vote-chip-list">
+                      <span className="section-kicker">No pueden</span>
+                      {selectedSummary.unavailableVotes.map((v) => {
+                        const info = memberMap.get(v.user_id);
+                        return (
+                          <div key={v.id} className="vote-row">
+                            <div className="vote-row-left">
+                              <Avatar name={info?.name ?? 'M'} tone={info?.tone} />
+                              <div>
+                                <div className="vote-row-name">{info?.name ?? 'Integrante'}</div>
+                                {v.reason && <div className="vote-row-reason">{v.reason}</div>}
+                              </div>
+                            </div>
+                            <span className="badge badge-danger">✕</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {selectedSummary.noteVotes.length > 0 && (
+                    <div className="vote-chip-list">
+                      <span className="section-kicker">Notas</span>
+                      {selectedSummary.noteVotes.map((v) => {
+                        const info = memberMap.get(v.user_id);
+                        return (
+                          <div key={v.id} className="vote-row">
+                            <div className="vote-row-left">
+                              <Avatar name={info?.name ?? 'M'} tone={info?.tone} />
+                              <div>
+                                <div className="vote-row-name">{info?.name ?? 'Integrante'}</div>
+                                <div className="vote-row-reason">{v.reason}</div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {selectedSummary.availableVotes.length === 0 &&
+                    selectedSummary.unavailableVotes.length === 0 &&
+                    selectedSummary.noteVotes.length === 0 && (
+                      <p style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}>
+                        Todavía no hay votos para esta fecha.
+                      </p>
+                    )}
+                </>
+              )}
+            </div>
+          )}
+
+          {activeSidePanel === 'top' && (
+            <div className="inspector-section">
+              <div>
+                <strong style={{ fontSize: 15 }}>Mejores fechas</strong>
+                <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                  Ordenadas por mayor disponibilidad y menos bloqueos.
+                </p>
+              </div>
+
+              {rankedDates.length === 0 ? (
+                <div className="alert">Todavía no hay votos registrados.</div>
+              ) : (
+                <div className="vote-chip-list">
+                  {rankedDates.map((d, idx) => (
+                    <button
+                      key={d.date}
+                      type="button"
+                      className="ranking-item"
+                      onClick={() => jumpToDate(d.date)}
+                    >
+                      <div style={{ textAlign: 'left' }}>
+                        <div className="ranking-date">
+                          #{idx + 1} · {formatShortDate(d.date)}
+                        </div>
+                        <div className="ranking-sub">
+                          {d.availableVotes.length} pueden
+                          {d.unavailableVotes.length > 0
+                            ? ` · ${d.unavailableVotes.length} no pueden`
+                            : ' · Sin bloqueos'}
+                        </div>
+                      </div>
+                      <span
+                        className={`badge ${d.unavailableVotes.length === 0 ? 'badge-ok' : 'badge-warn'}`}
+                      >
+                        {Math.round(d.availableRatio * 100)}%
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeSidePanel === 'bring' && (
+            <BringChecklistPanel
+              junteId={junte.id}
+              isOwner={isOwner}
+              currentUserId={currentUserId}
+              items={bringItems}
+              checks={bringChecks}
+              members={members}
+              onRefresh={() => loadWorkspace(true)}
+              onToast={onToast}
+            />
+          )}
+
+          {activeSidePanel === 'group' && (
+            <div className="inspector-section">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <strong style={{ fontSize: 15 }}>Integrantes ({members.length})</strong>
+                {!isOwner && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={leavingBusy}
+                    onClick={handleLeaveJunte}
+                  >
+                    {leavingBusy ? 'Saliendo…' : 'Salir del grupo'}
+                  </button>
+                )}
+              </div>
+
+              <div className="vote-chip-list">
+                {members.map((m) => (
+                  <div key={m.user_id} className="vote-row" style={{ alignItems: 'center' }}>
+                    <div className="vote-row-left" style={{ alignItems: 'center' }}>
+                      <Avatar name={m.profile.display_name} tone={m.profile.avatar_tone} />
+                      <div>
+                        <div className="vote-row-name">
+                          {m.profile.display_name}
+                          {m.user_id === currentUserId ? ' (tú)' : ''}
+                        </div>
+                        <div className="vote-row-reason">
+                          {m.role === 'owner' ? 'Organizador' : 'Integrante'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {isOwner && m.user_id !== currentUserId && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => handleKickMember(m.user_id)}
+                      >
+                        Quitar
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ marginTop: 8 }}>
+                <span className="section-kicker">Actividad reciente</span>
+                <div className="activity-list" style={{ marginTop: 8 }}>
+                  {activity.length === 0 ? (
+                    <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                      Sin actividad registrada.
+                    </span>
+                  ) : (
+                    activity.map((act) => (
+                      <div key={act.id} className="activity-item">
+                        <span>
+                          {describeActivity(act.action, act.actor_name, act.target_date, act.detail)}
+                        </span>
+                        <span style={{ color: 'var(--ink-muted)', flexShrink: 0 }}>
+                          {formatRelativeTime(act.created_at)}
+                        </span>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
-            )}
+            </div>
+          )}
 
-            {sideTab === 'settings' && isOwner && (
-              <OwnerSettingsPanel
-                junte={junte}
-                bringCount={bringItems.length}
-                onOpenBringTab={openBringView}
-                onSaveSettings={handleSaveSettings}
-                onRotateInvite={handleRotateInvite}
-                onDeleteJunte={handleDeleteJunte}
-              />
-            )}
-          </div>
+          {activeSidePanel === 'settings' && isOwner && (
+            <OwnerSettingsPanel
+              junte={junte}
+              onUpdated={(updated) =>
+                setData((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        junte: {
+                          ...updated,
+                          invite_code: updated.invite_code ?? prev.junte.invite_code,
+                        },
+                      }
+                    : prev,
+                )
+              }
+              onDeleted={() => {
+                onToast('Junte eliminado', 'ok');
+                onBack();
+              }}
+              onToast={onToast}
+            />
+          )}
         </aside>
       </div>
 
-      {reasonModalState && (
+      {/* Thumb-zone mobile Bottom Bar */}
+      <nav className="mobile-bottom-bar" aria-label="Secciones del calendario">
+        <button
+          type="button"
+          className={`mobile-tab-btn ${mobileSection === 'calendar' ? 'is-active' : ''}`}
+          onClick={() => setMobileSection('calendar')}
+        >
+          <span aria-hidden="true">📅</span>
+          <span>Calendario</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-tab-btn ${mobileSection === 'top' ? 'is-active' : ''}`}
+          onClick={() => setMobileSection('top')}
+        >
+          <span aria-hidden="true">★</span>
+          <span>Top</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-tab-btn ${mobileSection === 'bring' ? 'is-active' : ''}`}
+          onClick={() => setMobileSection('bring')}
+        >
+          <span aria-hidden="true">✓</span>
+          <span>Llevar</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-tab-btn ${mobileSection === 'group' ? 'is-active' : ''}`}
+          onClick={() => setMobileSection('group')}
+        >
+          <span aria-hidden="true">👥</span>
+          <span>Grupo</span>
+        </button>
+        {isOwner && (
+          <button
+            type="button"
+            className={`mobile-tab-btn ${mobileSection === 'settings' ? 'is-active' : ''}`}
+            onClick={() => setMobileSection('settings')}
+          >
+            <span aria-hidden="true">⚙</span>
+            <span>Ajustes</span>
+          </button>
+        )}
+      </nav>
+
+      {reasonModal && (
         <ReasonModal
-          isoDate={reasonModalState.isoDate}
-          initialStatus={reasonModalState.initialStatus}
-          initialReason={reasonModalState.initialReason}
+          dateISO={reasonModal.dateISO}
+          initialStatus={reasonModal.status}
+          initialReason={reasonModal.reason}
           requireReasonOnUnavailable={junte.require_reason_on_unavailable}
-          onClose={() => setReasonModalState(null)}
           onSave={async (status, reason) => {
-            await applyVote(reasonModalState.isoDate, status, reason);
+            await saveVote(reasonModal.dateISO, status, reason);
           }}
+          onRemove={
+            reasonModal.hasExisting
+              ? async () => {
+                  await clearVote(reasonModal.dateISO);
+                }
+              : undefined
+          }
+          onClose={() => setReasonModal(null)}
         />
       )}
 
-      {showShareModal && junte.confirmed_date && (
-        <ShareConfirmedModal
-          junte={junte}
-          ownerName={ownerName}
-          memberNames={members.map((m) => m.profile.display_name)}
-          bringItems={bringItems}
-          onClose={() => setShowShareModal(false)}
-          onNotify={onNotify}
-        />
+      {shareModalOpen && (
+        <Suspense fallback={null}>
+          <ShareConfirmedModal
+            junte={junte}
+            members={members}
+            bringItems={bringItems}
+            bringChecks={bringChecks}
+            onClose={() => setShareModalOpen(false)}
+            onToast={onToast}
+          />
+        </Suspense>
       )}
     </main>
   );

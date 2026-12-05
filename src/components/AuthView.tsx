@@ -1,595 +1,457 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import {
-  AlertCircle,
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  HelpCircle,
-  Lock,
-  Mail,
-  MessageSquareText,
-  Sparkles,
-  X,
-} from 'lucide-react';
-import { BrandMark } from './BrandMark';
-import { extractInviteCode, friendlyErrorMessage } from '../lib/security';
-import { sendMagicLink, sendPasswordResetEmail, signInWithEmail, signUpWithEmail } from '../lib/api';
-
-import type { LegalDocKind } from './LegalPageView';
+  sendMagicLink,
+  sendPasswordResetEmail,
+  signInWithEmail,
+  signUpWithEmail,
+} from '../lib/api';
+import { friendlyErrorMessage } from '../lib/security';
 
 interface AuthViewProps {
-  pendingInviteCode?: string | null;
   pendingInviteTitle?: string | null;
-  pendingInviteError?: string | null;
-  pendingInviteLoading?: boolean;
-  onAuthenticated: () => void;
-  onOpenInviteCode: (code: string) => void;
-  onClearInvite?: () => void;
-  onOpenLegal?: (doc: LegalDocKind) => void;
+  pendingInvitePath?: string | null;
+  onAuthSuccess: () => void;
+  onOpenLegal?: (path: string) => void;
 }
 
 type AuthMode = 'login' | 'signup' | 'magic' | 'reset';
 
-interface SpecimenDay {
-  day: string;
-  label: string;
-  state: 'go' | 'block' | 'empty';
-  count: string;
-  pending?: string;
-  note?: string;
+interface DemoDay {
+  day: number;
+  state: 'empty' | 'ok' | 'best' | 'blocked';
+  ratio?: string;
 }
 
-const INITIAL_SPECIMEN: SpecimenDay[] = [
-  { day: 'Vie 12', label: 'Todos pueden', state: 'go', count: '4/4 ✓', pending: '0 sin resp.' },
-  {
-    day: 'Sáb 13',
-    label: 'Conflicto',
-    state: 'block',
-    count: '3✓ · 1✕',
-    pending: '0 sin resp.',
-    note: 'Mateo: Graduación de la promo',
-  },
-  { day: 'Dom 14', label: 'Pueden 3', state: 'go', count: '3✓ · 1?', pending: '1 sin responder' },
-  { day: 'Vie 19', label: 'Sin votos', state: 'empty', count: '4 sin resp.', pending: 'Nadie votó aún' },
+const INITIAL_DEMO_DAYS: DemoDay[] = [
+  { day: 12, state: 'empty' },
+  { day: 13, state: 'ok', ratio: '4/6' },
+  { day: 14, state: 'blocked', ratio: '1 ✕' },
+  { day: 15, state: 'ok', ratio: '5/6' },
+  { day: 16, state: 'best', ratio: '6/6' },
+  { day: 17, state: 'ok', ratio: '5/6' },
+  { day: 18, state: 'empty' },
 ];
 
 export function AuthView({
-  pendingInviteCode,
   pendingInviteTitle,
-  pendingInviteError,
-  pendingInviteLoading,
-  onAuthenticated,
-  onOpenInviteCode,
-  onClearInvite,
+  pendingInvitePath,
+  onAuthSuccess,
   onOpenLegal,
 }: AuthViewProps) {
-  const [mode, setMode] = useState<AuthMode>(pendingInviteCode ? 'signup' : 'login');
-  const [displayName, setDisplayName] = useState('');
+  const [authModalOpen, setAuthModalOpen] = useState(Boolean(pendingInviteTitle));
+  const [mode, setMode] = useState<AuthMode>('signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [acceptedPolicies, setAcceptedPolicies] = useState(false);
-  const [inviteInput, setInviteInput] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [displayName, setDisplayName] = useState('');
+  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const [specimen, setSpecimen] = useState<SpecimenDay[]>(INITIAL_SPECIMEN);
-  const [activeSpecimenIdx, setActiveSpecimenIdx] = useState<number>(1);
+  // Interactive landing preview state
+  const [demoDays, setDemoDays] = useState<DemoDay[]>(INITIAL_DEMO_DAYS);
+  const [demoHint, setDemoHint] = useState('Sábado 16 lidera · 6 de 6 disponibles');
 
-  const toggleSpecimenDay = (idx: number) => {
-    setActiveSpecimenIdx(idx);
-    setSpecimen((prev) =>
-      prev.map((item, i) => {
-        if (i !== idx) return item;
-        if (item.state === 'empty') {
-          return {
-            ...item,
-            state: 'go',
-            label: 'Puedo',
-            count: '1✓ · 3?',
-            pending: '3 sin responder',
-            note: undefined,
-          };
-        }
-        if (item.state === 'go') {
-          return {
-            ...item,
-            state: 'block',
-            label: 'Alguien no puede',
-            count: '3✓ · 1✕',
-            pending: '0 sin resp.',
-            note: item.note ?? 'Motivo anotado: "Tenemos nuestra graduación"',
-          };
-        }
-        return {
-          ...item,
-          state: 'go',
-          label: 'Todos pueden',
-          count: '4/4 ✓',
-          pending: '0 sin resp.',
-          note: undefined,
-        };
-      }),
-    );
-  };
-
-  const switchMode = (next: AuthMode) => {
-    setMode(next);
+  function openAuth(initialMode: AuthMode) {
+    setMode(initialMode);
     setError(null);
-    setInfoMessage(null);
-  };
+    setNotice(null);
+    setAuthModalOpen(true);
+  }
 
-  const handleSubmit = async (e: FormEvent) => {
+  function toggleDemoDay(index: number) {
+    setDemoDays((prev) => {
+      const next = prev.map((item, idx) => {
+        if (idx !== index) return item;
+        if (item.state === 'empty') return { ...item, state: 'ok' as const, ratio: '5/6' };
+        if (item.state === 'ok') return { ...item, state: 'blocked' as const, ratio: '1 ✕' };
+        if (item.state === 'blocked') return { ...item, state: 'empty' as const, ratio: undefined };
+        return item;
+      });
+      const clicked = next[index];
+      if (clicked.state === 'ok') {
+        setDemoHint(`Día ${clicked.day} marcado como disponible`);
+      } else if (clicked.state === 'blocked') {
+        setDemoHint(`Día ${clicked.day} marcado como ocupado`);
+      } else if (clicked.state === 'best') {
+        setDemoHint(`Sábado ${clicked.day} · todo el grupo coincide`);
+      } else {
+        setDemoHint('Toca cualquier día para probar cómo vota tu grupo');
+      }
+      return next;
+    });
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    setInfoMessage(null);
+    setNotice(null);
 
-    if (mode === 'reset') {
-      setSubmitting(true);
-      try {
-        await sendPasswordResetEmail(email);
-        setInfoMessage(
-          'Si existe una cuenta con ese correo, te enviamos un enlace para restablecer tu contraseña. Revisa tu bandeja o spam.',
-        );
-      } catch (err) {
-        setError(friendlyErrorMessage(err));
-      } finally {
-        setSubmitting(false);
-      }
+    if ((mode === 'signup' || mode === 'magic') && !consentAccepted) {
+      setError('Acepta la Política de Privacidad y los Términos para continuar.');
       return;
     }
 
-    if (mode === 'magic') {
-      if (displayName.trim().length > 0 && displayName.trim().length < 2) {
-        setError('Escribe al menos 2 letras para tu nombre (o déjalo vacío si ya tienes cuenta).');
-        return;
-      }
-      setSubmitting(true);
-      try {
-        const redirectPath = pendingInviteCode ? `/j/${pendingInviteCode}` : '/';
-        await sendMagicLink(email, displayName, redirectPath);
-        setInfoMessage(
-          '¡Enlace mágico enviado! Abre el correo desde este navegador para entrar al instante sin contraseña.',
-        );
-      } catch (err) {
-        setError(friendlyErrorMessage(err));
-      } finally {
-        setSubmitting(false);
-      }
-      return;
-    }
-
-    if (mode === 'signup') {
-      if (displayName.trim().length < 2) {
-        setError('Escribe tu nombre (mínimo 2 letras) para que tus amigos te reconozcan.');
-        return;
-      }
-      if (password.length < 8) {
-        setError('Usa una contraseña de al menos 8 caracteres.');
-        return;
-      }
-      if (!acceptedPolicies) {
-        setError('Debes aceptar la Política de Privacidad y los Términos de uso para crear tu cuenta.');
-        return;
-      }
-    }
-
-    setSubmitting(true);
+    setBusy(true);
     try {
-      if (mode === 'signup') {
-        await signUpWithEmail(email, password, displayName);
-      } else {
+      if (mode === 'login') {
         await signInWithEmail(email, password);
+        onAuthSuccess();
+      } else if (mode === 'signup') {
+        if (displayName.trim().length < 2) {
+          throw new Error('INVALID_NAME: Escribe tu nombre (mínimo 2 caracteres).');
+        }
+        const session = await signUpWithEmail(email, password, displayName);
+        if (session) {
+          onAuthSuccess();
+        } else {
+          setNotice(
+            'Cuenta creada. Revisa tu correo para confirmarla y vuelve a iniciar sesión.',
+          );
+        }
+      } else if (mode === 'magic') {
+        await sendMagicLink(email, displayName, pendingInvitePath || '/');
+        setNotice(
+          'Te enviamos un enlace directo de acceso a tu correo. Ábrelo desde este navegador.',
+        );
+      } else {
+        await sendPasswordResetEmail(email);
+        setNotice(
+          'Si el correo está registrado, recibirás un enlace para definir una nueva contraseña.',
+        );
       }
-      onAuthenticated();
     } catch (err) {
       setError(friendlyErrorMessage(err));
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
-  };
+  }
 
-  const handleOpenCode = (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    const code = extractInviteCode(inviteInput);
-    if (!code) {
-      setError('Pega un enlace de invitación válido o un código de 24 caracteres.');
-      return;
-    }
-    onOpenInviteCode(code);
-  };
+  function renderAuthForm() {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {pendingInviteTitle && (
+          <div className="alert alert-ok">
+            Te invitaron a <strong>{pendingInviteTitle}</strong>. Entra o crea tu cuenta para votar.
+          </div>
+        )}
 
-  const activeSpecimen = specimen[activeSpecimenIdx];
+        {mode !== 'reset' ? (
+          <div className="auth-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'signup'}
+              className={`auth-tab ${mode === 'signup' ? 'is-active' : ''}`}
+              onClick={() => {
+                setMode('signup');
+                setError(null);
+                setNotice(null);
+              }}
+            >
+              Crear cuenta
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'login'}
+              className={`auth-tab ${mode === 'login' ? 'is-active' : ''}`}
+              onClick={() => {
+                setMode('login');
+                setError(null);
+                setNotice(null);
+              }}
+            >
+              Entrar
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'magic'}
+              className={`auth-tab ${mode === 'magic' ? 'is-active' : ''}`}
+              onClick={() => {
+                setMode('magic');
+                setError(null);
+                setNotice(null);
+              }}
+            >
+              Sin clave
+            </button>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <strong>Recuperar contraseña</strong>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setMode('login');
+                setError(null);
+                setNotice(null);
+              }}
+            >
+              ← Volver
+            </button>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {(mode === 'signup' || mode === 'magic') && (
+            <label className="field">
+              <span className="field-label">
+                Tu nombre {mode === 'magic' && <span className="field-hint">(opcional si ya tienes cuenta)</span>}
+              </span>
+              <input
+                className="input"
+                type="text"
+                required={mode === 'signup'}
+                minLength={2}
+                maxLength={50}
+                autoComplete="name"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="Ej. Valeria"
+              />
+            </label>
+          )}
+
+          <label className="field">
+            <span className="field-label">Correo electrónico</span>
+            <input
+              className="input"
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="tu@correo.com"
+            />
+          </label>
+
+          {(mode === 'login' || mode === 'signup') && (
+            <label className="field">
+              <span className="field-label">
+                Contraseña
+                {mode === 'login' && (
+                  <button
+                    type="button"
+                    className="footer-link-btn text-link"
+                    style={{ fontSize: 12 }}
+                    onClick={() => {
+                      setMode('reset');
+                      setError(null);
+                      setNotice(null);
+                    }}
+                  >
+                    ¿La olvidaste?
+                  </button>
+                )}
+              </span>
+              <input
+                className="input"
+                type="password"
+                required
+                minLength={8}
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Mínimo 8 caracteres"
+              />
+            </label>
+          )}
+
+          {(mode === 'signup' || mode === 'magic') && (
+            <label className="consent-check">
+              <input
+                type="checkbox"
+                checked={consentAccepted}
+                onChange={(e) => setConsentAccepted(e.target.checked)}
+              />
+              <span>
+                Acepto la{' '}
+                <a
+                  href="/privacidad"
+                  onClick={(e) => {
+                    if (onOpenLegal) {
+                      e.preventDefault();
+                      onOpenLegal('/privacidad');
+                    }
+                  }}
+                >
+                  Política de Privacidad
+                </a>{' '}
+                y los{' '}
+                <a
+                  href="/terminos"
+                  onClick={(e) => {
+                    if (onOpenLegal) {
+                      e.preventDefault();
+                      onOpenLegal('/terminos');
+                    }
+                  }}
+                >
+                  Términos del Servicio
+                </a>
+                .
+              </span>
+            </label>
+          )}
+
+          {error && <div className="alert alert-danger">{error}</div>}
+          {notice && <div className="alert alert-ok">{notice}</div>}
+
+          <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>
+            {busy
+              ? 'Procesando…'
+              : mode === 'signup'
+                ? 'Crear cuenta gratis'
+                : mode === 'login'
+                  ? 'Iniciar sesión'
+                  : mode === 'magic'
+                    ? 'Enviar enlace de acceso'
+                    : 'Enviar enlace de recuperación'}
+          </button>
+        </form>
+      </div>
+    );
+  }
 
   return (
-    <div className="auth-page">
-      <section className="auth-editorial" aria-label="Cómo funciona Junte">
-        <div>
-          <div className="brand-link">
-            <BrandMark size={26} />
-            <span>Junte</span>
-            <span className="brand-sub">Agenda de grupo</span>
+    <main className="landing-shell">
+      <section className="landing-hero">
+        <div className="landing-copy">
+          <div>
+            <span className="badge badge-brand">Calendario privado para grupos</span>
           </div>
 
-          <div style={{ marginTop: 'var(--s-6)' }}>
-            <h1 className="auth-headline">
-              Acuerden el día sin cien mensajes en el chat.
-            </h1>
-            <p className="auth-lead">
-              Crea un junte con asunto, plan y lista de qué llevar. Comparte el enlace privado
-              con tus amigos y marquen qué días pueden (✓) o no pueden (✕), diferenciando siempre
-              a quienes todavía no respondieron.
-            </p>
+          <h1 className="landing-title">
+            Encuentra el día en que todos pueden juntarse.
+          </h1>
+
+          <p className="landing-lead">
+            Crea un calendario en segundos, comparte un enlace privado y deja que tu grupo marque
+            disponibilidad, motivos y qué va a llevar en tiempo real.
+          </p>
+
+          <div className="landing-cta-row">
+            <button
+              type="button"
+              className="btn btn-primary btn-lg"
+              onClick={() => openAuth('signup')}
+            >
+              Crear mi primer junte
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-lg"
+              onClick={() => openAuth('login')}
+            >
+              Ya tengo cuenta
+            </button>
           </div>
 
-          <div className="specimen-box" aria-label="Vista previa interactiva del calendario">
-            <div className="specimen-header">
-              <div>
-                <div className="eyebrow">Prueba el funcionamiento</div>
-                <div className="specimen-title">Asado de cierre de semestre</div>
-              </div>
-              <span className="stamp">Regla: rojo si 1+ ✕</span>
-            </div>
-
-            <div className="specimen-grid">
-              {specimen.map((item, idx) => (
-                <button
-                  key={item.day}
-                  type="button"
-                  onClick={() => toggleSpecimenDay(idx)}
-                  className={`specimen-day ${
-                    item.state === 'go'
-                      ? 'state-go'
-                      : item.state === 'block'
-                        ? 'state-block'
-                        : ''
-                  }`}
-                  style={
-                    activeSpecimenIdx === idx
-                      ? { boxShadow: 'inset 0 0 0 1.5px var(--ink)' }
-                      : undefined
-                  }
-                >
-                  <div className="specimen-day-num">
-                    <span>{item.day}</span>
-                    {item.state === 'go' && <Check size={13} strokeWidth={2.2} aria-label="Disponible" />}
-                    {item.state === 'block' && <X size={13} strokeWidth={2.2} aria-label="Conflicto" />}
-                    {item.state === 'empty' && <HelpCircle size={12} strokeWidth={1.8} aria-label="Sin respuesta" />}
-                  </div>
-                  <div className="specimen-day-meta">{item.count}</div>
-                </button>
-              ))}
-            </div>
-
-            <div className="specimen-note">
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <MessageSquareText size={13} strokeWidth={1.75} />
-                {activeSpecimen.note
-                  ? activeSpecimen.note
-                  : activeSpecimen.state === 'go'
-                    ? `${activeSpecimen.day}: ${activeSpecimen.count} (${activeSpecimen.pending ?? 'sin conflictos'}).`
-                    : `${activeSpecimen.day}: sin votos todavía (nadie marcó aún). Toca para probar.`}
-              </span>
-              <span className="font-mono" style={{ flexShrink: 0 }}>
-                {activeSpecimen.day}
-              </span>
-            </div>
-          </div>
+          <p className="landing-note">
+            Gratis, privado por enlace y sin publicidad.
+          </p>
         </div>
 
-        <dl className="auth-rules-list">
-          <div className="auth-rule-item">
-            <dt>01 · Reglas claras (✓ / ✕ / ?)</dt>
-            <dd>
-              El dueño elige si basta 1 &ldquo;no puedo&rdquo; (✕) para pintar rojo o mostrar conflicto parcial,
-              siempre separando a quienes aún no votaron (?).
-            </dd>
+        <div className="demo-card" aria-label="Vista previa interactiva de un calendario en Junte">
+          <div className="demo-card-head">
+            <div>
+              <div className="demo-card-title">Cena de cumpleaños de Diego</div>
+              <div className="demo-card-sub">6 integrantes · 20:00 · Zona Norte</div>
+            </div>
+            <span className="badge badge-ok">En vivo</span>
           </div>
-          <div className="auth-rule-item">
-            <dt>02 · Motivos y checklist</dt>
-            <dd>
-              Anota causas importantes (viajes, graduaciones) y marca en un toque qué llevas de la lista del organizador.
-            </dd>
+
+          <div className="demo-grid">
+            {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => (
+              <div key={d} className="demo-dow">
+                {d}
+              </div>
+            ))}
+            {demoDays.map((item, idx) => (
+              <button
+                key={item.day}
+                type="button"
+                className={`demo-cell is-interactive state-${item.state}`}
+                onClick={() => toggleDemoDay(idx)}
+              >
+                <span>{item.day}</span>
+                <span className="demo-cell-ratio">{item.ratio ?? '·'}</span>
+              </button>
+            ))}
           </div>
-          <div className="auth-rule-item">
-            <dt>03 · Enlaces privados revocables</dt>
-            <dd>
-              Solo quienes tienen el enlace entran al junte; el dueño puede revocarlo para nuevos ingresos en un clic.
-            </dd>
+
+          <div className="demo-card-footer">
+            <span>{demoHint}</span>
+            <span style={{ color: 'var(--ink-muted)' }}>Toca un día</span>
           </div>
-        </dl>
+        </div>
       </section>
 
-      <main className="auth-panel">
-        <div className="auth-panel-inner">
-          {pendingInviteCode && pendingInviteError && (
-            <div className="alert-bar" role="alert" style={{ marginBottom: 'var(--s-4)', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-                <div>
-                  <strong>Enlace inválido o revocado</strong>
-                  <div style={{ marginTop: 2 }}>{pendingInviteError}</div>
-                </div>
-              </div>
-              {onClearInvite && (
+      <section className="landing-features" aria-label="Cómo funciona">
+        <article className="feature-tile">
+          <h3>Votación directa</h3>
+          <p>
+            Marca días disponibles u ocupados en un toque. Si un día no te sirve, agrega el motivo
+            para que el grupo lo vea claro.
+          </p>
+        </article>
+        <article className="feature-tile">
+          <h3>Lista de qué llevar</h3>
+          <p>
+            Cada persona marca lo que se compromete a traer para evitar duplicados o faltantes a
+            última hora.
+          </p>
+        </article>
+        <article className="feature-tile">
+          <h3>Confirmación lista para WhatsApp</h3>
+          <p>
+            Cuando eligen el día, descarga la tarjeta visual o el archivo de calendario (.ics) y
+            compártelo en el grupo.
+          </p>
+        </article>
+      </section>
+
+      {authModalOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="auth-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !pendingInviteTitle) {
+              setAuthModalOpen(false);
+            }
+          }}
+        >
+          <div className="modal-sheet modal-sheet-sm">
+            <div className="modal-header">
+              <h2 id="auth-modal-title" className="modal-title">
+                {mode === 'signup'
+                  ? 'Crea tu cuenta'
+                  : mode === 'login'
+                    ? 'Bienvenido de vuelta'
+                    : mode === 'magic'
+                      ? 'Acceso sin contraseña'
+                      : 'Recuperar acceso'}
+              </h2>
+              {!pendingInviteTitle && (
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
-                  style={{ alignSelf: 'flex-start' }}
-                  onClick={onClearInvite}
+                  className="btn btn-ghost btn-icon btn-sm"
+                  onClick={() => setAuthModalOpen(false)}
+                  aria-label="Cerrar"
                 >
-                  Quitar enlace y continuar sin invitación
+                  ✕
                 </button>
               )}
             </div>
-          )}
-
-          {pendingInviteCode && !pendingInviteError && (
-            <div className="alert-bar alert-bar-info" style={{ marginBottom: 'var(--s-4)' }}>
-              <Lock size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-              <div>
-                <strong>Invitación recibida</strong>
-                <div style={{ marginTop: 2 }}>
-                  {pendingInviteLoading
-                    ? 'Verificando enlace del junte...'
-                    : pendingInviteTitle
-                      ? `Entra o crea tu cuenta en segundos para votar en "${pendingInviteTitle}".`
-                      : 'Inicia sesión o crea tu cuenta en segundos para entrar al junte.'}
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="eyebrow">
-            {mode === 'reset'
-              ? 'Recuperar acceso'
-              : mode === 'magic'
-                ? 'Acceso rápido sin clave'
-                : 'Acceso privado'}
+            <div className="modal-body">{renderAuthForm()}</div>
           </div>
-          <h2 className="font-serif" style={{ fontSize: '1.6rem', fontWeight: 500, marginTop: 4 }}>
-            {mode === 'login'
-              ? 'Entra a tu agenda'
-              : mode === 'signup'
-                ? 'Crea tu cuenta en segundos'
-                : mode === 'magic'
-                  ? 'Entra con enlace al correo'
-                  : 'Restablece tu contraseña'}
-          </h2>
-
-          {mode !== 'reset' ? (
-            <div className="auth-tabs" role="tablist" aria-label="Tipo de acceso">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'login'}
-                className={`auth-tab ${mode === 'login' ? 'is-active' : ''}`}
-                onClick={() => switchMode('login')}
-              >
-                Iniciar sesión
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'signup'}
-                className={`auth-tab ${mode === 'signup' ? 'is-active' : ''}`}
-                onClick={() => switchMode('signup')}
-              >
-                Crear cuenta
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'magic'}
-                className={`auth-tab ${mode === 'magic' ? 'is-active' : ''}`}
-                onClick={() => switchMode('magic')}
-                title="Recibe un enlace en tu correo para entrar sin contraseña"
-              >
-                Sin clave
-              </button>
-            </div>
-          ) : (
-            <div style={{ marginTop: 'var(--s-3)', marginBottom: 'var(--s-4)' }}>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                style={{ paddingLeft: 0 }}
-                onClick={() => switchMode('login')}
-              >
-                <ArrowLeft size={14} />
-                Volver a iniciar sesión
-              </button>
-            </div>
-          )}
-
-          {error && (
-            <div className="alert-bar" role="alert" style={{ marginBottom: 'var(--s-4)' }}>
-              <span>{error}</span>
-            </div>
-          )}
-
-          {infoMessage && (
-            <div className="alert-bar alert-bar-info" role="status" style={{ marginBottom: 'var(--s-4)' }}>
-              <Mail size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-              <span>{infoMessage}</span>
-            </div>
-          )}
-
-          <form className="auth-form" onSubmit={handleSubmit}>
-            {(mode === 'signup' || mode === 'magic') && (
-              <div className="field">
-                <label className="field-label" htmlFor="auth-name">
-                  Tu nombre o apodo
-                  <span className="field-hint">
-                    {mode === 'magic' ? 'Opcional si ya tienes cuenta' : 'Visible para tus amigos'}
-                  </span>
-                </label>
-                <input
-                  id="auth-name"
-                  className="input"
-                  type="text"
-                  autoComplete="name"
-                  required={mode === 'signup'}
-                  minLength={mode === 'signup' ? 2 : undefined}
-                  maxLength={48}
-                  placeholder="Ej. Camila, Mateo..."
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                />
-              </div>
-            )}
-
-            <div className="field">
-              <label className="field-label" htmlFor="auth-email">
-                Correo electrónico
-              </label>
-              <input
-                id="auth-email"
-                className="input"
-                type="email"
-                autoComplete="email"
-                required
-                placeholder="tu@correo.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-
-            {(mode === 'login' || mode === 'signup') && (
-              <div className="field">
-                <label className="field-label" htmlFor="auth-password">
-                  Contraseña
-                  {mode === 'signup' ? (
-                    <span className="field-hint">Mínimo 8 caracteres</span>
-                  ) : (
-                    <button
-                      type="button"
-                      className="auth-inline-link"
-                      onClick={() => switchMode('reset')}
-                    >
-                      ¿Olvidaste tu contraseña?
-                    </button>
-                  )}
-                </label>
-                <input
-                  id="auth-password"
-                  className="input"
-                  type="password"
-                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                  required
-                  minLength={mode === 'signup' ? 8 : 6}
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-            )}
-
-            {mode === 'signup' && (
-              <label className="consent-check" htmlFor="accept-policies">
-                <input
-                  id="accept-policies"
-                  type="checkbox"
-                  checked={acceptedPolicies}
-                  onChange={(e) => setAcceptedPolicies(e.target.checked)}
-                />
-                <span>
-                  Acepto la{' '}
-                  <button
-                    type="button"
-                    className="auth-inline-link"
-                    onClick={() => onOpenLegal?.('privacidad')}
-                  >
-                    Política de Privacidad
-                  </button>{' '}
-                  y los{' '}
-                  <button
-                    type="button"
-                    className="auth-inline-link"
-                    onClick={() => onOpenLegal?.('terminos')}
-                  >
-                    Términos de uso
-                  </button>{' '}
-                  (tu correo no es visible para otros miembros).
-                </span>
-              </label>
-            )}
-
-            {mode === 'magic' && (
-              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--ink-2)', lineHeight: 1.5 }}>
-                Te enviamos un enlace directo de un solo uso a tu correo para entrar sin inventar contraseña.
-                Al continuar aceptas nuestra{' '}
-                <button
-                  type="button"
-                  className="auth-inline-link"
-                  onClick={() => onOpenLegal?.('privacidad')}
-                >
-                  Política de Privacidad
-                </button>.
-              </p>
-            )}
-
-            {mode === 'reset' && (
-              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--ink-2)', lineHeight: 1.5 }}>
-                Escribe tu correo registrado y te mandaremos un enlace seguro para elegir una nueva contraseña.
-              </p>
-            )}
-
-            <button className="btn btn-primary" type="submit" disabled={submitting}>
-              {submitting
-                ? 'Enviando...'
-                : mode === 'login'
-                  ? 'Entrar a Junte'
-                  : mode === 'signup'
-                    ? 'Crear cuenta y entrar'
-                    : mode === 'magic'
-                      ? 'Enviar enlace mágico'
-                      : 'Enviar enlace de recuperación'}
-              {!submitting && (mode === 'magic' ? <Sparkles size={15} /> : <ArrowRight size={15} />)}
-            </button>
-          </form>
-
-          {!pendingInviteCode && (
-            <div className="auth-divider">
-              <form onSubmit={handleOpenCode} className="field">
-                <label className="field-label" htmlFor="direct-invite">
-                  ¿Te pasaron un enlace o código?
-                </label>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <input
-                    id="direct-invite"
-                    className="input"
-                    type="text"
-                    placeholder="Pega el enlace o código de 24 letras"
-                    value={inviteInput}
-                    onChange={(e) => setInviteInput(e.target.value)}
-                  />
-                  <button className="btn btn-secondary" type="submit">
-                    Ver
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
-
-          {onOpenLegal && (
-            <footer className="auth-legal-links" aria-label="Información legal">
-              <button type="button" onClick={() => onOpenLegal('privacidad')}>
-                Privacidad
-              </button>
-              <span aria-hidden="true">·</span>
-              <button type="button" onClick={() => onOpenLegal('terminos')}>
-                Términos
-              </button>
-              <span aria-hidden="true">·</span>
-              <button type="button" onClick={() => onOpenLegal('soporte')}>
-                Soporte
-              </button>
-            </footer>
-          )}
         </div>
-      </main>
-    </div>
+      )}
+    </main>
   );
 }

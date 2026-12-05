@@ -3,6 +3,25 @@ import type { Junte } from '../types';
 const INVITE_CODE_REGEX = /^[a-f0-9]{24}$/;
 
 /**
+ * Returns the canonical public site origin, supporting VITE_SITE_URL for custom domains.
+ */
+export function getSiteOrigin(): string {
+  const configured = (import.meta.env.VITE_SITE_URL as string | undefined)?.trim();
+  if (configured) {
+    return configured.replace(/\/+$/, '');
+  }
+  return typeof window !== 'undefined' ? window.location.origin : 'https://junte-agenda.vercel.app';
+}
+
+export function getSiteHost(): string {
+  try {
+    return new URL(getSiteOrigin()).host;
+  } catch {
+    return 'junte-agenda.vercel.app';
+  }
+}
+
+/**
  * Strips Unicode BiDi override controls (Trojan Source / spoofing) and ASCII control characters.
  */
 export function sanitizeText(input: string, allowNewlines = false): string {
@@ -29,7 +48,6 @@ export function extractInviteCode(rawInput: string): string | null {
     return trimmed;
   }
 
-  // Try matching /j/<24-hex> or ?j=<24-hex> inside a pasted invite link
   const pathMatch = trimmed.match(/(?:\/j\/|[?&](?:j|code)=)([a-f0-9]{24})(?:[/?#&]|$)/);
   if (pathMatch && INVITE_CODE_REGEX.test(pathMatch[1])) {
     return pathMatch[1];
@@ -44,7 +62,7 @@ export function isValidInviteCode(code: string | null | undefined): code is stri
 
 /**
  * Strict RFC 5545 text escaping for .ics calendar generation.
- * Prevents CRLF / property injection attacks (e.g., injecting fake VALARM or ATTENDEE lines).
+ * Prevents CRLF / property injection attacks.
  */
 export function escapeIcsText(raw: string): string {
   const sanitized = sanitizeText(raw, true);
@@ -100,11 +118,11 @@ export function buildIcsCalendarFile(junte: Junte): string | null {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Junte//Agenda de Grupo//ES',
+    'PRODID:-//Junte//Calendario Grupal//ES',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
-    `UID:junte-${junte.id}@junte.app`,
+    `UID:junte-${junte.id}@junte`,
     `DTSTAMP:${stamp}`,
     `DTSTART;VALUE=DATE:${compactDate}`,
     `DTEND;VALUE=DATE:${nextCompact}`,
@@ -119,8 +137,7 @@ export function buildIcsCalendarFile(junte: Junte): string | null {
 }
 
 export function buildInviteUrl(inviteCode: string): string {
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  return `${origin}/j/${inviteCode}`;
+  return `${getSiteOrigin()}/j/${inviteCode}`;
 }
 
 export function buildWhatsAppShareText(
@@ -133,7 +150,9 @@ export function buildWhatsAppShareText(
   const lines: string[] = [];
   if (junte.confirmed_date && formattedConfirmedDate) {
     lines.push(`*${junte.title}* — Fecha confirmada`);
-    lines.push(`Día: ${formattedConfirmedDate}${junte.confirmed_time || junte.time_hint ? ` · ${junte.confirmed_time || junte.time_hint}` : ''}`);
+    lines.push(
+      `Día: ${formattedConfirmedDate}${junte.confirmed_time || junte.time_hint ? ` · ${junte.confirmed_time || junte.time_hint}` : ''}`,
+    );
     if (junte.location_hint) lines.push(`Lugar: ${junte.location_hint}`);
     if (junte.description) lines.push(`\n${junte.description}`);
     if (bringItems && bringItems.length > 0) {
@@ -145,15 +164,19 @@ export function buildWhatsAppShareText(
     if (closingNote && closingNote.trim()) {
       lines.push(`\n${closingNote.trim()}`);
     }
-    lines.push(`\nVer checklist y detalles: ${shareUrl}`);
+    if (shareUrl) {
+      lines.push(`\nVer lista y detalles: ${shareUrl}`);
+    }
   } else {
     lines.push(`*${junte.title}*`);
     if (junte.description) lines.push(junte.description);
     if (junte.time_hint || junte.location_hint) {
       lines.push([junte.time_hint, junte.location_hint].filter(Boolean).join(' · '));
     }
-    lines.push(`\nEntra para acordar el día en el calendario:`);
-    lines.push(shareUrl);
+    if (shareUrl) {
+      lines.push(`\nMarca qué días puedes aquí:`);
+      lines.push(shareUrl);
+    }
   }
   return lines.join('\n');
 }
@@ -225,10 +248,6 @@ export function friendlyErrorMessage(err: unknown): string {
   return 'Ocurrió un problema inesperado. Intenta de nuevo en unos segundos.';
 }
 
-/**
- * Detects whether a Supabase/PostgREST error indicates the current user lost access
- * to a junte (kicked, left, or deleted by owner).
- */
 export function isAccessLostError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
   const code = 'code' in err ? String((err as { code?: unknown }).code ?? '') : '';

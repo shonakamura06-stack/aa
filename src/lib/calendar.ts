@@ -325,3 +325,75 @@ export function detectPresetFromWeekdays(weekdays: number[]): CalendarPreset['id
   if (sorted === '0,5,6') return 'weekends';
   return 'custom';
 }
+
+export const WEEKDAY_LABELS = [
+  { day: 1, short: 'Lun' },
+  { day: 2, short: 'Mar' },
+  { day: 3, short: 'Mié' },
+  { day: 4, short: 'Jue' },
+  { day: 5, short: 'Vie' },
+  { day: 6, short: 'Sáb' },
+  { day: 0, short: 'Dom' },
+] as const;
+
+export const todayISODate = getTodayISO;
+export const formatMonthHeading = formatMonthYearEs;
+export const formatLongDate = formatFullDateEs;
+export const formatShortDate = formatShortDateEs;
+export const formatRelativeTime = formatRelativeTimeEs;
+
+export function parseDateParts(iso: string): { year: number; month: number; day: number } {
+  const [y, m, d] = iso.split('-').map(Number);
+  return { year: y, month: m - 1, day: d };
+}
+
+export function buildMonthMatrix(year: number, monthIndex: number): string[] {
+  return getMonthGrid(year, monthIndex).map((c) => c.iso);
+}
+
+export function monthKeyFromISO(iso: string): string {
+  return iso.slice(0, 7);
+}
+
+export function shiftMonth(year: number, monthIndex: number, delta: number): { year: number; month: number } {
+  const d = new Date(year, monthIndex + delta, 1, 12, 0, 0);
+  return { year: d.getFullYear(), month: d.getMonth() };
+}
+
+export function enumerateSelectableDates(junte: Junte, todayISO = getTodayISO()): string[] {
+  const start = junte.date_range_start > todayISO ? junte.date_range_start : todayISO;
+  const end = junte.date_range_end;
+  if (start > end) return [];
+  const result: string[] = [];
+  let cursor = start;
+  let guard = 0;
+  while (cursor <= end && guard < 370) {
+    if (isDateSelectable(junte, cursor, todayISO)) {
+      result.push(cursor);
+    }
+    cursor = addDaysISO(cursor, 1);
+    guard += 1;
+  }
+  return result;
+}
+
+export function rankBestDates(summaries: DaySummary[]): DaySummary[] {
+  return summaries
+    .filter((s) => s.selectable && s.availableVotes.length > 0)
+    .sort((a, b) => {
+      const aClean = a.unavailableVotes.length === 0 ? 1 : 0;
+      const bClean = b.unavailableVotes.length === 0 ? 1 : 0;
+      if (bClean !== aClean) return bClean - aClean;
+      if (aClean === 1) {
+        if (b.availableVotes.length !== a.availableVotes.length) {
+          return b.availableVotes.length - a.availableVotes.length;
+        }
+        return a.date.localeCompare(b.date);
+      }
+      const scoreA = a.availableVotes.length - a.unavailableVotes.length * 2;
+      const scoreB = b.availableVotes.length - b.unavailableVotes.length * 2;
+      if (scoreB !== scoreA) return scoreB - scoreA;
+      return a.date.localeCompare(b.date);
+    });
+}
+

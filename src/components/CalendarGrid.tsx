@@ -1,354 +1,265 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  MessageSquareText,
-  Star,
-  X,
-} from 'lucide-react';
-import {
-  computeDaySummary,
-  formatFullDateEs,
-  formatMonthYearEs,
-  getMonthGrid,
-  getTodayISO,
-  WEEKDAY_HEADERS_MON_FIRST,
+  buildMonthMatrix,
+  formatMonthHeading,
+  monthKeyFromISO,
+  todayISODate,
 } from '../lib/calendar';
-import type { CalendarClickMode, DaySummary, Junte, JunteVote } from '../types';
+import type { CalendarClickMode, DaySummary } from '../types';
 
 interface CalendarGridProps {
-  junte: Junte;
-  votesByDate: Map<string, JunteVote[]>;
-  currentUserId: string;
-  totalMembers: number;
-  todayISO?: string;
-  viewYear: number;
-  viewMonth: number;
-  canPrevMonth: boolean;
-  canNextMonth: boolean;
+  year: number;
+  month: number;
   selectedDate: string | null;
   clickMode: CalendarClickMode;
-  onChangeClickMode: (mode: CalendarClickMode) => void;
+  votingLocked: boolean;
+  allowDoubleClickReason: boolean;
+  daySummaries: Map<string, DaySummary>;
   onPrevMonth: () => void;
   onNextMonth: () => void;
-  onSelectDate: (iso: string) => void;
-  onSingleClickAction: (summary: DaySummary) => void;
-  onDoubleClickDate: (summary: DaySummary) => void;
+  onJumpToday: () => void;
+  onChangeMode: (mode: CalendarClickMode) => void;
+  onPrimaryDayAction: (dateISO: string) => void;
+  onDoubleClickDay: (dateISO: string) => void;
 }
 
+const WEEKDAY_HEADERS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+
 export function CalendarGrid({
-  junte,
-  votesByDate,
-  currentUserId,
-  totalMembers,
-  todayISO: todayISOProp,
-  viewYear,
-  viewMonth,
-  canPrevMonth,
-  canNextMonth,
+  year,
+  month,
   selectedDate,
   clickMode,
-  onChangeClickMode,
+  votingLocked,
+  allowDoubleClickReason,
+  daySummaries,
   onPrevMonth,
   onNextMonth,
-  onSelectDate,
-  onSingleClickAction,
-  onDoubleClickDate,
+  onJumpToday,
+  onChangeMode,
+  onPrimaryDayAction,
+  onDoubleClickDay,
 }: CalendarGridProps) {
-  const todayISO = todayISOProp || getTodayISO();
-  const cells = getMonthGrid(viewYear, viewMonth);
-  const clickTimerRef = useRef<{ iso: string; timer: number; flush: () => void } | null>(null);
+  const [today, setToday] = useState(() => todayISODate());
 
-  // Clean up any pending click timer on unmount
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const next = todayISODate();
+      setToday((prev) => (prev === next ? prev : next));
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const cells = useMemo(() => buildMonthMatrix(year, month), [year, month]);
+  const activeMonthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+
+  const pendingClickRef = useRef<{ timer: number; dateISO: string } | null>(null);
+
   useEffect(() => {
     return () => {
-      if (clickTimerRef.current) {
-        window.clearTimeout(clickTimerRef.current.timer);
-        clickTimerRef.current = null;
+      if (pendingClickRef.current) {
+        window.clearTimeout(pendingClickRef.current.timer);
       }
     };
   }, []);
 
-  const handleCellClick = (summary: DaySummary) => {
-    if (!summary.selectable) {
-      onSelectDate(summary.date);
-      return;
-    }
-
-    onSelectDate(summary.date);
-
-    // If voting is locked or inspecting, never schedule a vote
-    if (junte.voting_locked || clickMode === 'inspect') {
-      return;
-    }
-
-    // In rapid marking modes ('available' / 'unavailable') or when double-click reason is off,
-    // fire immediately with 0ms delay so rapid multi-day tapping is instant and never drops votes!
-    if (
-      !junte.allow_double_click_reason ||
-      clickMode === 'available' ||
-      clickMode === 'unavailable'
-    ) {
-      if (clickTimerRef.current) {
-        const pending = clickTimerRef.current;
-        window.clearTimeout(pending.timer);
-        clickTimerRef.current = null;
-        pending.flush();
+  function handleCellClick(dateISO: string) {
+    if (clickMode !== 'cycle' || !allowDoubleClickReason || votingLocked) {
+      if (pendingClickRef.current) {
+        window.clearTimeout(pendingClickRef.current.timer);
+        pendingClickRef.current = null;
       }
-      onSingleClickAction(summary);
+      onPrimaryDayAction(dateISO);
       return;
     }
 
-    // In 'cycle' mode with double-click enabled: disambiguate same-day double click
-    if (clickTimerRef.current && clickTimerRef.current.iso === summary.date) {
-      window.clearTimeout(clickTimerRef.current.timer);
-      clickTimerRef.current = null;
-      onDoubleClickDate(summary);
-      return;
+    if (pendingClickRef.current) {
+      const prev = pendingClickRef.current;
+      window.clearTimeout(prev.timer);
+      pendingClickRef.current = null;
+      if (prev.dateISO === dateISO) {
+        return;
+      }
+      onPrimaryDayAction(prev.dateISO);
     }
 
-    // If user rapidly clicked a DIFFERENT day within 210ms, flush the previous day's vote instead of dropping it!
-    if (clickTimerRef.current) {
-      const pending = clickTimerRef.current;
-      window.clearTimeout(pending.timer);
-      clickTimerRef.current = null;
-      pending.flush();
-    }
-
-    const flush = () => onSingleClickAction(summary);
     const timer = window.setTimeout(() => {
-      clickTimerRef.current = null;
-      flush();
-    }, 210);
+      pendingClickRef.current = null;
+      onPrimaryDayAction(dateISO);
+    }, 200);
+    pendingClickRef.current = { timer, dateISO };
+  }
 
-    clickTimerRef.current = { iso: summary.date, timer, flush };
-  };
+  function handleCellDoubleClick(dateISO: string) {
+    if (!allowDoubleClickReason || votingLocked) return;
+    if (pendingClickRef.current) {
+      window.clearTimeout(pendingClickRef.current.timer);
+      pendingClickRef.current = null;
+    }
+    onDoubleClickDay(dateISO);
+  }
 
   return (
-    <section className="calendar-shell" aria-label="Calendario para acordar día">
+    <section className="calendar-panel" aria-label="Calendario del grupo">
       <div className="calendar-toolbar">
         <div className="calendar-month-nav">
           <button
             type="button"
-            className="btn-icon"
+            className="btn btn-secondary btn-icon btn-sm"
             onClick={onPrevMonth}
-            disabled={!canPrevMonth}
             aria-label="Mes anterior"
           >
-            <ChevronLeft size={18} />
+            ←
           </button>
-          <h2 className="calendar-month-label">{formatMonthYearEs(viewYear, viewMonth)}</h2>
+          <h2 className="calendar-month-title">{formatMonthHeading(year, month)}</h2>
           <button
             type="button"
-            className="btn-icon"
+            className="btn btn-secondary btn-icon btn-sm"
             onClick={onNextMonth}
-            disabled={!canNextMonth}
             aria-label="Mes siguiente"
           >
-            <ChevronRight size={18} />
+            →
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onJumpToday}>
+            Hoy
           </button>
         </div>
 
-        <div className="calendar-mode-bar" role="group" aria-label="Acción al tocar un día">
+        <div className="mode-bar" role="group" aria-label="Modo de clic en el calendario">
           <button
             type="button"
             className={`mode-btn ${clickMode === 'cycle' ? 'is-active' : ''}`}
-            onClick={() => onChangeClickMode('cycle')}
-            title="Alterna entre Puedo, No puedo y Quitar voto"
+            onClick={() => onChangeMode('cycle')}
           >
             Alternar
           </button>
           <button
             type="button"
-            className={`mode-btn ${clickMode === 'available' ? 'is-active-go' : ''}`}
-            onClick={() => onChangeClickMode('available')}
-            title="Marca al instante los días que puedes (✓)"
+            className={`mode-btn ${clickMode === 'available' ? 'is-active' : ''}`}
+            onClick={() => onChangeMode('available')}
           >
             ✓ Puedo
           </button>
           <button
             type="button"
-            className={`mode-btn ${clickMode === 'unavailable' ? 'is-active-block' : ''}`}
-            onClick={() => onChangeClickMode('unavailable')}
-            title="Marca al instante los días que no puedes (✕)"
+            className={`mode-btn ${clickMode === 'unavailable' ? 'is-active' : ''}`}
+            onClick={() => onChangeMode('unavailable')}
           >
             ✕ No puedo
           </button>
           <button
             type="button"
             className={`mode-btn ${clickMode === 'inspect' ? 'is-active' : ''}`}
-            onClick={() => onChangeClickMode('inspect')}
-            title="Solo selecciona el día para leer votos sin cambiar tu voto"
+            onClick={() => onChangeMode('inspect')}
           >
-            Ver
+            Ver detalle
           </button>
         </div>
+      </div>
+
+      <div className="calendar-weekdays">
+        {WEEKDAY_HEADERS.map((label) => (
+          <div key={label} className="calendar-weekday">
+            {label}
+          </div>
+        ))}
+      </div>
+
+      <div className="calendar-grid">
+        {cells.map((iso) => {
+          const summary = daySummaries.get(iso);
+          const isOutside = monthKeyFromISO(iso) !== activeMonthKey;
+          const isToday = iso === today;
+          const isSelected = iso === selectedDate;
+          const selectable = summary?.selectable ?? false;
+          const visualState = summary?.visualState ?? 'disabled';
+          const level = summary?.intensityLevel ?? 0;
+          const myVote = summary?.myVote;
+          const availCount = summary?.availableVotes.length ?? 0;
+          const unavailCount = summary?.unavailableVotes.length ?? 0;
+          const hasNotes = (summary?.reasons.length ?? 0) > 0;
+          const dayNumber = Number(iso.slice(8, 10));
+
+          const classes = [
+            'day-cell',
+            isOutside ? 'is-outside' : '',
+            isToday ? 'is-today' : '',
+            isSelected ? 'is-selected' : '',
+            !selectable ? 'is-disabled' : `state-${visualState}`,
+            visualState === 'available' && level > 0 ? `level-${level}` : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
+
+          return (
+            <button
+              key={iso}
+              type="button"
+              disabled={!selectable}
+              className={classes}
+              onClick={() => handleCellClick(iso)}
+              onDoubleClick={() => handleCellDoubleClick(iso)}
+              aria-label={`Día ${dayNumber}: ${availCount} disponibles, ${unavailCount} no pueden`}
+            >
+              <span className="day-top">
+                <span className="day-num">{dayNumber}</span>
+                {myVote && (
+                  <span
+                    className={`day-my-tag ${
+                      myVote.status === 'available'
+                        ? 'is-ok'
+                        : myVote.status === 'unavailable'
+                          ? 'is-no'
+                          : 'is-note'
+                    }`}
+                  >
+                    {myVote.status === 'available'
+                      ? '✓'
+                      : myVote.status === 'unavailable'
+                        ? '✕'
+                        : '•'}
+                  </span>
+                )}
+              </span>
+
+              <span className="day-bottom">
+                <span className="day-counts">
+                  {availCount > 0 && <span className="day-count-ok">✓{availCount}</span>}
+                  {unavailCount > 0 && <span className="day-count-no">✕{unavailCount}</span>}
+                </span>
+                {hasNotes && <span className="day-note-dot" title="Tiene nota o motivo" />}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="calendar-legend">
         <div className="legend-items">
           <span className="legend-item">
-            <span className="legend-swatch legend-swatch-go" aria-hidden="true" />
-            ✓ Pueden
+            <span className="legend-swatch ok" />
+            Pueden
           </span>
           <span className="legend-item">
-            <span className="legend-swatch legend-swatch-block" aria-hidden="true" />
-            ✕ {junte.red_on_any_unavailable ? 'Alguien no puede' : 'Nadie puede'}
+            <span className="legend-swatch no" />
+            Bloqueado
           </span>
-          {!junte.red_on_any_unavailable && (
-            <span className="legend-item">
-              <span className="legend-swatch legend-swatch-warn" aria-hidden="true" />
-              ! Parcial
-            </span>
-          )}
-          {junte.confirmed_date && (
-            <span className="legend-item">
-              <span className="legend-swatch legend-swatch-confirmed" aria-hidden="true" />
-              ★ Fijado
-            </span>
-          )}
+          <span className="legend-item">
+            <span className="legend-swatch conflict" />
+            Mixto
+          </span>
+          <span className="legend-item">
+            <span className="legend-swatch confirmed" />
+            Confirmado
+          </span>
         </div>
-
-        {junte.allow_double_click_reason && !junte.voting_locked && (
-          <span className="calendar-hint">
-            {clickMode === 'cycle'
-              ? 'Doble clic o botón Motivo = explicar causa'
-              : 'Toque rápido activo · usa el botón Motivo para notas'}
-          </span>
-        )}
-      </div>
-
-      <div className="calendar-weekdays" aria-hidden="true">
-        {WEEKDAY_HEADERS_MON_FIRST.map((day) => (
-          <div key={day} className="calendar-weekday">
-            {day}
-          </div>
-        ))}
-      </div>
-
-      <div className="calendar-grid" role="grid" aria-label={formatMonthYearEs(viewYear, viewMonth)}>
-        {cells.map((cell) => {
-          const dayVotes = votesByDate.get(cell.iso) ?? [];
-          const summary = computeDaySummary(
-            cell.iso,
-            junte,
-            dayVotes,
-            currentUserId,
-            totalMembers,
-            todayISO,
-          );
-          const isSelected = selectedDate === cell.iso;
-          const isToday = cell.iso === todayISO;
-          const firstReason = summary.reasons[0]?.reason ?? '';
-
-          const classes = [
-            'cal-cell',
-            `state-${summary.visualState}`,
-            summary.visualState === 'available' ? `level-${summary.intensityLevel}` : '',
-            !cell.inCurrentMonth ? 'is-outside' : '',
-            isSelected ? 'is-selected' : '',
-          ]
-            .filter(Boolean)
-            .join(' ');
-
-          const ariaStatus =
-            summary.visualState === 'confirmed'
-              ? 'Fecha confirmada'
-              : summary.visualState === 'disabled'
-                ? 'No habilitado'
-                : summary.visualState === 'blocked'
-                  ? `En rojo: ${summary.unavailableVotes.length} no pueden, ${summary.availableVotes.length} pueden`
-                  : summary.visualState === 'conflict'
-                    ? `Conflicto parcial: ${summary.availableVotes.length} pueden, ${summary.unavailableVotes.length} no pueden`
-                    : summary.visualState === 'available'
-                      ? `En verde: ${summary.availableVotes.length} pueden`
-                      : summary.visualState === 'noted'
-                        ? 'Tiene un aviso del grupo'
-                        : 'Sin votos aún';
-
-          return (
-            <button
-              key={cell.iso}
-              type="button"
-              className={classes}
-              disabled={!summary.selectable && summary.visualState !== 'confirmed'}
-              aria-label={`${formatFullDateEs(cell.iso)}. ${ariaStatus}${firstReason ? `. Motivo: ${firstReason}` : ''}`}
-              aria-pressed={isSelected}
-              onClick={() => handleCellClick(summary)}
-            >
-              <div className="cal-cell-top">
-                <span className={`cal-day-num ${isToday ? 'is-today' : ''}`}>{cell.dayNumber}</span>
-                {summary.myVote && (
-                  <span
-                    className={`cal-my-dot ${
-                      summary.myVote.status === 'available'
-                        ? 'is-go'
-                        : summary.myVote.status === 'unavailable'
-                          ? 'is-block'
-                          : 'is-note'
-                    }`}
-                    title={
-                      summary.myVote.status === 'available'
-                        ? 'Tu voto: Puedo (✓)'
-                        : summary.myVote.status === 'unavailable'
-                          ? 'Tu voto: No puedo (✕)'
-                          : 'Tu nota en este día'
-                    }
-                  />
-                )}
-              </div>
-
-              <div className="cal-cell-body">
-                {summary.visualState === 'confirmed' && (
-                  <span className="cal-confirmed-tag">
-                    <Star size={9} strokeWidth={2.4} style={{ marginRight: 2, verticalAlign: '-1px' }} />
-                    Fijado
-                  </span>
-                )}
-
-                {summary.visualState === 'conflict' && (
-                  <span className="cal-conflict-tag" title="Conflicto parcial">
-                    <AlertTriangle size={9} strokeWidth={2.3} />
-                    Parcial
-                  </span>
-                )}
-
-                {(summary.availableVotes.length > 0 ||
-                  summary.unavailableVotes.length > 0 ||
-                  Boolean(firstReason)) && (
-                  <div className="cal-counts">
-                    {summary.availableVotes.length > 0 && (
-                      <span className="cal-count-go">
-                        <Check size={11} strokeWidth={2.5} />
-                        {summary.availableVotes.length}
-                      </span>
-                    )}
-                    {summary.unavailableVotes.length > 0 && (
-                      <span className="cal-count-block">
-                        <X size={11} strokeWidth={2.5} />
-                        {summary.unavailableVotes.length}
-                      </span>
-                    )}
-                    {firstReason && (
-                      <span className="cal-mobile-note-icon" aria-hidden="true">
-                        <MessageSquareText size={10} />
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                {firstReason && (
-                  <div className="cal-reason-preview" title={firstReason}>
-                    <MessageSquareText size={10} style={{ flexShrink: 0 }} />
-                    <span>{firstReason}</span>
-                  </div>
-                )}
-              </div>
-            </button>
-          );
-        })}
+        <span>
+          {votingLocked
+            ? 'Votación cerrada por el organizador'
+            : allowDoubleClickReason
+              ? 'Doble clic en un día para dejar nota o motivo'
+              : 'Toca un día para votar'}
+        </span>
       </div>
     </section>
   );
