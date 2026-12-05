@@ -2217,5 +2217,225 @@
   border-color: var(--composer-border);
 }
 
+/* ==========================================================================
+   Unified Workspace Tabs & PC Viewport-Fitted Calendar (100dvh)
+   ========================================================================== */
+.ws-shell {
+  padding-top: 14px;
+  padding-bottom: 28px;
+}
+
+.ws-header-compact {
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  gap: 10px;
+}
+
+.ws-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 4px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+}
+
+.ws-tab-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  transition:
+    background-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
+}
+
+.ws-tab-btn:hover {
+  color: var(--ink-primary);
+  background: var(--bg-hover);
+}
+
+.ws-tab-btn.is-active {
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-weight: 600;
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-xs);
+}
+
+.ws-tab-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
+}
+
+.ws-tab-btn.is-active .ws-tab-count {
+  background: var(--accent-brand-soft);
+  color: var(--accent-brand);
+}
+
+/* Compact confirmed / winning status bar inside Calendar tab */
+.confirmed-strip {
+  background: var(--bg-surface);
+  border: 1px solid var(--ok-border);
+  border-radius: var(--radius-md);
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.confirmed-strip-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.confirmed-strip-date {
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: capitalize;
+  color: var(--ink-primary);
+}
+
+.confirmed-strip-place {
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+
+.confirmed-strip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.confirmed-strip-drawer {
+  width: 100%;
+  padding-top: 10px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.winning-banner-compact {
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-md);
+}
+
+.winning-banner-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.ws-calendar-stage {
+  display: flex;
+  flex-direction: column;
+}
+
+.ws-calendar-col {
+  min-width: 0;
+  height: 100%;
+}
+
+/* Standalone full-width tab views (Llevar, Plan, Grupo, Ajustes) */
+.ws-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ws-tab-panel-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+}
+
+.ws-tab-panel-narrow {
+  max-width: 760px;
+}
+
+.ws-group-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 24px;
+  align-items: start;
+}
+
+/* Mobile-only sub-tabs inside Calendar (Calendario vs Mejores fechas) */
+.mobile-cal-subtabs {
+  display: none;
+}
+
+/* PC viewport-fitted calendar so ALL 6 weeks fit inside any PC screen without vertical scroll */
+@media (min-width: 961px) {
+  .ws-shell.is-calendar-tab {
+    padding-top: 10px;
+    padding-bottom: 14px;
+  }
+
+  .ws-shell.is-calendar-tab .ws-layout.is-pc-fit {
+    height: clamp(440px, calc(100dvh - 216px), 740px);
+    align-items: stretch;
+  }
+
+  .ws-shell.is-calendar-tab .ws-layout.is-pc-fit .side-panel {
+    position: static;
+    height: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 960px) {
+  .ws-tabs-bar {
+    display: none;
+  }
+
+  .mobile-cal-subtabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 4px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    margin-bottom: 10px;
+  }
+
+  .ws-group-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ws-tab-panel-card {
+    padding: 14px;
+  }
+}
+
+
 
 
