@@ -9,6 +9,8 @@ import {
   deleteJunteNote,
   deleteJuntePoll,
   deleteJunteTask,
+  deleteVaquitaSettlement,
+  markVaquitaSettlement,
   toggleJunteTask,
   togglePinJunteNote,
   togglePollVote,
@@ -19,6 +21,7 @@ import { friendlyErrorMessage } from '../lib/security';
 import type {
   ExpenseCurrency,
   JunteExpense,
+  JunteExpenseSettlement,
   JunteMember,
   JunteNote,
   JuntePoll,
@@ -36,6 +39,7 @@ interface PlanHubPanelProps {
   pollOptions: JuntePollOption[];
   pollVotes: JuntePollVote[];
   expenses: JunteExpense[];
+  expenseSettlements: JunteExpenseSettlement[];
   tasks: JunteTask[];
   notes: JunteNote[];
   onRefresh: () => Promise<void>;
@@ -55,6 +59,7 @@ export function PlanHubPanel({
   pollOptions,
   pollVotes,
   expenses,
+  expenseSettlements,
   tasks,
   notes,
   onRefresh,
@@ -91,7 +96,10 @@ export function PlanHubPanel({
     return (uid: string | null) => (uid ? map.get(uid) ?? 'Integrante' : 'Sin asignar');
   }, [members]);
 
-  const settlements = useMemo(() => computeVaquitaSettlements(expenses), [expenses]);
+  const settlements = useMemo(
+    () => computeVaquitaSettlements(expenses, expenseSettlements),
+    [expenses, expenseSettlements],
+  );
 
   async function handleCreatePoll(e: React.FormEvent) {
     e.preventDefault();
@@ -410,18 +418,105 @@ export function PlanHubPanel({
                       Cuentas cuadradas. Nadie debe nada.
                     </span>
                   ) : (
-                    s.transfers.map((t, idx) => (
-                      <div key={idx} style={{ fontSize: 13 }} className="tabular-nums">
-                        <strong>{memberName(t.fromUserId)}</strong> →{' '}
-                        <strong>{memberName(t.toUserId)}</strong>:{' '}
-                        <span className="badge badge-ok">
-                          {formatMoneyCents(t.amountCents, s.currency)}
-                        </span>
-                      </div>
-                    ))
+                    s.transfers.map((t, idx) => {
+                      const canMarkPaid =
+                        isOwner ||
+                        t.fromUserId === currentUserId ||
+                        t.toUserId === currentUserId;
+                      return (
+                        <div
+                          key={idx}
+                          style={{
+                            fontSize: 13,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            flexWrap: 'wrap',
+                          }}
+                          className="tabular-nums"
+                        >
+                          <span>
+                            <strong>{memberName(t.fromUserId)}</strong> →{' '}
+                            <strong>{memberName(t.toUserId)}</strong>:{' '}
+                            <span className="badge badge-ok">
+                              {formatMoneyCents(t.amountCents, s.currency)}
+                            </span>
+                          </span>
+                          {canMarkPaid && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() =>
+                                markVaquitaSettlement({
+                                  junteId,
+                                  fromUserId: t.fromUserId,
+                                  toUserId: t.toUserId,
+                                  amountCents: t.amountCents,
+                                  currency: s.currency,
+                                })
+                                  .then(() => {
+                                    onToast('Pago marcado como saldado ✓', 'ok');
+                                    return onRefresh();
+                                  })
+                                  .catch((err) => onToast(friendlyErrorMessage(err), 'danger'))
+                              }
+                            >
+                              ✓ Pagado
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })
                   )}
                 </div>
               ))}
+              {expenseSettlements.length > 0 && (
+                <div style={{ borderTop: '1px solid var(--ok-border)', paddingTop: 6, marginTop: 4 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--ok-text)' }}>
+                    Pagos registrados ({expenseSettlements.length}):
+                  </span>
+                  {expenseSettlements.map((ps) => {
+                    const canUndo =
+                      isOwner ||
+                      ps.from_user_id === currentUserId ||
+                      ps.to_user_id === currentUserId ||
+                      ps.paid_by_actor === currentUserId;
+                    return (
+                      <div
+                        key={ps.id}
+                        style={{
+                          fontSize: 12,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 6,
+                          marginTop: 4,
+                        }}
+                      >
+                        <span>
+                          ✓ {memberName(ps.from_user_id)} pagó{' '}
+                          {formatMoneyCents(ps.amount_cents, ps.currency)} a{' '}
+                          {memberName(ps.to_user_id)}
+                        </span>
+                        {canUndo && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() =>
+                              deleteVaquitaSettlement(ps.id)
+                                .then(() => onRefresh())
+                                .catch((err) => onToast(friendlyErrorMessage(err), 'danger'))
+                            }
+                          >
+                            Deshacer
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 

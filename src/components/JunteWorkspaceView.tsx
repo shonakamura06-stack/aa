@@ -25,6 +25,7 @@ import {
   type JunteWorkspaceData,
 } from '../lib/api';
 import {
+  buildFullEventWhatsAppSummary,
   buildGoogleCalendarUrl,
   buildIcsCalendarFile,
   buildInviteUrl,
@@ -37,6 +38,7 @@ import type {
   CalendarClickMode,
   DailyWeather,
   JunteVote,
+  OnlineMember,
   RsvpStatus,
   TimeSlot,
   VoteStatus,
@@ -66,8 +68,22 @@ interface JunteWorkspaceViewProps {
   onToast: (msg: string, tone?: 'default' | 'ok' | 'danger') => void;
 }
 
-type DesktopTab = 'detail' | 'top' | 'bring' | 'plan' | 'group' | 'settings';
-type MobileSection = 'calendar' | 'top' | 'bring' | 'plan' | 'group' | 'settings';
+type DesktopTab = 'detail' | 'top' | 'plan' | 'group' | 'settings';
+type MobileSection = 'calendar' | 'bring' | 'plan' | 'group' | 'settings';
+
+function computeCountdownLabel(confirmedDate: string, todayISO: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(confirmedDate)) return null;
+  const [cy, cm, cd] = confirmedDate.split('-').map(Number);
+  const [ty, tm, td] = todayISO.split('-').map(Number);
+  const diffDays = Math.round(
+    (Date.UTC(cy, cm - 1, cd) - Date.UTC(ty, tm - 1, td)) / 86_400_000,
+  );
+  if (diffDays === 0) return '¡Es hoy!';
+  if (diffDays === 1) return 'Mañana';
+  if (diffDays > 1) return `Faltan ${diffDays} días`;
+  if (diffDays === -1) return 'Fue ayer';
+  return `Hace ${Math.abs(diffDays)} días`;
+}
 
 function describeActivity(action: string, actorName: string, targetDate: string | null, detail: string): string {
   const datePart = targetDate ? ` (${formatShortDate(targetDate)})` : '';
@@ -125,6 +141,8 @@ export function JunteWorkspaceView({
 
   const [desktopTab, setDesktopTab] = useState<DesktopTab>('detail');
   const [mobileSection, setMobileSection] = useState<MobileSection>('calendar');
+  const [onlineMembers, setOnlineMembers] = useState<OnlineMember[]>([]);
+  const bringSectionRef = useRef<HTMLDivElement | null>(null);
 
   const [reasonModal, setReasonModal] = useState<{
     dateISO: string;
@@ -159,7 +177,12 @@ export function JunteWorkspaceView({
           const parsed = parseDateParts(anchor);
           setViewYear(parsed.year);
           setViewMonth(parsed.month);
-          setSelectedDate(ws.junte.confirmed_date ?? null);
+          const initialDay =
+            ws.junte.confirmed_date ??
+            (today >= ws.junte.date_range_start && today <= ws.junte.date_range_end
+              ? today
+              : ws.junte.date_range_start);
+          setSelectedDate(initialDay);
           setActiveSlot(ws.junte.time_mode === 'slots' ? 'night' : 'full_day');
         }
       } catch (err) {
@@ -224,48 +247,65 @@ export function JunteWorkspaceView({
     }
   }, [profileVersion, loadWorkspace]);
 
-  // Incremental Realtime subscription (patches votes & activity in-place!)
+  const currentMemberProfile = useMemo(() => {
+    const me = data?.members.find((m) => m.user_id === currentUserId);
+    if (!me) return null;
+    return {
+      user_id: me.user_id,
+      display_name: me.profile.display_name,
+      avatar_tone: me.profile.avatar_tone,
+    } satisfies OnlineMember;
+  }, [data?.members, currentUserId]);
+
+  // Incremental Realtime subscription + Live Presence tracking
   useEffect(() => {
     let debounceTimer: number | null = null;
-    const unsubscribe = subscribeToJunteRealtime(junteId, {
-      onVotePayload: (payload) => {
-        setData((prev) => {
-          if (!prev) return prev;
-          if (payload.eventType === 'DELETE') {
-            const oldId = (payload.old as Partial<JunteVote>)?.id;
-            if (!oldId) return prev;
-            return { ...prev, votes: prev.votes.filter((v) => v.id !== oldId) };
-          }
-          const incoming = payload.new as JunteVote;
-          if (!incoming?.id) return prev;
-          const idx = prev.votes.findIndex((v) => v.id === incoming.id);
-          if (idx === -1) {
-            return { ...prev, votes: [...prev.votes, incoming] };
-          }
-          const nextVotes = [...prev.votes];
-          nextVotes[idx] = incoming;
-          return { ...prev, votes: nextVotes };
-        });
+    const unsubscribe = subscribeToJunteRealtime(
+      junteId,
+      {
+        onPresenceChange: (online) => {
+          setOnlineMembers(online);
+        },
+        onVotePayload: (payload) => {
+          setData((prev) => {
+            if (!prev) return prev;
+            if (payload.eventType === 'DELETE') {
+              const oldId = (payload.old as Partial<JunteVote>)?.id;
+              if (!oldId) return prev;
+              return { ...prev, votes: prev.votes.filter((v) => v.id !== oldId) };
+            }
+            const incoming = payload.new as JunteVote;
+            if (!incoming?.id) return prev;
+            const idx = prev.votes.findIndex((v) => v.id === incoming.id);
+            if (idx === -1) {
+              return { ...prev, votes: [...prev.votes, incoming] };
+            }
+            const nextVotes = [...prev.votes];
+            nextVotes[idx] = incoming;
+            return { ...prev, votes: nextVotes };
+          });
+        },
+        onActivityInsert: (act) => {
+          setData((prev) => {
+            if (!prev) return prev;
+            if (prev.activity.some((a) => a.id === act.id)) return prev;
+            return { ...prev, activity: [act, ...prev.activity].slice(0, 35) };
+          });
+        },
+        onReload: () => {
+          if (debounceTimer) window.clearTimeout(debounceTimer);
+          debounceTimer = window.setTimeout(() => {
+            void loadWorkspace(true);
+          }, 220);
+        },
       },
-      onActivityInsert: (act) => {
-        setData((prev) => {
-          if (!prev) return prev;
-          if (prev.activity.some((a) => a.id === act.id)) return prev;
-          return { ...prev, activity: [act, ...prev.activity].slice(0, 35) };
-        });
-      },
-      onReload: () => {
-        if (debounceTimer) window.clearTimeout(debounceTimer);
-        debounceTimer = window.setTimeout(() => {
-          void loadWorkspace(true);
-        }, 220);
-      },
-    });
+      currentMemberProfile,
+    );
     return () => {
       if (debounceTimer) window.clearTimeout(debounceTimer);
       unsubscribe();
     };
-  }, [junteId, loadWorkspace]);
+  }, [junteId, loadWorkspace, currentMemberProfile?.user_id, currentMemberProfile?.display_name, currentMemberProfile?.avatar_tone]);
 
   // Keyboard shortcuts ← / → for previous / next month on desktop
   useEffect(() => {
@@ -439,6 +479,7 @@ export function JunteWorkspaceView({
   const {
     junte,
     members,
+    votes,
     activity,
     bringItems,
     bringChecks,
@@ -447,30 +488,101 @@ export function JunteWorkspaceView({
     pollOptions,
     pollVotes,
     expenses,
+    expenseSettlements,
     tasks,
     notes,
   } = data;
   const isOwner = junte.owner_id === currentUserId;
+  const isConfirmed = Boolean(junte.confirmed_date);
   const isDeadlineExpired = Boolean(
     junte.voting_deadline && new Date(junte.voting_deadline).getTime() < Date.now(),
   );
-  const effectiveVotingLocked = junte.voting_locked || isDeadlineExpired;
+  // When date is confirmed, calendar switches to compact reference mode (no more voting)
+  const effectiveVotingLocked = junte.voting_locked || isDeadlineExpired || isConfirmed;
   const selectedSummary = selectedDate ? daySummaries.get(selectedDate) ?? null : null;
   const googleCalUrl = buildGoogleCalendarUrl(junte);
   const safeLocationUrl = junte.location_url?.startsWith('https://') ? junte.location_url : '';
   const safePhotosUrl = junte.photos_url?.startsWith('https://') ? junte.photos_url : '';
+  const locationQuery = [junte.location_hint, junte.location_address].filter(Boolean).join(', ');
   const mapsSearchUrl = safeLocationUrl
     ? safeLocationUrl
-    : junte.location_hint
-      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(junte.location_hint)}`
+    : locationQuery
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(locationQuery)}`
       : '';
-  const wazeSearchUrl = junte.location_hint
-    ? `https://waze.com/ul?q=${encodeURIComponent(junte.location_hint)}`
+  const wazeSearchUrl = locationQuery
+    ? `https://waze.com/ul?q=${encodeURIComponent(locationQuery)}`
     : '';
   const myRsvp = rsvps.find((r) => r.user_id === currentUserId) ?? null;
   const rsvpGoingCount = rsvps.filter((r) => r.status === 'going').length;
   const rsvpLateCount = rsvps.filter((r) => r.status === 'late').length;
   const rsvpNotGoingCount = rsvps.filter((r) => r.status === 'not_going').length;
+  const countdownLabel = junte.confirmed_date
+    ? computeCountdownLabel(junte.confirmed_date, today)
+    : null;
+
+  // Members who haven't cast any vote yet
+  const votersSet = new Set(votes.map((v) => v.user_id));
+  const membersWithoutVotes = members.filter((m) => !votersSet.has(m.user_id));
+
+  // My assigned / claimed bring items for quick reminder
+  const myBringItemLabels = bringItems
+    .filter((item) =>
+      bringChecks.some((c) => c.item_id === item.id && c.user_id === currentUserId),
+    )
+    .map((i) => (i.quantity ? `${i.label} (${i.quantity})` : i.label));
+
+  async function handleCopyFullWhatsAppSummary() {
+    const memberNames = new Map(members.map((m) => [m.user_id, m.profile.display_name]));
+    const goingNames = rsvps
+      .filter((r) => r.status === 'going' || r.status === 'late')
+      .map((r) => {
+        const n = memberNames.get(r.user_id) ?? 'Integrante';
+        return r.status === 'late' ? `${n} (llega tarde)` : n;
+      });
+
+    const everyoneItems = bringItems
+      .filter((i) => i.item_type === 'everyone')
+      .map((i) => {
+        const checked = new Set(bringChecks.filter((c) => c.item_id === i.id).map((c) => c.user_id));
+        const missingNames = members
+          .filter((m) => !checked.has(m.user_id))
+          .map((m) => m.profile.display_name);
+        return { label: i.label, quantity: i.quantity, missingNames };
+      });
+
+    const sharedItems = bringItems
+      .filter((i) => i.item_type !== 'everyone')
+      .map((i) => {
+        const claimers = bringChecks
+          .filter((c) => c.item_id === i.id)
+          .map((c) => {
+            const n = memberNames.get(c.user_id) ?? 'Integrante';
+            return c.claim_note ? `${n} (${c.claim_note})` : n;
+          });
+        return {
+          label: i.label,
+          quantity: i.quantity,
+          maxClaims: i.max_claims || 1,
+          claimers,
+        };
+      });
+
+    const text = buildFullEventWhatsAppSummary({
+      junte,
+      shareUrl: junte.invite_code ? buildInviteUrl(junte.invite_code) : undefined,
+      formattedDate: junte.confirmed_date ? formatLongDate(junte.confirmed_date) : undefined,
+      goingNames,
+      everyoneItems,
+      sharedItems,
+    });
+
+    try {
+      await navigator.clipboard.writeText(text);
+      onToast('Resumen completo copiado para WhatsApp', 'ok');
+    } catch {
+      onToast('No se pudo copiar el resumen', 'danger');
+    }
+  }
 
   async function handleRsvp(status: RsvpStatus) {
     try {
@@ -648,6 +760,8 @@ export function JunteWorkspaceView({
     confirmedTime: string,
     locationHint: string,
     confirmedNote: string,
+    locationAddress: string,
+    locationUrl: string,
   ) {
     setConfirmBusy(true);
     try {
@@ -657,6 +771,8 @@ export function JunteWorkspaceView({
         confirmedTime || null,
         locationHint,
         confirmedNote,
+        locationAddress,
+        locationUrl,
       );
       setData((prev) =>
         prev ? { ...prev, junte: { ...updated, invite_code: prev.junte.invite_code } } : prev,
@@ -769,12 +885,34 @@ export function JunteWorkspaceView({
   }
 
   const activeSidePanel: DesktopTab =
-    mobileSection === 'calendar' ? desktopTab : mobileSection;
+    mobileSection === 'calendar' || mobileSection === 'bring' ? desktopTab : mobileSection;
 
   const showCalendarOnMobile = mobileSection === 'calendar';
-  const showSideOnMobile = mobileSection !== 'calendar' || Boolean(selectedDate);
+  const showBringOnMobile = mobileSection === 'bring' || mobileSection === 'calendar';
+  const showSideOnMobile =
+    mobileSection !== 'calendar' && mobileSection !== 'bring';
 
   const confirmModalSummary = confirmModalDate ? daySummaries.get(confirmModalDate) : null;
+
+  const bringCanvasElement = (
+    <div ref={bringSectionRef} className={showBringOnMobile ? '' : 'ws-mobile-hidden'}>
+      <BringChecklistPanel
+        junteId={junte.id}
+        isOwner={isOwner}
+        allowMemberBringItems={junte.allow_member_bring_items ?? true}
+        currentUserId={currentUserId}
+        bringTitle={junte.bring_title ?? ''}
+        bringEveryoneTitle={junte.bring_everyone_title ?? ''}
+        items={bringItems}
+        checks={bringChecks}
+        members={members}
+        priority={isConfirmed}
+        onRefresh={() => loadWorkspace(true)}
+        onCopySummary={handleCopyFullWhatsAppSummary}
+        onToast={onToast}
+      />
+    </div>
+  );
 
   return (
     <main className="page-shell">
@@ -785,14 +923,23 @@ export function JunteWorkspaceView({
               ← Juntes
             </button>
             <h1 className="ws-title">{junte.title}</h1>
-            {effectiveVotingLocked && (
+            {isConfirmed && countdownLabel && (
+              <span className="badge badge-ok tabular-nums">✓ {countdownLabel}</span>
+            )}
+            {!isConfirmed && effectiveVotingLocked && (
               <span className="badge badge-warn">
                 {isDeadlineExpired ? 'Plazo vencido' : 'Votación cerrada'}
               </span>
             )}
-            {junte.voting_deadline && !isDeadlineExpired && (
+            {!isConfirmed && junte.voting_deadline && !isDeadlineExpired && (
               <span className="badge badge-brand tabular-nums">
-                Cierra {new Date(junte.voting_deadline).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                Cierra{' '}
+                {new Date(junte.voting_deadline).toLocaleDateString('es-ES', {
+                  day: 'numeric',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
               </span>
             )}
           </div>
@@ -806,6 +953,7 @@ export function JunteWorkspaceView({
             </span>
             {junte.time_hint && <span>· {junte.time_hint}</span>}
             {junte.location_hint && <span>· {junte.location_hint}</span>}
+            {junte.location_address && <span>· {junte.location_address}</span>}
             {mapsSearchUrl && (
               <a
                 href={mapsSearchUrl}
@@ -844,7 +992,37 @@ export function JunteWorkspaceView({
           )}
         </div>
 
-        <div className="ws-actions">
+        <div className="ws-actions" style={{ alignItems: 'center' }}>
+          {onlineMembers.length > 0 && (
+            <div
+              className="presence-bar"
+              title={`Conectados ahora: ${onlineMembers.map((o) => o.display_name).join(', ')}`}
+            >
+              <div className="presence-avatars">
+                {onlineMembers.slice(0, 6).map((om) => (
+                  <span
+                    key={om.user_id}
+                    className="presence-avatar-item"
+                    title={`${om.display_name}${om.user_id === currentUserId ? ' (tú)' : ''} · En línea`}
+                  >
+                    <Avatar name={om.display_name} tone={om.avatar_tone} />
+                    <span className="presence-dot" aria-hidden="true" />
+                  </span>
+                ))}
+                {onlineMembers.length > 6 && (
+                  <span className="badge" style={{ marginLeft: 6, fontSize: 11 }}>
+                    +{onlineMembers.length - 6}
+                  </span>
+                )}
+              </div>
+              <span className="presence-label tabular-nums">
+                {onlineMembers.length === 1
+                  ? '1 aquí'
+                  : `${onlineMembers.length} viendo ahora`}
+              </span>
+            </div>
+          )}
+
           {junte.invite_code && (
             <>
               <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopyInvite}>
@@ -859,6 +1037,14 @@ export function JunteWorkspaceView({
               </button>
             </>
           )}
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={handleCopyFullWhatsAppSummary}
+            title="Copiar resumen armado para pegar en el chat"
+          >
+            Resumen
+          </button>
           <button
             type="button"
             className="btn btn-ghost btn-sm"
@@ -880,76 +1066,160 @@ export function JunteWorkspaceView({
       </header>
 
       {junte.confirmed_date ? (
-        <section className="confirmed-banner" aria-label="Fecha confirmada">
-          <div className="confirmed-banner-info">
-            <span className="confirmed-banner-kicker">Fecha confirmada</span>
-            <span className="confirmed-banner-date">
-              {formatLongDate(junte.confirmed_date)}
-              {junte.confirmed_time || junte.time_hint
-                ? ` · ${junte.confirmed_time || junte.time_hint}`
-                : ''}
-            </span>
-            {junte.confirmed_note && (
-              <span style={{ fontSize: 13, opacity: 0.9, marginTop: 2 }}>
-                {junte.confirmed_note}
-              </span>
-            )}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8, alignItems: 'center' }}>
-              <span style={{ fontSize: 12, fontWeight: 600, opacity: 0.9 }}>Tu asistencia:</span>
+        <section className="confirmed-hero" aria-label="Resumen del evento confirmado">
+          <div className="confirmed-hero-top">
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span className="badge badge-ok">✓ Evento confirmado</span>
+                {countdownLabel && (
+                  <span className="badge badge-brand tabular-nums">{countdownLabel}</span>
+                )}
+              </div>
+              <h2
+                style={{
+                  fontSize: 'clamp(20px, 2.4vw, 26px)',
+                  fontWeight: 700,
+                  textTransform: 'capitalize',
+                  marginTop: 6,
+                  letterSpacing: '-0.02em',
+                }}
+              >
+                {formatLongDate(junte.confirmed_date)}
+                {junte.confirmed_time || junte.time_hint
+                  ? ` · ${junte.confirmed_time || junte.time_hint}`
+                  : ''}
+              </h2>
+              {junte.confirmed_note && (
+                <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', marginTop: 4 }}>
+                  {junte.confirmed_note}
+                </p>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               <button
                 type="button"
-                className={`btn btn-sm ${myRsvp?.status === 'going' ? 'btn-ok' : 'btn-secondary'}`}
-                onClick={() => handleRsvp('going')}
+                className="btn btn-primary btn-sm"
+                onClick={handleCopyFullWhatsAppSummary}
               >
-                ✓ Voy ({rsvpGoingCount})
+                Copiar parte WhatsApp
+              </button>
+              {googleCalUrl && (
+                <a
+                  href={googleCalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-secondary btn-sm"
+                >
+                  Google Calendar
+                </a>
+              )}
+              <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadIcs}>
+                .ics
               </button>
               <button
                 type="button"
-                className={`btn btn-sm ${myRsvp?.status === 'late' ? 'btn-accent' : 'btn-secondary'}`}
-                onClick={() => handleRsvp('late')}
+                className="btn btn-secondary btn-sm"
+                onClick={() => setShareModalOpen(true)}
               >
-                ⏱ Llego tarde ({rsvpLateCount})
+                Tarjeta PNG
               </button>
-              <button
-                type="button"
-                className={`btn btn-sm ${myRsvp?.status === 'not_going' ? 'btn-danger' : 'btn-secondary'}`}
-                onClick={() => handleRsvp('not_going')}
-              >
-                ✕ No voy ({rsvpNotGoingCount})
-              </button>
+              {isOwner && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setConfirmModalDate(junte.confirmed_date)}
+                  >
+                    Editar hora/lugar
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={confirmBusy}
+                    onClick={handleClearConfirmation}
+                  >
+                    Reabrir votación
+                  </button>
+                </>
+              )}
             </div>
           </div>
-          <div className="confirmed-banner-actions">
-            {googleCalUrl && (
-              <a
-                href={googleCalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-secondary btn-sm"
-              >
-                Google Calendar
-              </a>
-            )}
-            <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadIcs}>
-              Archivo .ics
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setShareModalOpen(true)}
-            >
-              Tarjeta PNG
-            </button>
-            {isOwner && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={confirmBusy}
-                onClick={handleClearConfirmation}
-              >
-                Quitar
-              </button>
-            )}
+
+          <div className="confirmed-hero-grid">
+            <div className="confirmed-info-tile">
+              <span className="confirmed-info-label">Dónde es</span>
+              <span className="confirmed-info-value">
+                {junte.location_hint || 'Lugar por confirmar'}
+              </span>
+              {junte.location_address && (
+                <span style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
+                  🏠 {junte.location_address}
+                </span>
+              )}
+              <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                {mapsSearchUrl && (
+                  <a
+                    href={mapsSearchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--accent-brand)' }}
+                  >
+                    Abrir Mapa ↗
+                  </a>
+                )}
+                {wazeSearchUrl && (
+                  <a
+                    href={wazeSearchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}
+                  >
+                    Waze ↗
+                  </a>
+                )}
+              </div>
+            </div>
+
+            <div className="confirmed-info-tile">
+              <span className="confirmed-info-label">Tu asistencia</span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${myRsvp?.status === 'going' ? 'btn-ok' : 'btn-secondary'}`}
+                  onClick={() => handleRsvp('going')}
+                >
+                  ✓ Voy ({rsvpGoingCount})
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${myRsvp?.status === 'late' ? 'btn-accent' : 'btn-secondary'}`}
+                  onClick={() => handleRsvp('late')}
+                >
+                  ⏱ Tarde ({rsvpLateCount})
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${myRsvp?.status === 'not_going' ? 'btn-danger' : 'btn-secondary'}`}
+                  onClick={() => handleRsvp('not_going')}
+                >
+                  ✕ No voy ({rsvpNotGoingCount})
+                </button>
+              </div>
+            </div>
+
+            <div className="confirmed-info-tile">
+              <span className="confirmed-info-label">Te toca llevar</span>
+              {myBringItemLabels.length > 0 ? (
+                <span className="confirmed-info-value" style={{ fontSize: 13 }}>
+                  {myBringItemLabels.join(' · ')}
+                </span>
+              ) : (
+                <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                  Todavía no marcaste nada abajo.
+                </span>
+              )}
+            </div>
           </div>
         </section>
       ) : (
@@ -996,6 +1266,9 @@ export function JunteWorkspaceView({
           </section>
         )
       )}
+
+      {/* When confirmed: Qué llevar 2-column Canvas takes priority right above the reference calendar */}
+      {isConfirmed && bringCanvasElement}
 
       <div className="ws-layout">
         <div className={showCalendarOnMobile ? '' : 'ws-mobile-hidden'}>
@@ -1054,15 +1327,6 @@ export function JunteWorkspaceView({
               onClick={() => setDesktopTab('top')}
             >
               Top
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={desktopTab === 'bring'}
-              className={`side-tab-btn ${desktopTab === 'bring' ? 'is-active' : ''}`}
-              onClick={() => setDesktopTab('bring')}
-            >
-              Llevar ({bringItems.length})
             </button>
             <button
               type="button"
@@ -1295,20 +1559,6 @@ export function JunteWorkspaceView({
             </div>
           )}
 
-          {activeSidePanel === 'bring' && (
-            <BringChecklistPanel
-              junteId={junte.id}
-              isOwner={isOwner}
-              allowMemberBringItems={junte.allow_member_bring_items ?? true}
-              currentUserId={currentUserId}
-              items={bringItems}
-              checks={bringChecks}
-              members={members}
-              onRefresh={() => loadWorkspace(true)}
-              onToast={onToast}
-            />
-          )}
-
           {activeSidePanel === 'plan' && (
             <Suspense fallback={<div className="alert">Cargando plan…</div>}>
               <PlanHubPanel
@@ -1320,6 +1570,7 @@ export function JunteWorkspaceView({
                 pollOptions={pollOptions}
                 pollVotes={pollVotes}
                 expenses={expenses}
+                expenseSettlements={expenseSettlements}
                 tasks={tasks}
                 notes={notes}
                 onRefresh={() => loadWorkspace(true)}
@@ -1348,6 +1599,46 @@ export function JunteWorkspaceView({
                 <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
                   Toca ★ para marcar integrantes imprescindibles en el cálculo de quórum.
                 </p>
+              )}
+
+              {!isConfirmed && membersWithoutVotes.length > 0 && (
+                <div
+                  style={{
+                    padding: 10,
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'var(--warn-bg)',
+                    border: '1px solid var(--warn-border)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                  }}
+                >
+                  <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--warn-text)' }}>
+                    Faltan por votar ({membersWithoutVotes.length}):
+                  </div>
+                  <div style={{ fontSize: 12.5, color: 'var(--ink-primary)' }}>
+                    {membersWithoutVotes.map((m) => m.profile.display_name).join(', ')}
+                  </div>
+                  {junte.invite_code && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      style={{ alignSelf: 'flex-start' }}
+                      onClick={() => {
+                        const names = membersWithoutVotes
+                          .map((m) => m.profile.display_name)
+                          .join(', ');
+                        const msg = `¡Hola ${names}! Falta que marquen sus días para *${junte.title}*: ${buildInviteUrl(junte.invite_code!)}`;
+                        navigator.clipboard
+                          .writeText(msg)
+                          .then(() => onToast('Recordatorio copiado para WhatsApp', 'ok'))
+                          .catch(() => onToast('No se pudo copiar', 'danger'));
+                      }}
+                    >
+                      Copiar recordatorio
+                    </button>
+                  )}
+                </div>
               )}
 
               <div className="vote-chip-list">
@@ -1449,30 +1740,28 @@ export function JunteWorkspaceView({
         </aside>
       </div>
 
-      <nav className="mobile-bottom-bar" aria-label="Secciones del calendario">
+      {/* While voting: dedicated 2-column Qué llevar Canvas sits prominently right below the calendar */}
+      {!isConfirmed && bringCanvasElement}
+
+      <nav className="mobile-bottom-bar" aria-label="Secciones del junte">
         <button
           type="button"
           className={`mobile-tab-btn ${mobileSection === 'calendar' ? 'is-active' : ''}`}
           onClick={() => setMobileSection('calendar')}
         >
           <span aria-hidden="true">📅</span>
-          <span>Calendario</span>
-        </button>
-        <button
-          type="button"
-          className={`mobile-tab-btn ${mobileSection === 'top' ? 'is-active' : ''}`}
-          onClick={() => setMobileSection('top')}
-        >
-          <span aria-hidden="true">★</span>
-          <span>Top</span>
+          <span>Evento</span>
         </button>
         <button
           type="button"
           className={`mobile-tab-btn ${mobileSection === 'bring' ? 'is-active' : ''}`}
-          onClick={() => setMobileSection('bring')}
+          onClick={() => {
+            setMobileSection('bring');
+            bringSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
         >
           <span aria-hidden="true">✓</span>
-          <span>Llevar</span>
+          <span>Llevar ({bringItems.length})</span>
         </button>
         <button
           type="button"
@@ -1529,8 +1818,8 @@ export function JunteWorkspaceView({
           availableCount={confirmModalSummary?.availableVotes.length ?? 0}
           maybeCount={confirmModalSummary?.maybeVotes.length ?? 0}
           unavailableCount={confirmModalSummary?.unavailableVotes.length ?? 0}
-          onConfirm={async (time, loc, note) => {
-            await handleConfirmDateSubmit(confirmModalDate, time, loc, note);
+          onConfirm={async (time, loc, note, address, locUrl) => {
+            await handleConfirmDateSubmit(confirmModalDate, time, loc, note, address, locUrl);
           }}
           onClose={() => setConfirmModalDate(null)}
         />

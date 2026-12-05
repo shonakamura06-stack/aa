@@ -165,14 +165,83 @@ export function buildGoogleCalendarUrl(junte: Junte): string | null {
     dates: `${compactDate}/${nextCompact}`,
     details,
   });
-  if (junte.location_hint) {
-    params.set('location', junte.location_hint);
+  const fullLocation = [junte.location_hint, junte.location_address].filter(Boolean).join(' — ');
+  if (fullLocation) {
+    params.set('location', fullLocation);
   }
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
 export function buildInviteUrl(inviteCode: string): string {
   return `${getSiteOrigin()}/j/${inviteCode}`;
+}
+
+export function buildFullEventWhatsAppSummary(input: {
+  junte: Junte;
+  shareUrl?: string;
+  formattedDate?: string;
+  goingNames: string[];
+  everyoneItems: Array<{ label: string; quantity?: string; missingNames: string[] }>;
+  sharedItems: Array<{
+    label: string;
+    quantity?: string;
+    maxClaims: number;
+    claimers: string[];
+  }>;
+}): string {
+  const { junte, shareUrl, formattedDate, goingNames, everyoneItems, sharedItems } = input;
+  const lines: string[] = [];
+
+  lines.push(`*${junte.title}*`);
+  if (junte.confirmed_date && formattedDate) {
+    const timePart = junte.confirmed_time || junte.time_hint;
+    lines.push(`📅 ${formattedDate}${timePart ? ` · ${timePart}` : ''}`);
+  } else if (junte.time_hint) {
+    lines.push(`🕒 Horario tentativo: ${junte.time_hint}`);
+  }
+
+  if (junte.location_hint) lines.push(`📍 Lugar: ${junte.location_hint}`);
+  if (junte.location_address) lines.push(`🏠 Dirección: ${junte.location_address}`);
+  if (junte.location_url?.startsWith('https://')) {
+    lines.push(`🗺️ Mapa: ${junte.location_url}`);
+  }
+  if (junte.confirmed_note) lines.push(`📝 ${junte.confirmed_note}`);
+
+  if (goingNames.length > 0) {
+    lines.push(`\n✅ Confirman (${goingNames.length}): ${goingNames.join(', ')}`);
+  }
+
+  if (everyoneItems.length > 0) {
+    lines.push(`\n*${junte.bring_everyone_title || 'Para todos (cada uno trae lo suyo)'}:*`);
+    for (const item of everyoneItems) {
+      const qty = item.quantity ? ` (${item.quantity})` : '';
+      const miss =
+        item.missingNames.length > 0
+          ? ` — faltan: ${item.missingNames.join(', ')}`
+          : ' — ¡todos listos!';
+      lines.push(`• ${item.label}${qty}${miss}`);
+    }
+  }
+
+  if (sharedItems.length > 0) {
+    lines.push(`\n*${junte.bring_title || 'Quién trae qué'}:*`);
+    for (const item of sharedItems) {
+      const qty = item.quantity ? ` (${item.quantity})` : '';
+      const status =
+        item.claimers.length >= item.maxClaims
+          ? `✓ ${item.claimers.join(', ')}`
+          : item.claimers.length > 0
+            ? `${item.claimers.join(', ')} (faltan ${item.maxClaims - item.claimers.length})`
+            : `❗ FALTA (${item.maxClaims} ${item.maxClaims === 1 ? 'persona' : 'personas'})`;
+      lines.push(`• ${item.label}${qty}: ${status}`);
+    }
+  }
+
+  if (shareUrl) {
+    lines.push(`\n🔗 Abrir en Junte: ${shareUrl}`);
+  }
+
+  return lines.join('\n');
 }
 
 export function buildWhatsAppShareText(

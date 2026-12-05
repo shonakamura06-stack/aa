@@ -142,7 +142,7 @@
 }
 
 .day-cell.state-blocked {
-  background: var(--danger-bg);
+  background: var(--danger-bg-strong);
   border-color: var(--danger-border);
 }
 

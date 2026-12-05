@@ -1,4 +1,4 @@
-import type { ExpenseCurrency, JunteExpense } from '../types';
+import type { ExpenseCurrency, JunteExpense, JunteExpenseSettlement } from '../types';
 
 export interface MemberBalance {
   userId: string;
@@ -39,19 +39,22 @@ export function formatMoneyCents(cents: number, currency: ExpenseCurrency): stri
 
 /**
  * Computes exact net balances and minimal greedy settlement transfers per currency
- * using integer cents to prevent floating-point drift.
+ * using integer cents, accounting for already-paid settlements ("Pagado ✓").
  */
-export function computeVaquitaSettlements(expenses: JunteExpense[]): CurrencySettlement[] {
-  const byCurrency = new Map<ExpenseCurrency, JunteExpense[]>();
-  for (const exp of expenses) {
-    const list = byCurrency.get(exp.currency) ?? [];
-    list.push(exp);
-    byCurrency.set(exp.currency, list);
-  }
+export function computeVaquitaSettlements(
+  expenses: JunteExpense[],
+  paidSettlements: JunteExpenseSettlement[] = [],
+): CurrencySettlement[] {
+  const currencies = new Set<ExpenseCurrency>();
+  for (const exp of expenses) currencies.add(exp.currency);
+  for (const s of paidSettlements) currencies.add(s.currency);
 
   const results: CurrencySettlement[] = [];
 
-  for (const [currency, list] of byCurrency.entries()) {
+  for (const currency of currencies) {
+    const list = expenses.filter((e) => e.currency === currency);
+    const settledList = paidSettlements.filter((s) => s.currency === currency);
+
     const paidMap = new Map<string, number>();
     const owedMap = new Map<string, number>();
     let totalCents = 0;
@@ -69,6 +72,13 @@ export function computeVaquitaSettlements(expenses: JunteExpense[]): CurrencySet
         const share = baseShare + (idx < remainder ? 1 : 0);
         owedMap.set(uid, (owedMap.get(uid) ?? 0) + share);
       });
+    }
+
+    // Apply recorded settlements: from_user_id paid amount_cents to to_user_id
+    for (const s of settledList) {
+      if (s.amount_cents <= 0) continue;
+      paidMap.set(s.from_user_id, (paidMap.get(s.from_user_id) ?? 0) + s.amount_cents);
+      owedMap.set(s.to_user_id, (owedMap.get(s.to_user_id) ?? 0) + s.amount_cents);
     }
 
     const allUsers = [...new Set([...paidMap.keys(), ...owedMap.keys()])].sort();

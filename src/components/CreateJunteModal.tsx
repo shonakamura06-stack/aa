@@ -1,8 +1,17 @@
 import { useState } from 'react';
 import { addDaysISO, todayISODate, WEEKDAY_LABELS } from '../lib/calendar';
 import { createJunte } from '../lib/api';
+import { formatMoneyCents } from '../lib/expenses';
 import { friendlyErrorMessage } from '../lib/security';
-import type { BringItemDraft, Junte, QuorumMode, TimeMode } from '../types';
+import type {
+  BringItemDraft,
+  BringItemType,
+  ExpenseCurrency,
+  Junte,
+  QuorumMode,
+  TimeMode,
+} from '../types';
+import { ClockTimePicker } from './ClockTimePicker';
 import { DateRangePicker } from './DateRangePicker';
 
 interface CreateJunteModalProps {
@@ -92,10 +101,21 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
   const [description, setDescription] = useState('');
   const [timeHint, setTimeHint] = useState('');
   const [locationHint, setLocationHint] = useState('');
+  const [locationAddress, setLocationAddress] = useState('');
+  const [locationUrl, setLocationUrl] = useState('');
 
+  const [hasFixedDate, setHasFixedDate] = useState(false);
+  const [fixedDate, setFixedDate] = useState(today);
+
+  const [bringTitle, setBringTitle] = useState('');
+  const [bringEveryoneTitle, setBringEveryoneTitle] = useState('');
   const [bringItems, setBringItems] = useState<BringItemDraft[]>([]);
   const [newItemLabel, setNewItemLabel] = useState('');
-  const [newItemNote, setNewItemNote] = useState('');
+  const [newItemQty, setNewItemQty] = useState('');
+  const [newItemType, setNewItemType] = useState<BringItemType>('shared');
+  const [newItemMaxClaims, setNewItemMaxClaims] = useState(1);
+  const [newItemEst, setNewItemEst] = useState('');
+  const [newItemCurrency, setNewItemCurrency] = useState<ExpenseCurrency>('BOB');
 
   const [dateStart, setDateStart] = useState(today);
   const [dateEnd, setDateEnd] = useState(addDaysISO(today, 30));
@@ -121,21 +141,44 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
     });
   }
 
-  function handleAddBringItem(labelValue?: string, noteValue?: string) {
-    const label = (labelValue ?? newItemLabel).trim();
-    const note = (noteValue ?? newItemNote).trim();
-    if (!label) return;
-    if (bringItems.length >= 60) {
-      setError('Máximo 60 elementos en la lista de qué llevar.');
-      return;
-    }
-    if (bringItems.some((item) => item.label.toLowerCase() === label.toLowerCase())) {
-      return;
-    }
-    setBringItems((prev) => [...prev, { label, note }]);
+  function handleAddBringItem(labelValue?: string, typeOverride?: BringItemType) {
+    const raw = (labelValue ?? newItemLabel).trim();
+    if (!raw) return;
+    const itemType = typeOverride ?? newItemType;
+    const parts = raw
+      .split(/[,\n]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const estNum = newItemEst.trim() ? Number(newItemEst.replace(',', '.')) : NaN;
+    const estCents =
+      parts.length === 1 && Number.isFinite(estNum) && estNum > 0
+        ? Math.round(estNum * 100)
+        : null;
+
+    setBringItems((prev) => {
+      const next = [...prev];
+      for (const label of parts) {
+        if (next.length >= 60) break;
+        if (next.some((i) => i.label.toLowerCase() === label.toLowerCase())) continue;
+        next.push({
+          label,
+          note: '',
+          quantity: parts.length === 1 ? newItemQty.trim() : '',
+          item_type: itemType,
+          max_claims: itemType === 'everyone' ? 50 : newItemMaxClaims,
+          estimated_cents: itemType === 'shared' ? estCents : null,
+          estimated_currency: newItemCurrency,
+        });
+      }
+      return next;
+    });
+
     if (!labelValue) {
       setNewItemLabel('');
-      setNewItemNote('');
+      setNewItemQty('');
+      setNewItemEst('');
+      setNewItemMaxClaims(1);
     }
   }
 
@@ -153,6 +196,12 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
       return;
     }
 
+    if (locationUrl.trim() && !/^https:\/\//i.test(locationUrl.trim())) {
+      setTab('plan');
+      setError('El enlace de ubicación debe comenzar con https://');
+      return;
+    }
+
     setBusy(true);
     try {
       const created = await createJunte({
@@ -160,8 +209,10 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
         description: description.trim(),
         time_hint: timeHint.trim(),
         location_hint: locationHint.trim(),
-        date_range_start: dateStart,
-        date_range_end: dateEnd,
+        location_address: locationAddress.trim(),
+        location_url: locationUrl.trim(),
+        date_range_start: hasFixedDate ? fixedDate : dateStart,
+        date_range_end: hasFixedDate ? fixedDate : dateEnd,
         allowed_weekdays: allowedWeekdays,
         red_on_any_unavailable: redOnAnyUnavailable,
         require_reason_on_unavailable: requireReason,
@@ -171,6 +222,10 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
         quorum_mode: quorumMode,
         quorum_value: quorumMode === 'strict' ? 1 : quorumValue,
         voting_deadline: votingDeadline ? new Date(votingDeadline).toISOString() : null,
+        confirmed_date: hasFixedDate ? fixedDate : null,
+        confirmed_time: hasFixedDate ? timeHint.trim() : null,
+        bring_title: bringTitle.trim(),
+        bring_everyone_title: bringEveryoneTitle.trim(),
       });
       onCreated(created);
     } catch (err) {
@@ -291,20 +346,50 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
                 />
               </label>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+              <div className="switch-row">
+                <div>
+                  <div className="switch-title">Ya tenemos fecha definida</div>
+                  <div className="switch-desc">
+                    Actívalo si ya saben el día exacto y quieren ir directo a Qué llevar, RSVP y dirección.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={hasFixedDate}
+                  className="switch"
+                  onClick={() => setHasFixedDate((v) => !v)}
+                >
+                  <span className="switch-thumb" />
+                </button>
+              </div>
+
+              {hasFixedDate && (
                 <label className="field">
-                  <span className="field-label">
-                    Horario tentativo <span className="field-hint">(opcional)</span>
-                  </span>
+                  <span className="field-label">Fecha confirmada</span>
                   <input
                     className="input"
-                    type="text"
-                    maxLength={60}
-                    value={timeHint}
-                    onChange={(e) => setTimeHint(e.target.value)}
-                    placeholder="Ej. Desde las 19:30"
+                    type="date"
+                    required
+                    value={fixedDate}
+                    min={today}
+                    onChange={(e) => setFixedDate(e.target.value)}
                   />
                 </label>
+              )}
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+                <div className="field">
+                  <span className="field-label">
+                    {hasFixedDate ? 'Hora del evento' : 'Horario tentativo'}{' '}
+                    <span className="field-hint">(opcional)</span>
+                  </span>
+                  <ClockTimePicker
+                    value={timeHint}
+                    onChange={setTimeHint}
+                    placeholder="Ej. 19:30"
+                  />
+                </div>
 
                 <label className="field">
                   <span className="field-label">
@@ -316,7 +401,37 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
                     maxLength={120}
                     value={locationHint}
                     onChange={(e) => setLocationHint(e.target.value)}
-                    placeholder="Ej. Cancha del club o Zona Norte"
+                    placeholder="Ej. Casa de Carlos o Quinta Norte"
+                  />
+                </label>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+                <label className="field">
+                  <span className="field-label">
+                    Calle, # de casa y referencia <span className="field-hint">(para no llamar)</span>
+                  </span>
+                  <input
+                    className="input"
+                    type="text"
+                    maxLength={240}
+                    value={locationAddress}
+                    onChange={(e) => setLocationAddress(e.target.value)}
+                    placeholder="Ej. Av. Busch #412, portón negro, timbre 2"
+                  />
+                </label>
+
+                <label className="field">
+                  <span className="field-label">
+                    Enlace de ubicación (Maps / Waze) <span className="field-hint">(opcional)</span>
+                  </span>
+                  <input
+                    className="input"
+                    type="url"
+                    maxLength={400}
+                    value={locationUrl}
+                    onChange={(e) => setLocationUrl(e.target.value)}
+                    placeholder="https://maps.google.com/..."
                   />
                 </label>
               </div>
@@ -325,10 +440,30 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
 
           {tab === 'bring' && (
             <>
-              <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-                Agrega lo que el grupo necesita traer. Después cada persona marcará en vivo qué
-                lleva.
-              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
+                <label className="field">
+                  <span className="field-label">Título “Para todos” (opcional)</span>
+                  <input
+                    className="input"
+                    type="text"
+                    maxLength={120}
+                    value={bringEveryoneTitle}
+                    onChange={(e) => setBringEveryoneTitle(e.target.value)}
+                    placeholder="Ej. Cada uno trae su toalla y vaso"
+                  />
+                </label>
+                <label className="field">
+                  <span className="field-label">Título “¿Quién trae qué?” (opcional)</span>
+                  <input
+                    className="input"
+                    type="text"
+                    maxLength={120}
+                    value={bringTitle}
+                    onChange={(e) => setBringTitle(e.target.value)}
+                    placeholder="Ej. Necesitamos estas cosas para el churrasco"
+                  />
+                </label>
+              </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {QUICK_BRING_SUGGESTIONS.map((item) => (
@@ -336,21 +471,21 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
                     key={item}
                     type="button"
                     className="drp-preset-btn"
-                    onClick={() => handleAddBringItem(item, '')}
+                    onClick={() => handleAddBringItem(item, 'shared')}
                   >
                     + {item}
                   </button>
                 ))}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: 8 }}>
                 <input
                   className="input"
                   type="text"
-                  maxLength={90}
+                  maxLength={240}
                   value={newItemLabel}
                   onChange={(e) => setNewItemLabel(e.target.value)}
-                  placeholder="Ej. Bebidas frías"
+                  placeholder="Ej. Chorizo, Carne, Soda, Casa, Parrilla (comas)"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
@@ -361,17 +496,59 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
                 <input
                   className="input"
                   type="text"
-                  maxLength={140}
-                  value={newItemNote}
-                  onChange={(e) => setNewItemNote(e.target.value)}
-                  placeholder="Nota opcional (ej. 2 botellas)"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleAddBringItem();
-                    }
-                  }}
+                  maxLength={40}
+                  value={newItemQty}
+                  onChange={(e) => setNewItemQty(e.target.value)}
+                  placeholder="Cant."
                 />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8 }}>
+                <select
+                  className="select"
+                  value={newItemType}
+                  onChange={(e) => setNewItemType(e.target.value as BringItemType)}
+                >
+                  <option value="shared">Quién trae qué</option>
+                  <option value="everyone">Para todos</option>
+                </select>
+                {newItemType === 'shared' && (
+                  <>
+                    <select
+                      className="select"
+                      value={newItemMaxClaims}
+                      onChange={(e) => setNewItemMaxClaims(Number(e.target.value))}
+                    >
+                      {[1, 2, 3, 4, 5, 6].map((n) => (
+                        <option key={n} value={n}>
+                          {n} {n === 1 ? 'persona' : 'personas'}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      className="input"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={newItemEst}
+                      onChange={(e) => setNewItemEst(e.target.value)}
+                      placeholder="Est. Bs (opc.)"
+                    />
+                    <select
+                      className="select"
+                      value={newItemCurrency}
+                      onChange={(e) => setNewItemCurrency(e.target.value as ExpenseCurrency)}
+                    >
+                      {(['BOB', 'USD', 'ARS', 'CLP', 'PEN', 'MXN', 'EUR'] as ExpenseCurrency[]).map(
+                        (c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </>
+                )}
                 <button
                   type="button"
                   className="btn btn-secondary"
@@ -386,8 +563,18 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
                   {bringItems.map((item, idx) => (
                     <div key={`${item.label}-${idx}`} className="vote-row">
                       <div>
-                        <div className="vote-row-name">{item.label}</div>
-                        {item.note && <div className="vote-row-reason">{item.note}</div>}
+                        <div className="vote-row-name">
+                          {item.label}
+                          {item.quantity ? ` (${item.quantity})` : ''}
+                        </div>
+                        <div className="vote-row-reason">
+                          {item.item_type === 'everyone'
+                            ? 'Para todos'
+                            : `Quién trae qué · ${item.max_claims ?? 1} ${(item.max_claims ?? 1) === 1 ? 'persona' : 'personas'}`}
+                          {item.estimated_cents
+                            ? ` · ~${formatMoneyCents(item.estimated_cents, item.estimated_currency ?? 'BOB')}`
+                            : ''}
+                        </div>
                       </div>
                       <button
                         type="button"

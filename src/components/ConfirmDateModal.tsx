@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { formatLongDate } from '../lib/calendar';
 import type { Junte } from '../types';
+import { ClockTimePicker } from './ClockTimePicker';
 
 interface ConfirmDateModalProps {
   junte: Junte;
@@ -8,7 +9,13 @@ interface ConfirmDateModalProps {
   availableCount: number;
   maybeCount: number;
   unavailableCount: number;
-  onConfirm: (confirmedTime: string, locationHint: string, confirmedNote: string) => Promise<void>;
+  onConfirm: (
+    confirmedTime: string,
+    locationHint: string,
+    confirmedNote: string,
+    locationAddress: string,
+    locationUrl: string,
+  ) => Promise<void>;
   onClose: () => void;
 }
 
@@ -23,6 +30,8 @@ export function ConfirmDateModal({
 }: ConfirmDateModalProps) {
   const [time, setTime] = useState(junte.confirmed_time || junte.time_hint || '');
   const [location, setLocation] = useState(junte.location_hint || '');
+  const [address, setAddress] = useState(junte.location_address || '');
+  const [locationUrl, setLocationUrl] = useState(junte.location_url || '');
   const [note, setNote] = useState(junte.confirmed_note || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,9 +39,19 @@ export function ConfirmDateModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (locationUrl.trim() && !/^https:\/\//i.test(locationUrl.trim())) {
+      setError('El enlace de ubicación debe comenzar con https://');
+      return;
+    }
     setBusy(true);
     try {
-      await onConfirm(time.trim(), location.trim(), note.trim());
+      await onConfirm(
+        time.trim(),
+        location.trim(),
+        note.trim(),
+        address.trim(),
+        locationUrl.trim(),
+      );
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo confirmar la fecha.');
@@ -78,28 +97,51 @@ export function ConfirmDateModal({
             )}
           </div>
 
+          <div className="field">
+            <span className="field-label">Hora final</span>
+            <ClockTimePicker
+              value={time}
+              onChange={setTime}
+              datePreview={formatLongDate(dateISO)}
+              placeholder="Ej. 20:00"
+            />
+          </div>
+
           <label className="field">
-            <span className="field-label">Horario final</span>
+            <span className="field-label">Lugar</span>
             <input
               className="input"
               type="text"
-              maxLength={80}
-              autoFocus
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-              placeholder="Ej. 20:00"
+              maxLength={120}
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder="Ej. Casa de Carlos o Quinta Los Pinos"
             />
           </label>
 
           <label className="field">
-            <span className="field-label">Lugar final</span>
+            <span className="field-label">Calle, # de casa y referencia</span>
             <input
               className="input"
               type="text"
-              maxLength={140}
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder="Ej. Cancha Norte o Dirección"
+              maxLength={240}
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Ej. Av. Busch #412, portón negro, timbre 2"
+            />
+          </label>
+
+          <label className="field">
+            <span className="field-label">
+              Enlace de ubicación (Maps / Waze) <span className="field-hint">(opcional)</span>
+            </span>
+            <input
+              className="input"
+              type="url"
+              maxLength={400}
+              value={locationUrl}
+              onChange={(e) => setLocationUrl(e.target.value)}
+              placeholder="https://maps.google.com/..."
             />
           </label>
 

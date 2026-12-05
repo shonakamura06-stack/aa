@@ -3,6 +3,7 @@ import { WEEKDAY_LABELS } from '../lib/calendar';
 import { deleteJunte, rotateInviteCode, updateJunteSettings } from '../lib/api';
 import { friendlyErrorMessage } from '../lib/security';
 import type { Junte, QuorumMode, TimeMode } from '../types';
+import { ClockTimePicker } from './ClockTimePicker';
 import { DateRangePicker } from './DateRangePicker';
 
 function toLocalDatetimeInput(iso: string | null): string {
@@ -30,6 +31,7 @@ export function OwnerSettingsPanel({
   const [description, setDescription] = useState(junte.description);
   const [timeHint, setTimeHint] = useState(junte.time_hint);
   const [locationHint, setLocationHint] = useState(junte.location_hint);
+  const [locationAddress, setLocationAddress] = useState(junte.location_address ?? '');
   const [dateStart, setDateStart] = useState(junte.date_range_start);
   const [dateEnd, setDateEnd] = useState(junte.date_range_end);
   const [allowedWeekdays, setAllowedWeekdays] = useState<number[]>(junte.allowed_weekdays);
@@ -67,6 +69,7 @@ export function OwnerSettingsPanel({
     setDescription(junte.description);
     setTimeHint(junte.time_hint);
     setLocationHint(junte.location_hint);
+    setLocationAddress(junte.location_address ?? '');
     setDateStart(junte.date_range_start);
     setDateEnd(junte.date_range_end);
     setAllowedWeekdays(junte.allowed_weekdays);
@@ -105,6 +108,7 @@ export function OwnerSettingsPanel({
         description: description.trim(),
         time_hint: timeHint.trim(),
         location_hint: locationHint.trim(),
+        location_address: locationAddress.trim(),
         date_range_start: dateStart,
         date_range_end: dateEnd,
         allowed_weekdays: allowedWeekdays,
@@ -186,20 +190,17 @@ export function OwnerSettingsPanel({
         />
       </label>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <label className="field">
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+        <div className="field">
           <span className="field-label">Horario</span>
-          <input
-            className="input"
-            type="text"
-            maxLength={60}
+          <ClockTimePicker
             value={timeHint}
-            onChange={(e) => {
-              setTimeHint(e.target.value);
+            onChange={(val) => {
+              setTimeHint(val);
               setIsDirty(true);
             }}
           />
-        </label>
+        </div>
 
         <label className="field">
           <span className="field-label">Lugar</span>
@@ -215,6 +216,21 @@ export function OwnerSettingsPanel({
           />
         </label>
       </div>
+
+      <label className="field">
+        <span className="field-label">Calle, # de casa y referencia</span>
+        <input
+          className="input"
+          type="text"
+          maxLength={240}
+          value={locationAddress}
+          onChange={(e) => {
+            setLocationAddress(e.target.value);
+            setIsDirty(true);
+          }}
+          placeholder="Ej. Av. Busch #412, portón negro, timbre 2"
+        />
+      </label>
 
       <div className="field">
         <span className="field-label">Rango de fechas</span>

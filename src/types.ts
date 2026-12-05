@@ -19,8 +19,11 @@ export interface Junte {
   description: string;
   time_hint: string;
   location_hint: string;
+  location_address: string;
   location_url: string;
   photos_url: string;
+  bring_title: string;
+  bring_everyone_title: string;
   invite_code: string | null;
   allow_member_share_invite: boolean;
   allow_member_bring_items: boolean;
@@ -68,7 +71,14 @@ export interface JunteVote {
 export interface BringItemDraft {
   label: string;
   note: string;
+  quantity?: string;
+  item_type?: BringItemType;
+  max_claims?: number;
+  estimated_cents?: number | null;
+  estimated_currency?: ExpenseCurrency;
 }
+
+export type BringItemType = 'everyone' | 'shared';
 
 export interface JunteBringItem {
   id: string;
@@ -76,6 +86,10 @@ export interface JunteBringItem {
   label: string;
   note: string;
   quantity: string;
+  item_type: BringItemType;
+  max_claims: number;
+  estimated_cents: number | null;
+  estimated_currency: ExpenseCurrency;
   sort_order: number;
   created_by: string | null;
   created_at: string;
@@ -88,6 +102,23 @@ export interface JunteBringCheck {
   user_id: string;
   claim_note: string;
   checked_at: string;
+}
+
+export interface JunteExpenseSettlement {
+  id: string;
+  junte_id: string;
+  from_user_id: string;
+  to_user_id: string;
+  amount_cents: number;
+  currency: ExpenseCurrency;
+  paid_by_actor: string | null;
+  created_at: string;
+}
+
+export interface OnlineMember {
+  user_id: string;
+  display_name: string;
+  avatar_tone: AvatarTone;
 }
 
 export type RsvpStatus = 'going' | 'late' | 'not_going';

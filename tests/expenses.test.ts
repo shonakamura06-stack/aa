@@ -62,6 +62,26 @@ describe('Vaquita Net-Balance & Minimal-Transfers Engine', () => {
     ]);
   });
 
+  it('reduces remaining transfers when paid settlements are recorded', () => {
+    const res = computeVaquitaSettlements(
+      [makeExpense('1', 'alice', 10000, ['alice', 'bob'])],
+      [
+        {
+          id: 's1',
+          junte_id: 'j1',
+          from_user_id: 'bob',
+          to_user_id: 'alice',
+          amount_cents: 5000,
+          currency: 'BOB',
+          paid_by_actor: 'bob',
+          created_at: '2026-12-04T01:00:00Z',
+        },
+      ],
+    );
+    expect(res[0].transfers).toHaveLength(0);
+    expect(res[0].balances.every((b) => b.netCents === 0)).toBe(true);
+  });
+
   it('keeps distinct currencies isolated and formats money cleanly', () => {
     const res = computeVaquitaSettlements([
       makeExpense('1', 'alice', 5000, ['alice', 'bob'], 'BOB'),

@@ -4,12 +4,14 @@ import { supabase } from './supabase';
 import type {
   AvatarTone,
   BringItemDraft,
+  BringItemType,
   ExpenseCurrency,
   Junte,
   JunteActivity,
   JunteBringCheck,
   JunteBringItem,
   JunteExpense,
+  JunteExpenseSettlement,
   JunteListItem,
   JunteMember,
   JunteNote,
@@ -20,6 +22,7 @@ import type {
   JunteRsvp,
   JunteTask,
   JunteVote,
+  OnlineMember,
   Profile,
   QuorumMode,
   RsvpStatus,
@@ -30,7 +33,7 @@ import type {
 } from '../types';
 
 const JUNTE_PUBLIC_COLUMNS =
-  'id, owner_id, title, description, time_hint, location_hint, location_url, photos_url, allow_member_share_invite, allow_member_bring_items, date_range_start, date_range_end, allowed_weekdays, red_on_any_unavailable, require_reason_on_unavailable, allow_double_click_reason, voting_locked, time_mode, quorum_mode, quorum_value, voting_deadline, confirmed_date, confirmed_time, confirmed_note, created_at, updated_at';
+  'id, owner_id, title, description, time_hint, location_hint, location_address, location_url, photos_url, bring_title, bring_everyone_title, allow_member_share_invite, allow_member_bring_items, date_range_start, date_range_end, allowed_weekdays, red_on_any_unavailable, require_reason_on_unavailable, allow_double_click_reason, voting_locked, time_mode, quorum_mode, quorum_value, voting_deadline, confirmed_date, confirmed_time, confirmed_note, created_at, updated_at';
 
 export const IS_GOOGLE_AUTH_ENABLED =
   String(import.meta.env.VITE_ENABLE_GOOGLE_AUTH ?? '').toLowerCase() === 'true';
@@ -40,6 +43,8 @@ export interface CreateJunteInput {
   description: string;
   time_hint: string;
   location_hint: string;
+  location_address?: string;
+  location_url?: string;
   date_range_start: string;
   date_range_end: string;
   allowed_weekdays: number[];
@@ -51,6 +56,10 @@ export interface CreateJunteInput {
   quorum_mode?: QuorumMode;
   quorum_value?: number;
   voting_deadline?: string | null;
+  confirmed_date?: string | null;
+  confirmed_time?: string | null;
+  bring_title?: string;
+  bring_everyone_title?: string;
 }
 
 export interface UpdateJunteSettingsInput {
@@ -58,6 +67,7 @@ export interface UpdateJunteSettingsInput {
   description: string;
   time_hint: string;
   location_hint: string;
+  location_address?: string;
   date_range_start: string;
   date_range_end: string;
   allowed_weekdays: number[];
@@ -73,6 +83,8 @@ export interface UpdateJunteSettingsInput {
   quorum_mode?: QuorumMode;
   quorum_value?: number;
   voting_deadline?: string | null;
+  bring_title?: string;
+  bring_everyone_title?: string;
 }
 
 export interface JunteWorkspaceData {
@@ -87,6 +99,7 @@ export interface JunteWorkspaceData {
   pollOptions: JuntePollOption[];
   pollVotes: JuntePollVote[];
   expenses: JunteExpense[];
+  expenseSettlements: JunteExpenseSettlement[];
   tasks: JunteTask[];
   notes: JunteNote[];
 }
@@ -309,6 +322,12 @@ export async function createJunte(input: CreateJunteInput): Promise<Junte> {
     p_quorum_mode: input.quorum_mode ?? 'strict',
     p_quorum_value: input.quorum_value ?? 1,
     p_voting_deadline: input.voting_deadline ?? null,
+    p_location_address: input.location_address ?? '',
+    p_location_url: input.location_url ?? '',
+    p_confirmed_date: input.confirmed_date ?? null,
+    p_confirmed_time: input.confirmed_time ?? null,
+    p_bring_title: input.bring_title ?? '',
+    p_bring_everyone_title: input.bring_everyone_title ?? '',
   });
   if (error) throw error;
   return data as Junte;
@@ -352,6 +371,7 @@ export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspa
     pollOptionsRes,
     pollVotesRes,
     expensesRes,
+    settlementsRes,
     tasksRes,
     notesRes,
   ] = await Promise.all([
@@ -396,6 +416,11 @@ export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspa
     supabase.from('junte_poll_votes').select('*').eq('junte_id', junteId),
     supabase
       .from('junte_expenses')
+      .select('*')
+      .eq('junte_id', junteId)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('junte_expense_settlements')
       .select('*')
       .eq('junte_id', junteId)
       .order('created_at', { ascending: false }),
@@ -452,6 +477,7 @@ export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspa
     pollOptions: (pollOptionsRes.data ?? []) as JuntePollOption[],
     pollVotes: (pollVotesRes.data ?? []) as JuntePollVote[],
     expenses: (expensesRes.data ?? []) as JunteExpense[],
+    expenseSettlements: (settlementsRes.data ?? []) as JunteExpenseSettlement[],
     tasks: (tasksRes.data ?? []) as JunteTask[],
     notes: (notesRes.data ?? []) as JunteNote[],
   };
@@ -462,15 +488,35 @@ export async function addBringItem(
   label: string,
   note = '',
   quantity = '',
+  itemType: BringItemType = 'shared',
+  maxClaims = 1,
+  estimatedCents: number | null = null,
+  estimatedCurrency: ExpenseCurrency = 'BOB',
 ): Promise<JunteBringItem> {
   const { data, error } = await supabase.rpc('add_bring_item', {
     p_junte_id: junteId,
     p_label: label,
     p_note: note,
     p_quantity: quantity,
+    p_item_type: itemType,
+    p_max_claims: maxClaims,
+    p_estimated_cents: estimatedCents,
+    p_estimated_currency: estimatedCurrency,
   });
   if (error) throw error;
   return data as JunteBringItem;
+}
+
+export async function addBringItemsBulk(
+  junteId: string,
+  items: BringItemDraft[],
+): Promise<JunteBringItem[]> {
+  const { data, error } = await supabase.rpc('add_bring_items_bulk', {
+    p_junte_id: junteId,
+    p_items: items,
+  });
+  if (error) throw error;
+  return (Array.isArray(data) ? data : []) as JunteBringItem[];
 }
 
 export async function updateBringItem(
@@ -478,15 +524,85 @@ export async function updateBringItem(
   label: string,
   note = '',
   quantity = '',
+  options?: {
+    itemType?: BringItemType;
+    maxClaims?: number;
+    estimatedCents?: number | null;
+    estimatedCurrency?: ExpenseCurrency;
+    clearEstimated?: boolean;
+  },
 ): Promise<JunteBringItem> {
   const { data, error } = await supabase.rpc('update_bring_item', {
     p_item_id: itemId,
     p_label: label,
     p_note: note,
     p_quantity: quantity,
+    p_item_type: options?.itemType ?? null,
+    p_max_claims: options?.maxClaims ?? null,
+    p_estimated_cents: options?.estimatedCents ?? null,
+    p_estimated_currency: options?.estimatedCurrency ?? null,
+    p_clear_estimated: options?.clearEstimated ?? false,
   });
   if (error) throw error;
   return data as JunteBringItem;
+}
+
+export async function updateJunteBringTitles(
+  junteId: string,
+  bringTitle: string,
+  bringEveryoneTitle: string,
+): Promise<boolean> {
+  const { data, error } = await supabase.rpc('update_junte_bring_titles', {
+    p_junte_id: junteId,
+    p_bring_title: bringTitle,
+    p_bring_everyone_title: bringEveryoneTitle,
+  });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function releaseBringClaim(itemId: string, targetUserId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('release_bring_claim', {
+    p_item_id: itemId,
+    p_target_user_id: targetUserId,
+  });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function updateBringClaimNote(itemId: string, claimNote: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('update_bring_claim_note', {
+    p_item_id: itemId,
+    p_claim_note: claimNote,
+  });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function markVaquitaSettlement(input: {
+  junteId: string;
+  fromUserId: string;
+  toUserId: string;
+  amountCents: number;
+  currency: ExpenseCurrency;
+}): Promise<JunteExpenseSettlement> {
+  const { data, error } = await supabase.rpc('mark_vaquita_settlement', {
+    p_junte_id: input.junteId,
+    p_from_user_id: input.fromUserId,
+    p_to_user_id: input.toUserId,
+    p_amount_cents: input.amountCents,
+    p_currency: input.currency,
+  });
+  if (error) throw error;
+  return data as JunteExpenseSettlement;
+}
+
+export async function deleteVaquitaSettlement(settlementId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('delete_vaquita_settlement', {
+    p_settlement_id: settlementId,
+  });
+  if (error) throw error;
+  return Boolean(data);
 }
 
 export async function deleteBringItem(itemId: string): Promise<boolean> {
@@ -733,6 +849,9 @@ export async function updateJunteSettings(
     p_allow_member_bring_items: input.allow_member_bring_items ?? true,
     p_location_url: input.location_url ?? '',
     p_photos_url: input.photos_url ?? '',
+    p_location_address: input.location_address ?? '',
+    p_bring_title: input.bring_title ?? null,
+    p_bring_everyone_title: input.bring_everyone_title ?? null,
   });
   if (error) throw error;
   return data as Junte;
@@ -744,6 +863,8 @@ export async function setConfirmedDate(
   confirmedTime?: string | null,
   locationHint?: string | null,
   confirmedNote = '',
+  locationAddress?: string | null,
+  locationUrl?: string | null,
 ): Promise<Junte> {
   const { data, error } = await supabase.rpc('set_confirmed_date', {
     p_junte_id: junteId,
@@ -751,6 +872,8 @@ export async function setConfirmedDate(
     p_confirmed_time: confirmedTime ?? null,
     p_location_hint: locationHint ?? null,
     p_confirmed_note: confirmedNote,
+    p_location_address: locationAddress ?? null,
+    p_location_url: locationUrl ?? null,
   });
   if (error) throw error;
   return data as Junte;
@@ -789,15 +912,40 @@ export async function deleteJunte(junteId: string): Promise<void> {
 export interface RealtimeHandlers {
   onVotePayload?: (payload: RealtimePostgresChangesPayload<JunteVote>) => void;
   onActivityInsert?: (activity: JunteActivity) => void;
+  onPresenceChange?: (online: OnlineMember[]) => void;
   onReload: () => void;
 }
 
 export function subscribeToJunteRealtime(
   junteId: string,
   handlers: RealtimeHandlers,
+  presenceUser?: OnlineMember | null,
 ): () => void {
   const channel: RealtimeChannel = supabase
-    .channel(`junte-live-${junteId}`)
+    .channel(`junte-live-${junteId}`, {
+      config: {
+        presence: {
+          key: presenceUser?.user_id ?? 'anon',
+        },
+      },
+    })
+    .on('presence', { event: 'sync' }, () => {
+      if (!handlers.onPresenceChange) return;
+      const state = channel.presenceState<OnlineMember>();
+      const byId = new Map<string, OnlineMember>();
+      for (const entries of Object.values(state)) {
+        for (const entry of entries) {
+          if (entry && entry.user_id) {
+            byId.set(entry.user_id, {
+              user_id: entry.user_id,
+              display_name: entry.display_name,
+              avatar_tone: entry.avatar_tone,
+            });
+          }
+        }
+      }
+      handlers.onPresenceChange(Array.from(byId.values()));
+    })
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_votes', filter: `junte_id=eq.${junteId}` },
@@ -862,6 +1010,11 @@ export function subscribeToJunteRealtime(
     )
     .on(
       'postgres_changes',
+      { event: '*', schema: 'public', table: 'junte_expense_settlements', filter: `junte_id=eq.${junteId}` },
+      handlers.onReload,
+    )
+    .on(
+      'postgres_changes',
       { event: '*', schema: 'public', table: 'junte_tasks', filter: `junte_id=eq.${junteId}` },
       handlers.onReload,
     )
@@ -875,7 +1028,11 @@ export function subscribeToJunteRealtime(
       { event: 'UPDATE', schema: 'public', table: 'junte_profiles' },
       handlers.onReload,
     )
-    .subscribe();
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED' && presenceUser) {
+        void channel.track(presenceUser);
+      }
+    });
 
   return () => {
     void supabase.removeChannel(channel);

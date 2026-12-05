@@ -143,8 +143,9 @@ export async function renderConfirmedInviteCanvas(
     : 'Fecha por definir';
   const timeText = junte.confirmed_time || junte.time_hint || '';
   const locText = junte.location_hint || '';
+  const addrText = junte.location_address || '';
 
-  const infoBoxHeight = 148 + (locText ? 44 : 0);
+  const infoBoxHeight = 148 + (locText ? 40 : 0) + (addrText ? 38 : 0);
   drawRoundedRect(ctx, innerX, y, innerW, infoBoxHeight, 22);
   ctx.fillStyle = '#111827';
   ctx.fill();
@@ -160,13 +161,19 @@ export async function renderConfirmedInviteCanvas(
 
   ctx.fillStyle = '#CBD5E1';
   ctx.font = `500 24px ${FONT_STACK}`;
+  let detailY = y + 130;
   if (timeText) {
-    ctx.fillText(`Horario: ${timeText}`, innerX + 34, y + 130);
+    ctx.fillText(`Horario: ${timeText}`, innerX + 34, detailY);
+    detailY += 38;
   }
   if (locText) {
-    const locY = timeText ? y + 168 : y + 132;
     const locLines = wrapLines(ctx, `Lugar: ${locText}`, innerW - 68, 1);
-    ctx.fillText(locLines[0] ?? '', innerX + 34, locY);
+    ctx.fillText(locLines[0] ?? '', innerX + 34, detailY);
+    detailY += 38;
+  }
+  if (addrText) {
+    const addrLines = wrapLines(ctx, `Dirección: ${addrText}`, innerW - 68, 1);
+    ctx.fillText(addrLines[0] ?? '', innerX + 34, detailY);
   }
 
   y += infoBoxHeight + 36;
