@@ -7,6 +7,14 @@ import './styles/app.css';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { App } from './App';
 
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Ignore SW registration errors on restricted browsers
+    });
+  });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>

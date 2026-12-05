@@ -1,0 +1,20 @@
+{
+  "name": "Junte — Calendario grupal",
+  "short_name": "Junte",
+  "description": "Coordina fechas con tu grupo, decide planes, divide gastos y organiza qué llevar en tiempo real.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F7F8FA",
+  "theme_color": "#2563EB",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -4,6 +4,20 @@ interface ChangelogModalProps {
 
 const RELEASES = [
   {
+    version: 'v2.0',
+    date: 'Diciembre 2026',
+    title: 'Modo invitado, calendario avanzado, logística completa y app instalable',
+    items: [
+      'Acceso como invitado con un solo nombre para votar al instante y convertir tu cuenta después.',
+      'Estado “Tal vez”, franjas horarias (mañana, tarde, noche), quórum configurable, fecha límite de votación y asistentes imprescindibles.',
+      'Acciones masivas en el calendario (todos los fines de semana, entre semana o limpiar mes) y pronóstico del clima a 14 días.',
+      'Confirmación con hora exacta, lugar, enlaces directos a Google Maps / Waze, álbum de fotos y barra de asistencia (Voy / Llego tarde / No voy).',
+      'Lista “Qué llevar” colaborativa con cantidades, plantillas rápidas en 1 clic y opción para duplicar juntes recurrentes.',
+      'Pestaña Plan integrada: encuestas del grupo, vaquita con cálculo automático de transferencias mínimas, tareas y notas fijadas.',
+      'Instalable como app en el celular (PWA) con modo claro y oscuro.',
+    ],
+  },
+  {
     version: 'v1.4',
     date: 'Abril 2026',
     title: 'Nuevo diseño claro/oscuro, privacidad de enlaces y soporte directo',

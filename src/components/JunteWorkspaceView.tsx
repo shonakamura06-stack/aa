@@ -45,12 +45,16 @@ import { Avatar } from './BrandMark';
 import { BringChecklistPanel } from './BringChecklistPanel';
 import { CalendarGrid } from './CalendarGrid';
 import { ConfirmDateModal } from './ConfirmDateModal';
-import { OwnerSettingsPanel } from './OwnerSettingsPanel';
-import { PlanHubPanel } from './PlanHubPanel';
 import { ReasonModal } from './ReasonModal';
 
 const ShareConfirmedModal = lazy(() =>
   import('./ShareConfirmedModal').then((m) => ({ default: m.ShareConfirmedModal })),
+);
+const PlanHubPanel = lazy(() =>
+  import('./PlanHubPanel').then((m) => ({ default: m.PlanHubPanel })),
+);
+const OwnerSettingsPanel = lazy(() =>
+  import('./OwnerSettingsPanel').then((m) => ({ default: m.OwnerSettingsPanel })),
 );
 
 interface JunteWorkspaceViewProps {
@@ -1306,20 +1310,22 @@ export function JunteWorkspaceView({
           )}
 
           {activeSidePanel === 'plan' && (
-            <PlanHubPanel
-              junteId={junte.id}
-              isOwner={isOwner}
-              currentUserId={currentUserId}
-              members={members}
-              polls={polls}
-              pollOptions={pollOptions}
-              pollVotes={pollVotes}
-              expenses={expenses}
-              tasks={tasks}
-              notes={notes}
-              onRefresh={() => loadWorkspace(true)}
-              onToast={onToast}
-            />
+            <Suspense fallback={<div className="alert">Cargando plan…</div>}>
+              <PlanHubPanel
+                junteId={junte.id}
+                isOwner={isOwner}
+                currentUserId={currentUserId}
+                members={members}
+                polls={polls}
+                pollOptions={pollOptions}
+                pollVotes={pollVotes}
+                expenses={expenses}
+                tasks={tasks}
+                notes={notes}
+                onRefresh={() => loadWorkspace(true)}
+                onToast={onToast}
+              />
+            </Suspense>
           )}
 
           {activeSidePanel === 'group' && (
@@ -1416,27 +1422,29 @@ export function JunteWorkspaceView({
           )}
 
           {activeSidePanel === 'settings' && isOwner && (
-            <OwnerSettingsPanel
-              junte={junte}
-              onUpdated={(updated) =>
-                setData((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        junte: {
-                          ...updated,
-                          invite_code: updated.invite_code ?? prev.junte.invite_code,
-                        },
-                      }
-                    : prev,
-                )
-              }
-              onDeleted={() => {
-                onToast('Junte eliminado', 'ok');
-                onBack();
-              }}
-              onToast={onToast}
-            />
+            <Suspense fallback={<div className="alert">Cargando ajustes…</div>}>
+              <OwnerSettingsPanel
+                junte={junte}
+                onUpdated={(updated) =>
+                  setData((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          junte: {
+                            ...updated,
+                            invite_code: updated.invite_code ?? prev.junte.invite_code,
+                          },
+                        }
+                      : prev,
+                  )
+                }
+                onDeleted={() => {
+                  onToast('Junte eliminado', 'ok');
+                  onBack();
+                }}
+                onToast={onToast}
+              />
+            </Suspense>
           )}
         </aside>
       </div>
