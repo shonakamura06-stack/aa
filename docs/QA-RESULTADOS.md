@@ -76,6 +76,34 @@ paso y sin promesas falsas, cómo se marca disponibilidad y qué hay en cada sec
 > `package.json`. Se corrigió el `installCommand` para extraer en el directorio de trabajo y se
 > redesplegó. Smoke: `GET /` responde 200 con la portada intacta.
 
+### Corrección de la guía (4 dic 2026, misma ronda 11)
+
+Sho probó producción: los 8 pasos abren y el predeterminado es Detalle sin alterar el voto. Encontró
+una frase falsa y pidió revisar el arrastre y el encargo de QA visual.
+
+- **Paso 8 (Plan)**: se eliminó «el resto solo vota y comenta». El grupo también participa en Llevar
+  y Plan, así que ahora solo se describen las acciones reales del organizador: «Confirmar este día…»
+  y la pestaña «Ajustes», donde se editan título, fechas, horario, lugar, quórum y opciones, y se
+  puede cerrar la votación. **No se afirma nada sobre los permisos de los demás.**
+- **Paso 2 (Marca tus días)**: el arrastre **no** existe en todos los modos. `canDragPaint` de
+  `CalendarGrid` solo lo habilita en `available`, `maybe` y `unavailable` (y con motivo obligatorio
+  tampoco). El texto ahora lo dice: arrastrar funciona en ✓ Puedo, ~ Tal vez y ✕ No; con «Alternar»
+  o «Detalle» se toca de a uno.
+- **`docs/QA-VISUAL-ZAPIA.md`**: de 5 a **8 etapas** en P04; los atajos pasan a ser el **paso 4**
+  (P20 y el fragmento G); nueva política de clima explicada sin contradicción (ocultar retira emojis
+  y textos y cancela consultas, pero conserva permiso y ciudad en la pestaña; revocar es aparte y
+  explícito); casos nuevos **P22** (modo de inicio), **P23** (guía de 8 pasos) y **P24** (inspector),
+  que antes estaban pegados dentro de P21; versión de prueba ya no apunta a `acdb574`.
+
+**Tests nuevos**: `tests/qaDocConsistency.test.ts` (6) vigila que el encargo no vuelva a decir «5
+pasos», «avanza dos veces», «se pide permiso otra vez» ni `acdb574`; en `tourContent` se prohíben
+«el resto solo vota», «solo vota y comenta», «los demás solo votan» y se comprueba contra el código
+que el arrastre solo existe en Puedo/Tal vez/No y que «Ajustes» tiene «Quórum» y «Cerrar votación».
+
+> **Despliegue de la corrección**: commit `371837e93d5dac8caba052dc8235b46ca0af8d2a`, deployment
+> `dpl_2BC3KfyLgRRk45SK7T5SM7Ztz34Q` (`junte-agenda-r11c`), READY/PROMOTED en 27 s, alias
+> `fechaya.vercel.app`. Smoke: `GET /?v=371837e` → 200, portada intacta.
+
 **Límites**
 
 - Sigue sin haber navegador en esta herramienta: no comprobé el recorrido de la guía en pantalla, ni
