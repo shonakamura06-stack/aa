@@ -59,6 +59,20 @@ Dos cambios pedidos por Sho después de ver la captura del detalle del día en e
   reinicio al cambiar de día, y orden en el detalle del día (clima después de «Pueden asistir»,
   «Tal vez» y «Notas» en los dos bloques).
 
+**Despliegue**
+
+- Código **`22badec`** (rama `arena/a4a9835b-aa`) → producción
+  **`dpl_GVPQhpN9MyyeyDDyn6vmfPawBhrN`**, **READY** / **PROMOTED**, alias `fechaya.vercel.app`, 25 s
+  de build. Antes hubo un despliegue intermedio (`d6dbf4c` → `dpl_grRyw7ZKjVJf2aGCG77ZtVXKY5T7`)
+  que quedó listo pero con una frase vieja en «Base legal»; se corrigió y se volvió a desplegar.
+- El bundle construido contiene los textos nuevos («Ver más detalles del clima», «Retirar permiso y
+  borrar ciudad»), así que el plegado y las acciones del panel viajan en el JS servido.
+- Smoke en producción: `/privacidad?v=22badec` ya dice que el permiso y la ciudad se guardan solo en
+  la memoria de la pestaña, que «Ocultar clima» solo esconde la capa y que la revocación es
+  «Retirar permiso y borrar ciudad»; `/terminos` responde igual que antes.
+- Diff sin archivos de juntes, votos, mensajes, encuestas ni gastos: solo clima, textos legales,
+  changelog, CSS, tests y actas.
+
 **No verificado**: el aspecto real de la fila compacta y del botón en móvil y escritorio, el foco
 visible del control al navegar con Tab y el comportamiento del panel al cambiar de ciudad en un
 navegador real. Sin navegador ni Network desde esta herramienta; P05, P18, P19, P20 y P21 siguen
