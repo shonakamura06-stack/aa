@@ -66,6 +66,16 @@ contenido aparece cortado arriba.
 
 - `npx tsc -b` limpio · `npx vitest run` → **26 archivos / 208 tests** · `npm run build` ✓.
 
+**Despliegue**
+
+- Código **`d004f4d`** → producción **`dpl_BneZpQzrAQzbvPrYpmVbtggd78aK`**, **READY** /
+  **PROMOTED**, alias `fechaya.vercel.app`, 24 s de build desde ese SHA fijado en el
+  `installCommand`.
+- El CSS construido y servido incluye las reglas nuevas (`.side-panel > .inspector-section` como
+  scroller y la barra de pestañas rígida).
+- Smoke: `/` responde 200 con el mismo contenido y el resto de rutas públicas intactas. Sin cambios en
+  datos, votos, calendario ni clima.
+
 **Limitaciones (importante)**
 
 - **No hay navegador ni motor de layout en esta herramienta**: no pude medir alturas reales ni tomar
