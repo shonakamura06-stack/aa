@@ -9,6 +9,45 @@ Estados: `PASS` · `FAIL` · `PARCIAL` (se vio parte, falta evidencia) · `ABIER
 
 ---
 
+## Ronda 9 — bug de producción: ocultar no limpiaba el calendario
+
+Reportado por Sho en producción: eligió Santa Cruz, aceptó el clima y pulsó «Ocultar clima» en el
+calendario. El botón cambió a «Mostrar clima» y desapareció el detalle del día, **pero los emojis
+siguen en las celdas y los textos de clima siguen en `aria-label`/`title`**. Al volver a «Mostrar»,
+la ciudad se reutilizó bien.
+
+**Causa**
+
+`CalendarGrid` leía `snapshot.bundle` directamente, sin mirar `snapshot.enabled`. Como «Ocultar»
+ahora conserva el pronóstico a propósito (para no repetir el aviso), el calendario seguía pintando
+emoji, `title` y la coletilla «Clima: …» del `aria-label`, además de la línea de crédito del pie.
+
+**Arreglo**
+
+- `CalendarGrid`: `weatherBundle` solo existe si `snapshot.enabled`. Con la capa oculta no queda
+  emoji, ni texto en `title`, ni nada de clima en `aria-label`, ni línea de crédito. Los `aria-label`
+  de votos siguen exactamente igual.
+- No se toca la memoria: `bundle`, `consent` y `place` siguen guardados; «Mostrar clima» los reutiliza
+  sin red.
+- `WeatherProvider` acepta una `session` ya construida **solo para pruebas de interfaz** (renderizar
+  el calendario en estados concretos sin navegador); en la app siempre crea la suya.
+
+**Prueba de regresión (red-green, no solo "pasa")**
+
+- Nuevo `tests/weatherCalendarVisibility.test.tsx` con 3 casos sobre el calendario real renderizado:
+  1. encendido → hay `day-weather-emoji`, «Clima: Nublado» en el `aria-label` y crédito al pie;
+     oculto → ninguna celda (`data-iso`) contiene «clima» ni `☁️`, sin crédito, botón en
+     `aria-pressed="false"` y datos aún en memoria; mostrado de nuevo → vuelve todo y
+     `loadForecast` sigue en **1 llamada** (caché, sin repetir aviso).
+  2. revocación → `clear()` una vez, calendario limpio y aviso de permiso delante otra vez.
+  3. votos y etiquetas de día intactos al ocultar.
+- Comprobado que el test **falla con el código anterior** (se revirtió la condición a propósito:
+  1 test en rojo) y pasa con el arreglo, así que cubre el bug real y no solo el camino feliz.
+
+**Comprobado**
+
+- `npx tsc -b` limpio · `npx vitest run` → **25 archivos / 199 tests** · `npm run build` ✓.
+
 ## Ronda 8 — el detalle del clima deja de tapar el día; el permiso dura la sesión
 
 Dos cambios pedidos por Sho después de ver la captura del detalle del día en escritorio.

@@ -81,7 +81,15 @@ export function CalendarGrid({
   tourStepId = null,
 }: CalendarGridProps) {
   const weatherLayer = useWeather();
-  const weatherBundle = weatherLayer?.snapshot.bundle ?? null;
+  /**
+   * Solo cuando la capa está encendida. `snapshot.bundle` sigue en memoria al
+   * ocultar (para reutilizarlo y no repetir el aviso), pero mientras está
+   * oculto no debe quedar ni un emoji, ni un texto de clima, ni rastro en
+   * `title`/`aria-label` de las celdas.
+   */
+  const weatherBundle = weatherLayer?.snapshot.enabled
+    ? (weatherLayer.snapshot.bundle ?? null)
+    : null;
   const [today, setToday] = useState(() => todayISODate());
   const [dragDates, setDragDates] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);

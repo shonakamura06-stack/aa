@@ -33,6 +33,12 @@ const WeatherContext = createContext<WeatherContextValue | null>(null);
 
 interface WeatherProviderProps {
   children: ReactNode;
+  /**
+   * Sesión ya construida. Solo para pruebas de interfaz: permite renderizar el
+   * calendario en estados concretos (visible / oculto) sin navegador. En la app
+   * el proveedor siempre crea su propia sesión en memoria.
+   */
+  session?: WeatherSession;
 }
 
 /**
@@ -42,8 +48,10 @@ interface WeatherProviderProps {
  * No recibe el lugar del junte a propósito: ni el nombre ni la dirección del
  * evento se usan para prellenar nada. La ciudad la escribe la persona.
  */
-export function WeatherProvider({ children }: WeatherProviderProps) {
-  const [session] = useState(() => new WeatherSession({ client: createWeatherClient() }));
+export function WeatherProvider({ children, session: injectedSession }: WeatherProviderProps) {
+  const [session] = useState(
+    () => injectedSession ?? new WeatherSession({ client: createWeatherClient() }),
+  );
   const snapshot = useSyncExternalStore(
     session.subscribe,
     session.getSnapshot,
