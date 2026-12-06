@@ -1099,3 +1099,19 @@ export function subscribeToJunteRealtime(
     void supabase.removeChannel(channel);
   };
 }
+
+/**
+ * Cuántos juntes se crearon en Fechaya (dato agregado y anónimo).
+ * Lo devuelve una función SQL `stable` que solo expone count(*).
+ * Si la migración 012 aún no está aplicada, devuelve null y la UI no muestra nada.
+ */
+export async function fetchPublicJunteCount(): Promise<number | null> {
+  try {
+    const { data, error } = await supabase.rpc('public_junte_count');
+    if (error) return null;
+    const value = typeof data === 'number' ? data : Number(data);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  } catch {
+    return null;
+  }
+}

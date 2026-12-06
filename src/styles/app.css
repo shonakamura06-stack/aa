@@ -1192,12 +1192,13 @@
 /* Footer */
 .app-footer {
   border-top: 1px solid var(--border-subtle);
-  margin-top: 48px;
-  padding: 24px 20px 32px;
+  margin-top: 72px;
+  padding: 32px 20px calc(32px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg-canvas);
 }
 
 .app-footer-inner {
-  max-width: 1180px;
+  max-width: 1120px;
   margin: 0 auto;
   display: flex;
   flex-wrap: wrap;
@@ -2598,8 +2599,9 @@
    Preguntas frecuentes de la portada + páginas de contenido (SEO)
    --------------------------------------------------------------------------- */
 .landing-faq {
-  border-top: 1px solid var(--border-subtle, #e7e2d9);
-  background: var(--surface-muted, #faf8f4);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--ink-primary);
 }
 
 .landing-faq-inner {
@@ -2624,6 +2626,7 @@
 
 .landing-faq-item dt {
   font-weight: 600;
+  color: var(--ink-primary);
   font-size: 16px;
   color: var(--ink-primary, #1c1917);
 }
@@ -2632,7 +2635,7 @@
   margin: 4px 0 16px;
   font-size: 15px;
   line-height: 1.6;
-  color: var(--ink-secondary, #57534e);
+  color: var(--ink-secondary);
 }
 
 .landing-faq-links {
@@ -2645,13 +2648,13 @@
 .landing-faq-note {
   margin: 24px 0 0;
   font-size: 13px;
-  color: var(--ink-tertiary, #78716c);
+  color: var(--ink-muted);
 }
 
 .prose-lead {
   font-size: 18px;
   line-height: 1.6;
-  color: var(--ink-secondary, #57534e);
+  color: var(--ink-secondary);
 }
 
 .faq-item h3 {
@@ -2676,7 +2679,7 @@
 .prose-meta {
   margin-top: 24px;
   font-size: 13px;
-  color: var(--ink-tertiary, #78716c);
+  color: var(--ink-muted);
 }
 
 /* Mobile: footer links must be >=44px tap targets */
@@ -2687,5 +2690,376 @@
   .footer-link-btn {
     min-height: 44px;
     padding: 10px 6px;
+  }
+}
+
+/* TOUR V2 / HARDENING MOBILE */
+
+/* ==========================================================================
+   Pie de página: aire y orden (desktop en una línea, móvil en dos)
+   ========================================================================== */
+.app-footer-inner {
+  row-gap: 18px;
+}
+
+.app-footer-credit {
+  font-size: 13px;
+  color: var(--ink-muted);
+  letter-spacing: 0.01em;
+}
+
+.app-footer-links {
+  gap: 4px 18px;
+}
+
+@media (max-width: 720px) {
+  .app-footer {
+    margin-top: 48px;
+    padding: 24px 16px calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .app-footer-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .app-footer-links {
+    width: 100%;
+    gap: 0 20px;
+  }
+
+  .footer-link-btn {
+    font-size: 14px;
+    padding: 10px 0;
+  }
+}
+
+/* Con barra inferior de la app, el pie necesita reservar su altura */
+body:has(.ws-tabs-bar) .app-footer {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ==========================================================================
+   Móvil: nada se sale de la pantalla
+   ========================================================================== */
+html,
+body {
+  overflow-x: clip;
+}
+
+.landing-shell,
+.page-shell,
+.landing-hero,
+.journey-row,
+.journey-text,
+.journey-artifact,
+.landing-faq-inner,
+.ws-layout,
+.ws-calendar-col,
+.ws-side-col,
+.panel,
+.card {
+  min-width: 0;
+}
+
+.journey-text p,
+.journey-band-copy p,
+.landing-lead,
+.landing-note,
+.landing-faq-item dd {
+  max-width: 62ch;
+  overflow-wrap: break-word;
+}
+
+.artifact-link-bar {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.artifact-link-bar > * {
+  min-width: 0;
+}
+
+.artifact-url,
+.artifact-link-bar code,
+.artifact-link-bar span {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 860px) {
+  .journey-row,
+  .journey-row.is-reversed {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 22px 0;
+  }
+
+  .journey-row.is-reversed .journey-text,
+  .journey-row.is-reversed .journey-artifact {
+    order: initial;
+  }
+
+  .landing-shell {
+    padding: 32px 16px 56px;
+    gap: 48px;
+  }
+
+  .journey-heading,
+  .landing-title {
+    overflow-wrap: break-word;
+  }
+}
+
+/* ==========================================================================
+   Guía (tour): se ancla al lado libre, nunca tapa lo que explica
+   ========================================================================== */
+.tour-backdrop-click {
+  background: transparent;
+}
+
+.tour-spotlight {
+  border-radius: 3px;
+  border: 2px solid var(--accent-brand);
+  box-shadow: 0 0 0 9999px rgba(19, 18, 17, 0.46);
+  transition: top 320ms var(--ease), left 320ms var(--ease),
+    width 320ms var(--ease), height 320ms var(--ease);
+}
+
+.tour-bubble {
+  position: fixed;
+  top: auto;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  transform: none;
+  width: min(340px, calc(100vw - 20px));
+  max-height: min(52dvh, 420px);
+  overflow-y: auto;
+  border-radius: 4px;
+  padding: 14px 16px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: none;
+  gap: 8px;
+  animation: tour-card-in 220ms var(--ease) both;
+}
+
+@keyframes tour-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tour-bubble-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.tour-bubble-body {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.tour-step-badge {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent-brand);
+}
+
+.tour-skip {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  min-height: 36px;
+  padding: 4px 2px;
+  cursor: pointer;
+}
+
+.tour-demo-stage {
+  border-radius: 3px;
+  padding: 10px;
+}
+
+.tour-dots {
+  display: flex;
+  gap: 5px;
+}
+
+.tour-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border-strong);
+  transition: width 240ms var(--ease), background 240ms var(--ease);
+}
+
+.tour-dot.is-active {
+  width: 18px;
+  background: var(--accent-brand);
+}
+
+/* Mano / cursor animado que viaja y hace clic sobre el elemento real */
+.tour-hint {
+  position: fixed;
+  z-index: 123;
+  pointer-events: none;
+  animation: tour-hint-travel 2600ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.tour-hint-press {
+  display: block;
+  transform-origin: 12px 6px;
+  animation: tour-hint-press 2600ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.tour-hint-ripple {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-brand);
+  opacity: 0;
+  animation: tour-hint-ripple 2600ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes tour-hint-travel {
+  0% {
+    opacity: 0;
+    transform: translate(18px, 22px);
+  }
+  14% {
+    opacity: 1;
+  }
+  46% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  84% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes tour-hint-press {
+  0%,
+  44% {
+    transform: scale(1);
+  }
+  52% {
+    transform: scale(0.82);
+  }
+  60% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes tour-hint-ripple {
+  0%,
+  46% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  54% {
+    opacity: 0.85;
+  }
+  78% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-hint,
+  .tour-hint-press,
+  .tour-hint-ripple,
+  .tour-bubble {
+    animation: none !important;
+  }
+}
+
+
+/* ==========================================================================
+   Botón Google Maps del lugar + contador público del pie
+   ========================================================================== */
+.maps-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 9px 14px;
+  background: var(--accent-brand);
+  color: #fbf8f2;
+  border: 1px solid var(--accent-brand);
+  border-radius: 2px;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  transition: background var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+
+.maps-btn:hover {
+  background: var(--accent-brand-hover);
+  border-color: var(--accent-brand-hover);
+}
+
+.maps-btn:active {
+  transform: translateY(1px);
+}
+
+.maps-btn:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
+}
+
+.maps-btn.is-compact {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 12.5px;
+  gap: 5px;
+}
+
+.footer-stat {
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .maps-btn {
+    min-height: 44px;
+    padding: 11px 16px;
+    font-size: 14px;
+  }
+
+  .footer-stat {
+    order: 3;
   }
 }

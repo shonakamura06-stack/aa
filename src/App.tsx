@@ -25,6 +25,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { IconMoon, IconSun } from './components/Icons';
 import { useAccessibleModal } from './hooks/useAccessibleModal';
 import { InstallAppButton } from './components/InstallAppButton';
+import { JunteCounter } from './components/JunteCounter';
 
 const CreateJunteModal = lazy(() =>
   import('./components/CreateJunteModal').then((m) => ({ default: m.CreateJunteModal })),
@@ -937,7 +938,8 @@ export function App() {
 
       <footer className="app-footer">
         <div className="app-footer-inner">
-          <span>Creado por Sho Nakamura</span>
+          <span className="app-footer-credit">Creado por Sho Nakamura</span>
+          <JunteCounter />
           <nav className="app-footer-links" aria-label="Enlaces del pie de página">
             <a
               href="/sobre"

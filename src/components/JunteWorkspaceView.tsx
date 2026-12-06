@@ -49,6 +49,7 @@ import { BringChecklistPanel } from './BringChecklistPanel';
 import { CalendarGrid } from './CalendarGrid';
 import { ConfirmDateModal } from './ConfirmDateModal';
 import { GuidedTour } from './GuidedTour';
+import { MapsButton } from './MapsButton';
 import {
   IconCalendar,
   IconCheckSquare,
@@ -492,7 +493,7 @@ export function JunteWorkspaceView({
 
   const topCandidate = rankedDates[0] ?? null;
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <main className="page-shell">
         <div className="skeleton-card" style={{ marginBottom: 18 }}>
@@ -982,14 +983,7 @@ export function JunteWorkspaceView({
             {junte.location_hint && <span>· {junte.location_hint}</span>}
             {junte.location_address && <span>· {junte.location_address}</span>}
             {mapsSearchUrl && (
-              <a
-                href={mapsSearchUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ color: 'var(--accent-brand)', fontWeight: 500 }}
-              >
-                · Mapa ↗
-              </a>
+              <MapsButton place={junte.location_hint ?? ''} compact />
             )}
             {wazeSearchUrl && (
               <a
@@ -1268,14 +1262,7 @@ export function JunteWorkspaceView({
                       )}
                       <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
                         {mapsSearchUrl && (
-                          <a
-                            href={mapsSearchUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--accent-brand)' }}
-                          >
-                            Abrir Mapa ↗
-                          </a>
+                          <MapsButton place={junte.location_hint ?? ''} />
                         )}
                         {wazeSearchUrl && (
                           <a

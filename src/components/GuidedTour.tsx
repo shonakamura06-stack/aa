@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { IconLock } from './Icons';
 
 interface GuidedTourProps {
@@ -18,39 +18,46 @@ const TOUR_STEPS: TourStep[] = [
   {
     id: 'calendar',
     selector: '[data-tour="calendar-grid"]',
-    title: '1. Marca tus días en el calendario',
+    title: 'Marca tus días en el calendario',
     body: 'Toca un día para cambiar tu estado: Verde (Puedo), Amarillo (Tal vez) o Rojo (No puedo). Todo se sincroniza en vivo con tu grupo.',
     demo: 'cycle',
   },
   {
     id: 'modes',
     selector: '[data-tour="mode-bar"]',
-    title: '2. Modos de toque y botón “Detalle”',
-    body: 'Con “Alternar” cada clic cambia tu voto. Con “Puedo / Tal vez / No” pintas rápido incluso arrastrando. Usa “Detalle” para tocar cualquier día y ver quién votó sin cambiar nada.',
+    title: 'Modos de toque y botón “Detalle”',
+    body: 'Con “Alternar” cada clic cambia tu voto. Con “Puedo / Tal vez / No” pintas rápido incluso arrastrando. “Detalle” abre el día sin cambiar nada.',
     demo: 'modes',
   },
   {
     id: 'shortcuts',
     selector: '[data-tour="bulk-bar"]',
-    title: '3. Atajos rápidos del mes',
-    body: 'Toca el botón “Atajos” en la barra del calendario para marcar todos los sábados o fines de semana del mes de golpe, o limpiarlo en un toque.',
+    title: 'Atajos rápidos del mes',
+    body: 'El botón “Atajos” marca todos los sábados o fines de semana del mes de golpe, o los limpia en un toque.',
     demo: 'shortcuts',
   },
   {
     id: 'emoji',
     selector: '[data-tour="calendar-grid"]',
-    title: '4. Pon emojis y asuntos en cada día',
-    body: 'Haz doble clic en un día (o usa “Voto / nota”) para agregar un emoji y motivo — por ejemplo 🎓 Fiesta de graduación — y aparecerá directo en la casilla.',
+    title: 'Emojis y asuntos en cada día',
+    body: 'Doble clic en un día (o “Voto / nota”) para agregar un emoji y un motivo — por ejemplo 🎓 Fiesta de graduación — y aparece en la casilla.',
     demo: 'emoji',
   },
   {
     id: 'bring',
     selector: '[data-tour="bring-tab"]',
-    title: '5. Qué llevar: para todos y repartido',
-    body: 'Abre la pestaña “Llevar” para organizar qué lleva cada uno: izquierda “Para todos” y derecha “¿Quién trae qué?” con bloqueo de cupo y pase a la Vaquita.',
+    title: 'Qué llevar: para todos y repartido',
+    body: 'En “Llevar” organizas qué trae cada uno: izquierda “Para todos”, derecha “¿Quién trae qué?” con cupo y pase a la Vaquita.',
     demo: 'bring',
   },
 ];
+
+interface Layout {
+  top: number;
+  left: number;
+  width: number;
+  placement: 'side' | 'top' | 'bottom' | 'float';
+}
 
 function PointerIcon({ isTouch }: { isTouch: boolean }) {
   if (isTouch) {
@@ -65,8 +72,8 @@ function PointerIcon({ isTouch }: { isTouch: boolean }) {
       >
         <path
           d="M11 3.5a1.5 1.5 0 0 1 3 0V10h1.2a1.4 1.4 0 0 1 1.4 1.4v.4h.9a1.4 1.4 0 0 1 1.4 1.4v3.1c0 2.9-2.2 5.2-5.2 5.2h-2.3c-2.1 0-3.8-1-4.9-2.7l-2.3-3.6a1.4 1.4 0 0 1 2.1-1.8L9 15.2V3.5a1.5 1.5 0 0 1 2 0Z"
-          fill="#ffffff"
-          stroke="#0f172a"
+          fill="#fbf8f2"
+          stroke="#1a1815"
           strokeWidth="1.6"
           strokeLinejoin="round"
         />
@@ -75,8 +82,8 @@ function PointerIcon({ isTouch }: { isTouch: boolean }) {
   }
   return (
     <svg
-      width="22"
-      height="22"
+      width="24"
+      height="24"
       viewBox="0 0 24 24"
       fill="none"
       className="tour-pointer-svg"
@@ -84,8 +91,8 @@ function PointerIcon({ isTouch }: { isTouch: boolean }) {
     >
       <path
         d="M5 3.5L18.5 13.2L12.6 14.3L15.4 20.2L12.9 21.4L10.1 15.5L5.8 19.2V3.5Z"
-        fill="#ffffff"
-        stroke="#0f172a"
+        fill="#fbf8f2"
+        stroke="#1a1815"
         strokeWidth="1.8"
         strokeLinejoin="round"
       />
@@ -100,7 +107,7 @@ function StepMiniDemo({ demo, isTouch }: { demo: TourStep['demo']; isTouch: bool
     setTick(0);
     const id = window.setInterval(() => {
       setTick((t) => (t + 1) % 4);
-    }, 1150);
+    }, 1400);
     return () => window.clearInterval(id);
   }, [demo]);
 
@@ -161,7 +168,15 @@ function StepMiniDemo({ demo, isTouch }: { demo: TourStep['demo']; isTouch: bool
     const lit = tick >= 1;
     return (
       <div className="tour-demo-stage">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+          }}
+        >
           <span className={`tour-mode-pill ${lit ? 'is-on' : ''}`} style={{ position: 'relative' }}>
             ✓ Fines de semana
             {tick === 1 && (
@@ -171,12 +186,9 @@ function StepMiniDemo({ demo, isTouch }: { demo: TourStep['demo']; isTouch: bool
               </span>
             )}
           </span>
-          <div style={{ display: 'flex', gap: 5 }}>
+          <div style={{ display: 'flex', gap: 4 }}>
             {[12, 13, 19, 20].map((d) => (
-              <span
-                key={d}
-                className={`tour-mini-sq ${lit ? 'is-ok' : ''}`}
-              >
+              <span key={d} className={`tour-mini-sq ${lit ? 'is-ok' : ''}`}>
                 {d}
               </span>
             ))}
@@ -207,7 +219,9 @@ function StepMiniDemo({ demo, isTouch }: { demo: TourStep['demo']; isTouch: bool
           </span>
         </div>
         <span className="tour-demo-caption">
-          {isTouch ? 'Toca en Detalle → Voto / nota' : 'Doble clic en cualquier día para poner emoji y asunto'}
+          {isTouch
+            ? 'Toca en Detalle → Voto / nota'
+            : 'Doble clic en cualquier día para poner emoji y asunto'}
         </span>
       </div>
     );
@@ -242,7 +256,9 @@ function StepMiniDemo({ demo, isTouch }: { demo: TourStep['demo']; isTouch: bool
         </div>
       </div>
       <span className="tour-demo-caption">
-        {claimed ? '¡Tomaste Soda! Nadie más puede pisar tu elección' : 'Cada columna coordina sin confusiones'}
+        {claimed
+          ? '¡Tomaste Soda! Nadie más puede pisar tu elección'
+          : 'Cada columna coordina sin confusiones'}
       </span>
     </div>
   );
@@ -252,6 +268,8 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [isTouch, setIsTouch] = useState(false);
+  const [layout, setLayout] = useState<Layout | null>(null);
+  const bubbleRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -265,33 +283,132 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
 
   const step = TOUR_STEPS[stepIndex];
 
+  // Mide el elemento real que se está explicando.
   useLayoutEffect(() => {
     if (!open || !step) return;
 
+    function pickTarget(): HTMLElement | null {
+      const nodes = Array.from(document.querySelectorAll(step.selector)) as HTMLElement[];
+      for (const node of nodes) {
+        const r = node.getBoundingClientRect();
+        if (r.width > 24 && r.height > 12) return node;
+      }
+      return nodes[0] ?? null;
+    }
+
     function measure() {
-      const target = document.querySelector(step.selector) as HTMLElement | null;
+      const target = pickTarget();
       if (!target) {
         setRect(null);
         return;
       }
       const r = target.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) {
-        setRect(r);
-      } else {
-        setRect(null);
-      }
+      const usable = r.width > 24 && r.height > 12 && r.bottom > 0 && r.top < window.innerHeight;
+      setRect(usable ? r : null);
     }
 
     measure();
-    const t1 = window.setTimeout(measure, 120);
+    const t1 = window.setTimeout(measure, 140);
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
-
     return () => {
       window.clearTimeout(t1);
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
+  }, [open, stepIndex, step]);
+
+  // Coloca la tarjeta en el espacio libre: nunca encima de lo que explica.
+  useLayoutEffect(() => {
+    if (!open) return;
+
+    const compute = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const narrow = vw < 900;
+      const cardW = Math.min(340, vw - 20);
+      const cardH = Math.min(bubbleRef.current?.offsetHeight ?? 300, vh * 0.52);
+      const margin = 12;
+
+      if (!rect) {
+        setLayout({
+          top: vh - cardH - margin,
+          left: narrow ? margin : margin,
+          width: cardW,
+          placement: 'float',
+        });
+        return;
+      }
+
+      if (narrow) {
+        const freeBelow = vh - rect.bottom - margin;
+        const freeAbove = rect.top - margin;
+        if (freeBelow >= cardH + margin) {
+          setLayout({ top: vh - cardH - margin, left: margin, width: cardW, placement: 'bottom' });
+        } else if (freeAbove >= cardH + margin) {
+          setLayout({ top: margin, left: margin, width: cardW, placement: 'top' });
+        } else {
+          // No cabe entero en ningún lado: se ancla abajo, con altura reducida.
+          setLayout({
+            top: vh - Math.min(cardH, vh * 0.42) - margin,
+            left: margin,
+            width: cardW,
+            placement: 'bottom',
+          });
+        }
+        return;
+      }
+
+      const spaceRight = vw - rect.right - margin * 2;
+      const spaceLeft = rect.left - margin * 2;
+      if (spaceRight >= cardW) {
+        setLayout({
+          top: Math.min(Math.max(margin, rect.top), vh - cardH - margin),
+          left: rect.right + margin * 2,
+          width: cardW,
+          placement: 'side',
+        });
+      } else if (spaceLeft >= cardW) {
+        setLayout({
+          top: Math.min(Math.max(margin, rect.top), vh - cardH - margin),
+          left: rect.left - cardW - margin * 2,
+          width: cardW,
+          placement: 'side',
+        });
+      } else {
+        setLayout({
+          top: vh - cardH - margin * 2,
+          left: margin * 2,
+          width: cardW,
+          placement: 'bottom',
+        });
+      }
+    };
+
+    compute();
+    const t = window.setTimeout(compute, 60);
+    window.addEventListener('resize', compute);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('resize', compute);
+    };
+  }, [open, rect, stepIndex]);
+
+  // Lleva el elemento explicado a una zona cómoda de la pantalla.
+  useEffect(() => {
+    if (!open || !step) return;
+    const target =
+      (Array.from(document.querySelectorAll(step.selector)) as HTMLElement[]).find((node) => {
+        const r = node.getBoundingClientRect();
+        return r.width > 24 && r.height > 12;
+      }) ?? null;
+    if (!target) return;
+    const r = target.getBoundingClientRect();
+    const vh = window.innerHeight;
+    const comfortable = r.top > vh * 0.12 && r.bottom < vh * 0.68;
+    if (!comfortable) {
+      target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
   }, [open, stepIndex, step]);
 
   useEffect(() => {
@@ -312,38 +429,56 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
   if (!open || !step) return null;
 
   const isLast = stepIndex === TOUR_STEPS.length - 1;
-  const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1024;
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+
+  // Dónde late el cursor animado: centro si el bloque es grande, esquina si es un botón.
+  const hint = rect
+    ? rect.width > 320
+      ? { left: rect.left + rect.width / 2 - 14, top: rect.top + rect.height / 2 - 16 }
+      : { left: rect.left + rect.width / 2 - 14, top: rect.bottom - 26 }
+    : null;
 
   return (
-    <div className="tour-overlay" role="dialog" aria-modal="true" aria-label="Guía rápida de Fechaya">
-      {/* Click outside closes */}
+    <div className="tour-overlay" role="dialog" aria-modal="false" aria-label="Guía rápida de Fechaya">
       <div className="tour-backdrop-click" onClick={onClose} />
 
-      {/* Spotlight highlight around the live target */}
       {rect && (
         <div
           className="tour-spotlight"
           style={{
-            top: Math.max(4, rect.top - 6),
-            left: Math.max(4, rect.left - 6),
-            width: Math.min(viewportW - 8, rect.width + 12),
-            height: Math.min(viewportH - 8, rect.height + 12),
+            top: Math.max(2, rect.top - 5),
+            left: Math.max(2, rect.left - 5),
+            width: Math.min(vw - 4, rect.width + 10),
+            height: Math.min(vh - 4, rect.height + 10),
           }}
         />
       )}
 
-      {/* Always centered inside viewport so navigation buttons are never clipped */}
-      <div className="tour-bubble">
-        <div className="tour-bubble-head">
-          <span className="badge badge-brand tabular-nums">
-            Guía · {stepIndex + 1}/{TOUR_STEPS.length}
+      {hint && (
+        <span className="tour-hint" style={{ left: hint.left, top: hint.top }} aria-hidden="true">
+          <span className="tour-hint-ripple" />
+          <span className="tour-hint-press">
+            <PointerIcon isTouch={isTouch} />
           </span>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={onClose}
-          >
+        </span>
+      )}
+
+      <div
+        key={stepIndex}
+        ref={bubbleRef}
+        className={`tour-bubble is-${layout?.placement ?? 'float'}`}
+        style={
+          layout
+            ? { top: layout.top, left: layout.left, width: layout.width }
+            : { visibility: 'hidden' }
+        }
+      >
+        <div className="tour-bubble-head">
+          <span className="tour-step-badge">
+            Paso {stepIndex + 1} de {TOUR_STEPS.length}
+          </span>
+          <button type="button" className="tour-skip" onClick={onClose}>
             Saltar ✕
           </button>
         </div>
@@ -356,10 +491,7 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
         <div className="tour-bubble-footer">
           <div className="tour-dots" aria-hidden="true">
             {TOUR_STEPS.map((s, idx) => (
-              <span
-                key={s.id}
-                className={`tour-dot ${idx === stepIndex ? 'is-active' : ''}`}
-              />
+              <span key={s.id} className={`tour-dot ${idx === stepIndex ? 'is-active' : ''}`} />
             ))}
           </div>
 
