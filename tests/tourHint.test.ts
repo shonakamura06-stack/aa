@@ -11,8 +11,8 @@ describe('hintStageAt', () => {
     expect(hintStageAt(60)).toBe('arrive');
     expect(hintStageAt(539)).toBe('arrive');
     expect(hintStageAt(540)).toBe('press');
-    expect(hintStageAt(859)).toBe('press');
-    expect(hintStageAt(860)).toBe('rest');
+    expect(hintStageAt(1149)).toBe('press');
+    expect(hintStageAt(1150)).toBe('rest');
     expect(hintStageAt(HINT_CYCLE_MS - 1)).toBe('rest');
   });
 

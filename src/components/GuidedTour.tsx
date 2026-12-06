@@ -64,8 +64,8 @@ function PointerIcon({ isTouch }: { isTouch: boolean }) {
   if (isTouch) {
     return (
       <svg
-        width="26"
-        height="26"
+        width="32"
+        height="32"
         viewBox="0 0 24 24"
         fill="none"
         className="tour-pointer-svg"
@@ -83,8 +83,8 @@ function PointerIcon({ isTouch }: { isTouch: boolean }) {
   }
   return (
     <svg
-      width="24"
-      height="24"
+      width="30"
+      height="30"
       viewBox="0 0 24 24"
       fill="none"
       className="tour-pointer-svg"
@@ -319,6 +319,17 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
   }, [open, rectKey, stepIndex]);
 
   const hintStage = hintStageAt(hintElapsed, reduceMotion);
+
+  // Solo con ?tourdebug=1, para poder verificar el ciclo desde la consola sin
+  // ensuciar la consola de quien usa la app normalmente.
+  const debugRef = useRef(false);
+  if (typeof window !== 'undefined') {
+    debugRef.current = new URLSearchParams(window.location.search).has('tourdebug');
+  }
+  useEffect(() => {
+    if (!debugRef.current) return;
+    console.info(`[guía] paso ${stepIndex + 1} ${step?.id ?? ''} · puntero: ${hintStage}`);
+  }, [hintStage, stepIndex, step?.id]);
 
   // Mide el elemento real que se está explicando.
   useLayoutEffect(() => {

@@ -229,6 +229,21 @@ Si el navegador tiene `prefers-reduced-motion: reduce`, el puntero no viaja: hac
 Se comprueba con `matchMedia('(prefers-reduced-motion: reduce)').matches`. En ese modo el informe
 debe decir "pulso sin viaje (movimiento reducido)", no FAIL.
 
+### P05 — atajo para leer el ciclo sin tocar el DOM
+
+Abrí la guía y agregá `?tourdebug=1` a la URL del junte. Con eso la consola escribe una línea por
+cambio de etapa, por ejemplo:
+
+```
+[guía] paso 3 shortcuts · puntero: hidden
+[guía] paso 3 shortcuts · puntero: arrive
+[guía] paso 3 shortcuts · puntero: press
+[guía] paso 3 shortcuts · puntero: rest
+```
+
+En ~6 segundos tienen que salir las cuatro. Copiá esas líneas en el informe: si aparecen y aun así
+no se ve la mano, el problema es visual (posición/contraste) y no de lógica.
+
 ### P15 — foco real del día
 
 ```js

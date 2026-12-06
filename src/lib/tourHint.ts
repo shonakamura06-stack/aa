@@ -22,6 +22,6 @@ export function hintStageAt(elapsed: number, reduceMotion = false): HintStage {
 
   if (elapsed < 60) return 'hidden';
   if (elapsed < 540) return 'arrive';
-  if (elapsed < 860) return 'press';
+  if (elapsed < 1150) return 'press';
   return 'rest';
 }
