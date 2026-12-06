@@ -13,7 +13,7 @@
       },
       {
         "q": "¿Los invitados necesitan cuenta?",
-        "a": "No. Abren el enlace de invitación, escriben su nombre y votan los días que pueden."
+        "a": "No para votar: quien organiza crea la cuenta y comparte el enlace. Cada invitado entra con su correo y una contraseña (o un enlace mágico, sin contraseña) y vota en menos de un minuto. Se registra una sola vez y le sirve para todos los juntes en los que participe."
       },
       {
         "q": "¿Qué puedo organizar?",
@@ -75,7 +75,7 @@
           "h2": "Una votación de fechas en lugar de veinte mensajes",
           "paragraphs": [
             "En Fechaya creas el junte, eliges el rango de fechas (por ejemplo, del 9 al 22 de un mes) y compartes un enlace privado. Cada persona entra sin instalar nada, marca los días que puede, los que tal vez y los que no, y opcionalmente deja una razón: \"viaje de trabajo\", \"salgo a las 19\", \"no consigo quién cuide a mi hija\".",
-            "El calendario se colorea solo. El día con más disponibilidad se destaca como mejor opción, y puedes fijar un mínimo de personas para que un día cuente como viable. Es la misma lógica de una encuesta de fecha, pero sin cuentas nuevas ni correos cruzados."
+            "El calendario se colorea solo. El día con más disponibilidad se destaca como mejor opción, y puedes fijar un mínimo de personas para que un día cuente como viable. Es la misma lógica de una encuesta de fecha, pero sin cadenas de correos cruzados."
           ]
         },
         {
@@ -225,7 +225,7 @@
           "h2": "Encuesta de fecha sin cuentas nuevas",
           "paragraphs": [
             "Las encuestas de fecha suelen pedir que cada persona cree una cuenta o instale una app. Eso reduce la participación: la mitad del grupo nunca completa el formulario.",
-            "En Fechaya, quien organiza crea la cuenta y comparte un enlace. El invitado abre el enlace en el navegador, escribe su nombre y vota en menos de un minuto. No hay contraseñas nuevas ni correos de confirmación para los invitados."
+            "En Fechaya, quien organiza crea la cuenta y comparte un enlace. El invitado abre el enlace, entra con su correo y una contraseña (o un enlace mágico) y vota en menos de un minuto. Se registra una sola vez y sirve para todos sus juntes."
           ]
         },
         {
@@ -355,7 +355,7 @@
       "description": "Fechaya: buscas una alternativa a Doodle para coordinar fechas: calendario grupal, enlace privado, sin instalar apps y con lista de qué llevar incluida.",
       "h1": "Una alternativa a Doodle pensada para juntadas",
       "updated": "2026-12-04",
-      "lead": "Doodle resolvió hace años el problema de coordinar horarios. Fechaya resuelve el mismo problema para grupos de amigos, familias y equipos pequeños, con dos diferencias: está en español y no necesita que los invitados creen una cuenta.",
+      "lead": "Doodle resolvió hace años el problema de coordinar horarios. Fechaya resuelve el mismo problema para grupos de amigos, familias y equipos pequeños, con dos diferencias: está en español y no obliga a los invitados a crear una cuenta nueva.",
       "sections": [
         {
           "h2": "Qué problema resuelve una encuesta de fecha",
@@ -367,7 +367,7 @@
         {
           "h2": "En qué se diferencia de Doodle",
           "paragraphs": [
-            "Primero, el idioma: toda la interfaz y los correos están en español neutro. Segundo, la fricción de entrada: los invitados no crean cuenta ni confirman correo; abren el enlace, escriben su nombre y votan.",
+            "Primero, el idioma: toda la interfaz y los correos están en español neutro. Segundo, la fricción de entrada: los invitados no confirman correo: abren el enlace, entran con su correo y votan.",
             "Tercero, el alcance: además de la fecha, el mismo enlace guarda qué llevar, tareas, notas, el lugar con mapa y la vaquita. No necesitas tres herramientas para un solo junte. Y cuarto, el modelo: es gratis, sin planes de pago y sin publicidad."
           ]
         },
@@ -395,7 +395,7 @@
         {
           "h2": "Cuatro preguntas antes de elegir herramienta",
           "paragraphs": [
-            "¿Los invitados tendrán que crear cuenta? Si la respuesta es sí, calcula que una parte del grupo no va a votar. ¿La interfaz está en tu idioma? Si el grupo no maneja el inglés, cada paso extra cuesta participación.",
+            "¿Los invitados tendrán que crear una cuenta? Si la respuesta es sí, calcula que una parte del grupo no va a votar. ¿La interfaz está en tu idioma? Si el grupo no maneja el inglés, cada paso extra cuesta participación.",
             "¿La herramienta resuelve solo la fecha o también el después? Si necesitas qué llevar, tareas o el mapa del lugar, otra app significa otro enlace y otra conversación. ¿Tiene un modelo claro y gratuito? Un límite escondido aparece justo cuando el grupo ya adoptó la herramienta."
           ]
         }
@@ -407,7 +407,7 @@
         },
         {
           "q": "¿Los invitados necesitan cuenta?",
-          "a": "No. Entran con el enlace de invitación y votan con su nombre. Solo quien organiza necesita una cuenta."
+          "a": "No para votar: quien organiza crea la cuenta y comparte el enlace. Cada invitado entra con su correo y una contraseña (o un enlace mágico, sin contraseña) y vota en menos de un minuto. Se registra una sola vez y le sirve para todos los juntes en los que participe."
         },
         {
           "q": "¿Puedo usarlo sin conexión?",

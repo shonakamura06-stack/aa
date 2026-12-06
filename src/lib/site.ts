@@ -89,7 +89,7 @@ export const LEGACY_AUTH_STORAGE_KEY = `${LEGACY_STORAGE_PREFIX}-auth-session`;
  * Mientras esté vacío, la app y `security.txt` usan el formulario de soporte
  * (`/soporte`) como vía de contacto.
  */
-export const PRIVACY_CONTACT_EMAIL = '';
+export const PRIVACY_CONTACT_EMAIL: string = readEnv('VITE_PRIVACY_EMAIL') ?? '';
 
 /** Correo de privacidad normalizado, o `null` si todavía no hay uno definido. */
 export function getPrivacyContactEmail(): string | null {

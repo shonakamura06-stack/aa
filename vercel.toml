@@ -16,6 +16,17 @@
 #                /que-llevar-a-un-asado  /alternativa-a-doodle
 #                /j/:code  /junte/:id
 
+# ---------------------------------------------------------------------------
+# Dominio canónico: junte-agenda.vercel.app -> fechaya.vercel.app (301, ruta intacta)
+# El redirect por host se define antes de los rewrites para que un enlace
+# compartido como /j/abc123 siga funcionando igual después del salto.
+# ---------------------------------------------------------------------------
+[[redirects]]
+source = "/:path*"
+has = [{ type = "host", value = "junte-agenda.vercel.app" }]
+destination = "https://fechaya.vercel.app/:path*"
+permanent = true
+
 [[rewrites]]
 source = "/sobre"
 destination = "/index.html"

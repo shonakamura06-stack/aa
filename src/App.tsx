@@ -24,6 +24,7 @@ import { Avatar, BrandMark } from './components/BrandMark';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { IconMoon, IconSun } from './components/Icons';
 import { useAccessibleModal } from './hooks/useAccessibleModal';
+import { InstallAppButton } from './components/InstallAppButton';
 
 const CreateJunteModal = lazy(() =>
   import('./components/CreateJunteModal').then((m) => ({ default: m.CreateJunteModal })),
@@ -952,6 +953,7 @@ export function App() {
             >
               Novedades
             </button>
+            <InstallAppButton />
             <button
               type="button"
               className="footer-link-btn"

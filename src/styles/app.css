@@ -1220,7 +1220,7 @@
   align-items: center;
   border: none;
   background: transparent;
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 4px;
   font-size: 13px;
   color: var(--ink-secondary);
@@ -2677,4 +2677,15 @@
   margin-top: 24px;
   font-size: 13px;
   color: var(--ink-tertiary, #78716c);
+}
+
+/* Mobile: footer links must be >=44px tap targets */
+@media (max-width: 720px) {
+  .app-footer-links {
+    gap: 6px 18px;
+  }
+  .footer-link-btn {
+    min-height: 44px;
+    padding: 10px 6px;
+  }
 }
