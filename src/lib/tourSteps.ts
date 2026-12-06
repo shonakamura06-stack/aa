@@ -32,7 +32,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'calendar',
     selector: '[data-tour="calendar-grid"]',
     title: 'Marca tus días',
-    body: 'Con un modo de voto activo, cada toque marca el día: verde ✓ Puedo, amarillo ~ Tal vez, rojo ✕ No. Arrastrar sobre varios días funciona en ✓ Puedo, ~ Tal vez y ✕ No; con «Alternar» o «Detalle» se toca de a uno. Vuelve a tocar para cambiar o quitar.',
+    body: 'Cada toque marca el día: verde ✓ Puedo, amarillo ~ Tal vez, rojo ✕ No. Puedes arrastrar con Puedo o Tal vez; con No, solo si no se pide motivo. Con «Alternar» se marca día por día y «Detalle» no vota. Vuelve a tocar para cambiar o quitar.',
     demo: 'cycle',
   },
   {

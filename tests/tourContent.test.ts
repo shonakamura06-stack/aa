@@ -66,17 +66,20 @@ describe('guía rápida: contenido real y breve', () => {
 
   it('no promete arrastrar en los modos donde el código no lo permite', () => {
     const mark = TOUR_STEPS.find((step) => step.id === 'calendar')!;
-    // El cuerpo limita el arrastre a ✓ Puedo, ~ Tal vez y ✕ No.
-    expect(mark.body).toContain('Arrastrar sobre varios días funciona en');
-    expect(mark.body).toMatch(/«Alternar» o «Detalle» se toca de a uno/);
-    // Y el código lo confirma: el pintado por arrastre solo existe en esos modos.
+    // Arrastre: solo Puedo y Tal vez; con No, únicamente sin motivo obligatorio.
+    expect(mark.body).toContain('Puedes arrastrar con Puedo o Tal vez');
+    expect(mark.body).toContain('con No, solo si no se pide motivo');
+    // Alternar sigue siendo toque a toque y Detalle no vota.
+    expect(mark.body).toMatch(/«Alternar» se marca día por día/);
+    expect(mark.body).toContain('«Detalle» no vota');
+    // El código lo confirma: el arrastre excluye Alternar, Detalle y el motivo obligatorio.
     const dragBlock = CALENDAR.slice(
       CALENDAR.indexOf('const canDragPaint'),
       CALENDAR.indexOf('useEffect', CALENDAR.indexOf('const canDragPaint')),
     );
     expect(dragBlock).toContain("clickMode === 'available'");
     expect(dragBlock).toContain("clickMode === 'maybe'");
-    expect(dragBlock).toContain("clickMode === 'unavailable'");
+    expect(dragBlock).toContain("clickMode === 'unavailable' && !requireReasonOnUnavailable");
     expect(dragBlock).not.toContain("clickMode === 'cycle'");
     expect(dragBlock).not.toContain("clickMode === 'inspect'");
   });

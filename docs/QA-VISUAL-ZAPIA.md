@@ -175,8 +175,9 @@ ver es la pantalla. Esto cubre exactamente eso.
 > Abre la guía y lee cada tarjeta completa, sin saltarte ninguna.
 > **PASS:** son **8** pasos y el orden es modos → marcar → Detalle → atajos → mejores fechas →
 > invitar → llevar → plan. El paso 1 dice que «Detalle» viene elegido y que tocar no cambia votos.
-> El paso 2 aclara que arrastrar funciona en ✓ Puedo, ~ Tal vez y ✕ No, y que con «Alternar» o
-> «Detalle» se toca de a uno. El paso 8 nombra «Encuestas», «Vaquita», «Tareas», «Notas»,
+> El paso 2 aclara que se puede arrastrar con ✓ Puedo o ~ Tal vez, con ✕ No solo si no se pide
+> motivo, que «Alternar» marca día por día y que «Detalle» no vota. Pruébalo con un junte que tenga
+> «motivo obligatorio» activo: arrastrar con ✕ No **no** debe pintar varios días. El paso 8 nombra «Encuestas», «Vaquita», «Tareas», «Notas»,
 > «Confirmar este día…» y «Ajustes», y **no** dice que los demás solo votan y comentan. Ningún paso
 > promete Google ni invitados anónimos, ni vota por ti. Progreso «Paso X de 8», ←/→, Escape y
 > «Saltar ✕» funcionan.
