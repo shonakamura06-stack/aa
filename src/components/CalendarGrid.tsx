@@ -224,6 +224,61 @@ export function CalendarGrid({
 
   const dragSet = useMemo(() => new Set(dragDates), [dragDates]);
 
+  /**
+   * Navegación con teclado dentro del calendario: flechas para moverse entre
+   * días, Inicio/Fin para el primero/último del mes visible y Avión/RePág para
+   * cambiar de mes. Es la misma cuadrícula, solo que accesible sin mouse.
+   */
+  function handleGridKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement;
+    if (!target.classList.contains('day-cell')) return;
+
+    if (event.key === 'PageUp' || event.key === 'PageDown') {
+      event.preventDefault();
+      if (event.key === 'PageUp') onPrevMonth();
+      else onNextMonth();
+      window.setTimeout(() => {
+        const firstDay = document.querySelector<HTMLElement>('.calendar-grid .day-cell');
+        firstDay?.focus();
+      }, 60);
+      return;
+    }
+
+    const dayCells = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('.day-cell'),
+    ).filter((node) => !(node as HTMLButtonElement).disabled);
+    const index = dayCells.indexOf(target);
+    if (index < 0) return;
+
+    let nextIndex = -1;
+    switch (event.key) {
+      case 'ArrowRight':
+        nextIndex = index + 1;
+        break;
+      case 'ArrowLeft':
+        nextIndex = index - 1;
+        break;
+      case 'ArrowDown':
+        nextIndex = index + 7;
+        break;
+      case 'ArrowUp':
+        nextIndex = index - 7;
+        break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = dayCells.length - 1;
+        break;
+      default:
+        return;
+    }
+
+    if (nextIndex < 0 || nextIndex >= dayCells.length) return;
+    event.preventDefault();
+    dayCells[nextIndex]?.focus();
+  }
+
   return (
     <section className="calendar-panel" aria-label="Calendario del grupo">
       <div className="calendar-toolbar">
@@ -384,6 +439,7 @@ export function CalendarGrid({
       <div
         className="calendar-grid"
         data-tour="calendar-grid"
+        onKeyDown={handleGridKeyDown}
         style={{ touchAction: canDragPaint ? 'none' : 'auto' }}
         onTouchMove={handleTouchMove}
       >

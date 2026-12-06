@@ -35,8 +35,7 @@ import type {
 const JUNTE_PUBLIC_COLUMNS =
   'id, owner_id, title, description, time_hint, location_hint, location_address, location_url, photos_url, bring_title, bring_everyone_title, allow_member_share_invite, allow_member_bring_items, date_range_start, date_range_end, allowed_weekdays, red_on_any_unavailable, require_reason_on_unavailable, allow_double_click_reason, voting_locked, time_mode, quorum_mode, quorum_value, voting_deadline, confirmed_date, confirmed_time, confirmed_note, created_at, updated_at';
 
-export const IS_GOOGLE_AUTH_ENABLED =
-  String(import.meta.env.VITE_ENABLE_GOOGLE_AUTH ?? '').toLowerCase() === 'true';
+export { IS_GOOGLE_AUTH_ENABLED } from './features';
 
 export interface CreateJunteInput {
   title: string;

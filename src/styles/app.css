@@ -3148,3 +3148,149 @@ body {
 :target {
   scroll-margin-top: 84px;
 }
+
+/* ==========================================================================
+   Aviso de Open-Meteo (antes de consultar un servicio externo)
+   ========================================================================== */
+.weather-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent-brand);
+  border-radius: 2px;
+  animation: fade-slide 220ms var(--ease) both;
+}
+
+.weather-notice-text {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+  min-width: 0;
+}
+
+.weather-notice-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.weather-notice-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+
+.weather-notice-btn:hover {
+  color: var(--ink-primary);
+  border-color: var(--ink-primary);
+}
+
+.weather-notice-btn.is-primary {
+  background: var(--accent-brand);
+  border-color: var(--accent-brand);
+  color: #fbf8f2;
+}
+
+.weather-notice-btn.is-primary:hover {
+  background: var(--accent-brand-hover);
+  border-color: var(--accent-brand-hover);
+  color: #fbf8f2;
+}
+
+/* ==========================================================================
+   Micro-animaciones: la app responde, no "aparece de la nada"
+   ========================================================================== */
+@keyframes fade-slide {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.day-cell {
+  transition: background-color 170ms var(--ease), border-color 170ms var(--ease),
+    transform 110ms var(--ease), box-shadow 170ms var(--ease);
+}
+
+.day-cell:active:not(:disabled) {
+  transform: scale(0.965);
+}
+
+.day-cell:focus-visible {
+  outline: 2px solid var(--accent-brand);
+  outline-offset: 1px;
+}
+
+.day-event-chip {
+  animation: fade-in 180ms var(--ease) both;
+}
+
+.side-panel,
+.ws-tab-panel-card,
+.confirmed-info-tile {
+  animation: fade-in 200ms var(--ease) both;
+}
+
+.popover-menu {
+  animation: fade-slide 160ms var(--ease) both;
+  transform-origin: top left;
+}
+
+.btn,
+.mode-btn,
+.popover-item,
+.tab-btn {
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+
+.btn:active:not(:disabled),
+.mode-btn:active,
+.popover-item:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weather-notice,
+  .day-event-chip,
+  .side-panel,
+  .ws-tab-panel-card,
+  .confirmed-info-tile,
+  .popover-menu {
+    animation: none !important;
+  }
+
+  .day-cell,
+  .btn,
+  .mode-btn,
+  .popover-item,
+  .tab-btn {
+    transition: none !important;
+  }
+}

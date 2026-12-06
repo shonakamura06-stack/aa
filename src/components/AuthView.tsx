@@ -1,19 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useAccessibleModal } from '../hooks/useAccessibleModal';
-import {
-  IS_GOOGLE_AUTH_ENABLED,
-  acceptTerms,
-  sendMagicLink,
-  sendPasswordResetEmail,
-  signInAsGuest,
-  signInWithEmail,
-  signInWithGoogle,
-  signUpWithEmail,
-} from '../lib/api';
+import { IS_GOOGLE_AUTH_ENABLED } from '../lib/features';
 import { IS_GUEST_ACCESS_ENABLED, IS_TURNSTILE_ENABLED, TERMS_VERSION } from '../lib/features';
 import { fetchAuthProviders } from '../lib/authProviders';
 import { getDemoMonth } from '../lib/demo';
 import { friendlyErrorMessage } from '../lib/security';
+import { validatePassword } from '../lib/passwordPolicy';
 import { IconCalendar, IconCheckSquare, IconLock } from './Icons';
 import { TurnstileWidget } from './TurnstileWidget';
 
@@ -146,7 +138,7 @@ export function AuthView({
     setError(null);
     setBusy(true);
     try {
-      await signInWithGoogle(pendingInvitePath || '/');
+      await (await import('../lib/api')).signInWithGoogle(pendingInvitePath || '/');
     } catch (err) {
       setError(friendlyErrorMessage(err));
       setBusy(false);
@@ -160,7 +152,7 @@ export function AuthView({
    */
   async function recordTermsAcceptance() {
     try {
-      await acceptTerms(TERMS_VERSION);
+      await (await import('../lib/api')).acceptTerms(TERMS_VERSION);
     } catch {
       /* noop: la aceptación visual ya quedó registrada en el formulario */
     }
@@ -181,9 +173,17 @@ export function AuthView({
       return;
     }
 
-    if ((mode === 'login' || mode === 'signup') && password.length < 8) {
+    if (mode === 'login' && password.length < 8) {
       setError('La contraseña debe tener al menos 8 caracteres.');
       return;
+    }
+
+    if (mode === 'signup') {
+      const passwordProblem = validatePassword(password, { email, displayName });
+      if (passwordProblem) {
+        setError(passwordProblem);
+        return;
+      }
     }
 
     if ((mode === 'signup' || mode === 'magic' || mode === 'guest') && !consentAccepted) {
@@ -202,17 +202,22 @@ export function AuthView({
         if (displayName.trim().length < 2) {
           throw new Error('INVALID_NAME: Escribe tu nombre (mínimo 2 caracteres).');
         }
-        await signInAsGuest(displayName, captchaToken);
+        await (await import('../lib/api')).signInAsGuest(displayName, captchaToken);
         await recordTermsAcceptance();
         onAuthSuccess();
       } else if (mode === 'login') {
-        await signInWithEmail(email, password, captchaToken);
+        await (await import('../lib/api')).signInWithEmail(email, password, captchaToken);
         onAuthSuccess();
       } else if (mode === 'signup') {
         if (displayName.trim().length < 2) {
           throw new Error('INVALID_NAME: Escribe tu nombre (mínimo 2 caracteres).');
         }
-        const session = await signUpWithEmail(email, password, displayName, captchaToken);
+        const session = await (await import('../lib/api')).signUpWithEmail(
+          email,
+          password,
+          displayName,
+          captchaToken,
+        );
         if (session) {
           await recordTermsAcceptance();
           onAuthSuccess();
@@ -222,12 +227,17 @@ export function AuthView({
           );
         }
       } else if (mode === 'magic') {
-        await sendMagicLink(email, displayName, pendingInvitePath || '/', captchaToken);
+        await (await import('../lib/api')).sendMagicLink(
+          email,
+          displayName,
+          pendingInvitePath || '/',
+          captchaToken,
+        );
         setNotice(
           'Te enviamos un enlace directo de acceso a tu correo. Ábrelo desde este navegador.',
         );
       } else {
-        await sendPasswordResetEmail(email, captchaToken);
+        await (await import('../lib/api')).sendPasswordResetEmail(email, captchaToken);
         setNotice(
           'Si el correo está registrado, recibirás un enlace para definir una nueva contraseña.',
         );

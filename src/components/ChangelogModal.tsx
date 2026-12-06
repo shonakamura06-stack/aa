@@ -7,6 +7,22 @@ interface ChangelogModalProps {
 
 const RELEASES = [
   {
+    version: 'v2.2',
+    date: 'Diciembre 2026',
+    title: 'Guía que no estorba, mapa en un toque y respuesta más rápida',
+    items: [
+      'La guía ahora se ancla al espacio libre de la pantalla, señala con una mano animada y deja usar la app mientras la ves.',
+      'Pie de página ordenado y con aire, también en celular, con un contador público de juntes creados.',
+      'Botón directo a Google Maps con el lugar del junte, visible en el encabezado y en la fecha confirmada.',
+      'Al tocar no hay zoom ni saltos de pantalla: campos de 16 px, objetivos de 44 px y el panel del día con altura estable.',
+      'Flechas del teclado en el calendario, pronóstico solo si lo pides y contraseñas que rechazan las más usadas del mundo.',
+      'La portada carga más rápido: el cliente de Supabase ya no se descarga si solo estás mirando la página pública.',
+      IS_GUEST_ACCESS_ENABLED
+        ? 'Acceso como invitado con un solo nombre para votar al instante; para crear un junte se pide cuenta.'
+        : 'Cuando el acceso de invitados esté activo, podrás votar con tu nombre y sin correo.',
+    ],
+  },
+  {
     version: 'v2.1',
     date: 'Diciembre 2026',
     title: 'Pestañas independientes, calendario compacto en PC y nueva identidad cálida',

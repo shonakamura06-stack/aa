@@ -35,6 +35,8 @@ import {
   isAccessLostError,
 } from '../lib/security';
 import { fetchForecastForLocation } from '../lib/weather';
+
+const WEATHER_CONSENT_KEY = 'fechaya_weather_consent_v1';
 import type {
   CalendarClickMode,
   DailyWeather,
@@ -207,6 +209,15 @@ export function JunteWorkspaceView({
     }
   }
 
+  // Consentimiento explícito antes de consultar Open-Meteo (servicio externo).
+  const [weatherConsent, setWeatherConsent] = useState<'unknown' | 'yes' | 'no'>(() => {
+    try {
+      const saved = window.localStorage.getItem(WEATHER_CONSENT_KEY);
+      return saved === 'yes' || saved === 'no' ? saved : 'unknown';
+    } catch {
+      return 'unknown';
+    }
+  });
   const [weatherByDate, setWeatherByDate] = useState<Map<string, DailyWeather>>(new Map());
   const [weatherPlace, setWeatherPlace] = useState<string | null>(null);
 
@@ -267,10 +278,10 @@ export function JunteWorkspaceView({
     }
   }, [data?.junte.time_mode, activeSlot]);
 
-  // Fetch 14-day Open-Meteo weather when location_hint is present
+  // Pronóstico de 14 días (Open-Meteo) — solo después de que la persona acepte
   useEffect(() => {
     const loc = data?.junte.location_hint?.trim();
-    if (!loc) {
+    if (!loc || weatherConsent !== 'yes') {
       setWeatherByDate(new Map());
       setWeatherPlace(null);
       return;
@@ -289,7 +300,7 @@ export function JunteWorkspaceView({
     return () => {
       cancelled = true;
     };
-  }, [data?.junte.location_hint]);
+  }, [data?.junte.location_hint, weatherConsent]);
 
   // Silent reload when local profile changes
   useEffect(() => {
@@ -1421,6 +1432,44 @@ export function JunteWorkspaceView({
 
           <div className="ws-layout is-pc-fit">
             <div className={`ws-calendar-col ${mobileCalendarView === 'month' ? '' : 'ws-mobile-hidden'}`}>
+              {data.junte.location_hint?.trim() && weatherConsent === 'unknown' && (
+                <div className="weather-notice" role="note">
+                  <span className="weather-notice-text">
+                    ¿Quieres ver el pronóstico? Se consulta en Open-Meteo usando «
+                    {data.junte.location_hint.trim()}».
+                  </span>
+                  <span className="weather-notice-actions">
+                    <button
+                      type="button"
+                      className="weather-notice-btn is-primary"
+                      onClick={() => {
+                        setWeatherConsent('yes');
+                        try {
+                          window.localStorage.setItem(WEATHER_CONSENT_KEY, 'yes');
+                        } catch {
+                          /* modo privado */
+                        }
+                      }}
+                    >
+                      Ver pronóstico
+                    </button>
+                    <button
+                      type="button"
+                      className="weather-notice-btn"
+                      onClick={() => {
+                        setWeatherConsent('no');
+                        try {
+                          window.localStorage.setItem(WEATHER_CONSENT_KEY, 'no');
+                        } catch {
+                          /* modo privado */
+                        }
+                      }}
+                    >
+                      No, gracias
+                    </button>
+                  </span>
+                </div>
+              )}
               <CalendarGrid
                 year={viewYear}
                 month={viewMonth}

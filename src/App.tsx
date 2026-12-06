@@ -1,20 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import {
-  deleteMyAccount,
-  exportMyData,
-  fetchMyJuntes,
-  fetchMyProfile,
-  getCurrentSession,
-  getJuntePreviewByCode,
-  joinJunteByCode,
-  signOut,
-  updateMyPassword,
-  updateMyProfile,
-} from './lib/api';
+import { shouldLoadAuthClient } from './lib/sessionPresence';
 import { friendlyErrorMessage, isValidInviteCode } from './lib/security';
+import { validatePassword } from './lib/passwordPolicy';
 import { SITE_TITLE } from './lib/site';
-import { supabase } from './lib/supabase';
 import { applyTheme, getInitialTheme, type ThemeMode } from './lib/theme';
 import type { AvatarTone, JunteListItem, JuntePreview, Profile } from './types';
 import { AuthView } from './components/AuthView';
@@ -142,7 +131,7 @@ function ProfileEditModal({
   async function handleExport() {
     setExporting(true);
     try {
-      const payload = await exportMyData(profile.id);
+      const payload = await (await import('./lib/api')).exportMyData(profile.id);
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -164,7 +153,7 @@ function ProfileEditModal({
     if (confirmWord.trim().toUpperCase() !== 'ELIMINAR') return;
     setDeleting(true);
     try {
-      await deleteMyAccount();
+      await (await import('./lib/api')).deleteMyAccount();
       onAccountDeleted();
     } catch (err) {
       onToast(friendlyErrorMessage(err), 'danger');
@@ -339,8 +328,9 @@ function PasswordRecoveryModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (password.length < 8) {
-      setError('La contraseña debe tener al menos 8 caracteres.');
+    const passwordProblem = validatePassword(password);
+    if (passwordProblem) {
+      setError(passwordProblem);
       return;
     }
     if (password !== confirm) {
@@ -349,7 +339,7 @@ function PasswordRecoveryModal({
     }
     setBusy(true);
     try {
-      await updateMyPassword(password);
+      await (await import('./lib/api')).updateMyPassword(password);
       onDone();
     } catch (err) {
       setError(friendlyErrorMessage(err));
@@ -512,6 +502,19 @@ export function App() {
   }, [route]);
 
   // Global keyboard shortcuts (N, Esc, ?)
+  /**
+   * Crear un junte exige cuenta real: si la sesión es de invitado, abrimos el
+   * diálogo para guardarla (correo o Google) en vez del creador. Así el invitado
+   * vota sin registrarse, pero no puede generar juntes sin identidad.
+   */
+  const openCreateJunte = useCallback(() => {
+    if (profile?.is_guest) {
+      setUpgradeGuestOpen(true);
+      return;
+    }
+    setCreateOpen(true);
+  }, [profile?.is_guest]);
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
@@ -542,48 +545,61 @@ export function App() {
         setShortcutsOpen((prev) => !prev);
       } else if ((e.key === 'n' || e.key === 'N') && session && route.kind === 'home') {
         e.preventDefault();
-        setCreateOpen(true);
+        openCreateJunte();
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [session, route.kind]);
+  }, [session, route.kind, openCreateJunte]);
 
   // Session bootstrap & auth listener
+  // Se importa Supabase en tiempo de ejecución y SOLO si hace falta: sin sesión
+  // guardada y sin callback de acceso en la URL, la portada no descarga la librería.
   useEffect(() => {
     let mounted = true;
-    getCurrentSession()
-      .then((s) => {
-        if (mounted) {
-          setSession(s);
-          setBooting(false);
-        }
-      })
-      .catch(() => {
-        if (mounted) setBooting(false);
-      });
+    let unsubscribe: (() => void) | undefined;
 
-    const { data: sub } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      setSession(nextSession);
-      if (event === 'PASSWORD_RECOVERY') {
-        setRecoveryOpen(true);
+    if (!shouldLoadAuthClient()) {
+      setBooting(false);
+      return;
+    }
+
+    (async () => {
+      try {
+        const [{ getCurrentSession }, { subscribeAuthChanges }] = await Promise.all([
+          import('./lib/api'),
+          import('./lib/authSubscription'),
+        ]);
+        const s = await getCurrentSession();
+        if (!mounted) return;
+        setSession(s);
+        setBooting(false);
+        unsubscribe = subscribeAuthChanges((event, nextSession) => {
+          setSession(nextSession);
+          if (event === 'PASSWORD_RECOVERY') {
+            setRecoveryOpen(true);
+          }
+          if (!nextSession) {
+            setProfile(null);
+            setJuntes([]);
+          }
+        });
+      } catch {
+        if (mounted) setBooting(false);
       }
-      if (!nextSession) {
-        setProfile(null);
-        setJuntes([]);
-      }
-    });
+    })();
 
     return () => {
       mounted = false;
-      sub.subscription.unsubscribe();
+      unsubscribe?.();
     };
   }, []);
 
   const refreshProfileAndJuntes = useCallback(async (userId: string) => {
     setLoadingJuntes(true);
     try {
-      const [p, list] = await Promise.all([fetchMyProfile(userId), fetchMyJuntes()]);
+      const api = await import('./lib/api');
+      const [p, list] = await Promise.all([api.fetchMyProfile(userId), api.fetchMyJuntes()]);
       setProfile(p);
       setJuntes(list);
     } catch (err) {
@@ -609,16 +625,17 @@ export function App() {
     let cancelled = false;
     setInviteLoading(true);
     setInviteError(null);
-    getJuntePreviewByCode(route.code)
-      .then((preview) => {
+    void (async () => {
+      try {
+        const { getJuntePreviewByCode } = await import('./lib/api');
+        const preview = await getJuntePreviewByCode(route.code);
         if (!cancelled) setInvitePreview(preview);
-      })
-      .catch((err) => {
+      } catch (err) {
         if (!cancelled) setInviteError(friendlyErrorMessage(err));
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setInviteLoading(false);
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
@@ -659,7 +676,7 @@ export function App() {
     setJoiningInvite(true);
     setInviteError(null);
     try {
-      const junteId = await joinJunteByCode(code);
+      const junteId = await (await import('./lib/api')).joinJunteByCode(code);
       if (session?.user?.id) {
         void refreshProfileAndJuntes(session.user.id);
       }
@@ -675,7 +692,7 @@ export function App() {
 
   async function handleSignOut() {
     try {
-      await signOut();
+      await (await import('./lib/api')).signOut();
       navigate('/', true);
     } catch (err) {
       addToast(friendlyErrorMessage(err), 'danger');
@@ -847,7 +864,7 @@ export function App() {
         juntes={juntes}
         loading={loadingJuntes}
         onOpenJunte={(id) => navigate(`/junte/${id}`)}
-        onCreateNew={() => setCreateOpen(true)}
+        onCreateNew={openCreateJunte}
         onJoinByCode={(code) => navigate(`/j/${code}`)}
         onToast={addToast}
       />
@@ -1005,7 +1022,7 @@ export function App() {
         <ProfileEditModal
           profile={profile}
           onSave={async (newName, newTone) => {
-            const updated = await updateMyProfile(profile.id, newName, newTone);
+            const updated = await (await import('./lib/api')).updateMyProfile(profile.id, newName, newTone);
             setProfile(updated);
             setProfileVersion((v) => v + 1);
             addToast('Perfil actualizado', 'ok');
