@@ -208,3 +208,71 @@ Auth en esta ronda.
 Código `0807429688ed371d3899502c917a9325a93a220c`, deployment
 `dpl_D9M8GvdrHw8gUcdBbYfzVXAMQo54` (`junte-agenda-r14`, producción, alias
 `fechaya.vercel.app`). La migración 015 ya estaba aplicada antes del despliegue.
+
+---
+
+## Ronda 16 (acceso): lo que faltaba en el código, corregido sin activar nada
+
+Sho autorizó completar el acceso con Google y el acceso de invitados por enlace. Esta ronda cierra
+**huecos de código**, no enciende proveedores: la configuración de Google Cloud la hace Sho y en
+Supabase siguen apagados Google, anónimos y manual linking, y el captcha sigue sin secreto.
+
+### 1. La interfaz ya no promete accesos que el backend rechazaría
+
+Antes: `anonymousAllowed = IS_GUEST_ACCESS_ENABLED || providers.anonymous` y
+`googleAllowed = IS_GOOGLE_AUTH_ENABLED || providers.google`. Con una variable puesta y el proveedor
+apagado, se pintaba un botón que iba a fallar.
+
+Ahora:
+
+- **Invitados:** `IS_GUEST_ACCESS_ENABLED && providers.anonymous`. Hacen falta el interruptor de
+  producto **y** que `/auth/v1/settings` confirme que Supabase acepta sesiones anónimas.
+- **Google:** solo `providers.google` (la variable queda solo para el registro de cambios). Si
+  Sho activa Google en el panel, el botón aparece sin redeploy; si `/settings` falla, no se muestra
+  nada (falla cerrado).
+
+### 2. Consentimiento al crear cuenta con Google
+
+El formulario pedía Términos/Privacidad para correo, enlace mágico e invitado, pero **no** para
+Google. Ahora:
+
+- En la pestaña de registro, «Continuar con Google» exige la casilla marcada; en «Ya tengo cuenta»
+  no se exige (es una cuenta existente).
+- Al marcarla se guarda una marca en `sessionStorage` y, a la vuelta, con sesión, se llama a
+  `accept_terms` una vez. Si el RPC falla, la marca se conserva para el siguiente arranque; si no se
+  marcó la casilla, no se registra nada.
+
+### 3. Una cuenta recién vinculada ya no se queda bloqueada
+
+`isGuestSession` sumaba perfil y claim (`profileIsGuest || sessionIsAnonymous`). Al vincular Google,
+el token se refresca antes de que el trigger `handle_junte_user_upgrade` (migración 006) apague
+`is_guest`: durante esa ventana la persona seguía viendo «Guardar cuenta» aunque el servidor ya la
+dejaba crear.
+
+Ahora **manda el claim de la sesión** (el mismo que mira el trigger de la 014) y el perfil solo
+decide si no hay claim. Un invitado sigue bloqueado; una cuenta vinculada no.
+
+### 4. Lo que el backend ya soporta para invitados (comprobado en solo lectura)
+
+- `join_junte_by_code`, `upsert_junte_vote`, `create_junte`, `duplicate_junte` y `leave_junte` son
+  `SECURITY DEFINER` y ejecutables por `authenticated` (el rol que tienen las sesiones anónimas).
+  Ninguno menciona `is_anonymous`: un invitado puede unirse y votar si es miembro.
+- Las políticas RLS de `juntes`, `junte_members`, `junte_votes` y `junte_profiles` no excluyen
+  anónimos; se basan en pertenencia.
+- Crear sigue bloqueado en el servidor por el trigger de la 014 y limitado a 20/h por cuenta por el
+  de la 015.
+
+### 5. Qué falta para **activarlo** (no lo hago desde aquí)
+
+1. **Captcha real operativo**: site key en `VITE_TURNSTILE_SITE_KEY` y *secret* en Supabase →
+   Authentication → Attack Protection. Sin eso no se abre «Anonymous sign-ins».
+2. `external_anonymous_users_enabled = true` y `VITE_GUEST_ACCESS_ENABLED=true`.
+3. Verificación no destructiva completa con anónimos encendidos: crear una sesión anónima de
+   prueba, unirse por enlace, votar y comprobar que crear devuelve `42501`; sin tocar juntes reales
+   (hace falta un junte de prueba o un entorno aparte, que hoy no existe).
+4. Google: provider activo en Supabase con las credenciales que configure Sho y
+   `https://fechaya.vercel.app/**` en redirects (ya está en `uri_allow_list`).
+5. Google para invitados (vincular, no entrar): *Manual linking* activado + `VITE_GOOGLE_LINK_ENABLED=true`.
+6. Purga programada de usuarios anónimos huérfanos y revisión de límites.
+
+Mientras falte cualquiera de esos pasos, la interfaz **no** ofrece el acceso correspondiente.

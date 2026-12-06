@@ -9,6 +9,62 @@ Estados: `PASS` · `FAIL` · `PARCIAL` (se vio parte, falta evidencia) · `ABIER
 
 ---
 
+## Ronda 15 — acceso con Google e invitados: ofrecer solo lo que el backend acepta
+
+Ronda de código, sin encender nada: Google, sesiones anónimas, manual linking y captcha siguen
+apagados en Supabase (configuración leída, sin escribir). No se tocaron juntes, votos ni perfiles.
+
+**1. La interfaz dejó de prometer accesos que fallarían**
+
+- Invitados: `IS_GUEST_ACCESS_ENABLED && providers.anonymous` (antes `||`). Hacen falta el
+  interruptor de producto y que `/auth/v1/settings` confirme el proveedor.
+- Google: solo `providers.google`; la variable de entorno queda informativa para el registro de
+  cambios. Si `/settings` falla, no se pinta el botón (falla cerrado).
+
+**2. Consentimiento en el alta con Google**
+
+El registro con correo, enlace mágico e invitado exigía aceptar Términos/Privacidad; Google no.
+Ahora la pestaña de registro exige la casilla antes de salir a Google, guarda una marca y, con
+sesión a la vuelta, registra `accept_terms` una vez (si el RPC falla, se reintenta al siguiente
+arranque; si no se marcó, no se registra nada). En «Ya tengo cuenta» no se exige.
+
+**3. Cuenta recién vinculada deja de quedar bloqueada**
+
+`isGuestSession` sumaba perfil y claim. Al vincular Google el token se refresca antes que el trigger
+que apaga `is_guest`, así que la persona podía seguir viendo «Guardar cuenta» aunque el servidor ya
+la dejaba crear. Ahora manda el claim (el mismo que mira el trigger de la 014) y el perfil solo
+decide si no hay claim.
+
+**4. Backend para invitados: comprobado en solo lectura**
+
+`join_junte_by_code`, `upsert_junte_vote`, `create_junte`, `duplicate_junte` y `leave_junte` son
+`SECURITY DEFINER` y ejecutables por `authenticated`; ninguno mira `is_anonymous`. Las políticas RLS
+de `juntes`, `junte_members`, `junte_votes` y `junte_profiles` se basan en pertenencia y no excluyen
+anónimos. Crear sigue bloqueado por la 014 y limitado a 20/h por la 015.
+
+**5. Horarios: sin cambios**
+
+Sho aclaró que los momentos intermedios son opcionales dentro del evento, no franjas de voto. No se
+tocó ningún campo de fecha/hora; las decisiones pendientes quedaron escritas en
+`docs/HORARIOS-DECISIONES.md` (tipo de dato y zona, dónde se piden inicio/fin, fin opcional o no,
+contenido de los momentos, quién los edita, dónde se ven y qué pasa con el texto heredado).
+
+**6. Clima: estado revisado, sin cambios**
+
+Implementado y desplegado (ver `docs/CLIMA-ESTADO.md`): Sho lo probó con datos reales en escritorio
+en la Ronda 7, y el bug de «Ocultar» se corrigió en la Ronda 9. Sigue sin QA visual formal P21 y sin
+verificación de red real en producción.
+
+**Pruebas**: `tsc -b` limpio · **33 archivos / 294 pruebas** · `npm run build` ✓ (el bundle nuevo
+incluye `identity_already_exists`, `manual_linking_disabled` y el endpoint `open-meteo`). Sin QA
+visual: no hay navegador.
+
+> **Despliegue**: commit `94e05c69f69203d77da7bffc0508fdbede6e45c8`, deployment
+> `dpl_BxFAesKtbRAMs7Ldjh5F8omYX2ui` (`junte-agenda-r15`, READY/PROMOTED en 26 s), alias
+> `fechaya.vercel.app` y `junte-agenda.vercel.app`. Smoke `/?v=94e05c6` → 200; la portada sigue
+> diciendo que los invitados necesitan cuenta, que es lo correcto mientras el backend tenga
+> apagados anónimos y Google. Sin QA visual.
+
 ## Ronda 14 — abuso al crear juntes y puente invitado → Google
 
 Ronda sin datos reales: no se creó ni borró ningún junte, voto o perfil, y no se cambió ningún
