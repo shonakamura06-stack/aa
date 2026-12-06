@@ -118,7 +118,9 @@ describe('el servidor impide crear con sesión anónima', () => {
   });
 
   it('el cliente crea solo por RPC, nunca insertando en la tabla', () => {
-    expect(API).toContain("supabase.rpc('create_junte'");
+    expect(API).toContain("'create_junte_with_schedule' : 'create_junte'");
+    expect(API).toContain('supabase.rpc(rpcName');
+    expect(API).not.toMatch(/from\('juntes'\s*\)\s*\.insert/);
     expect(API).not.toContain("from('juntes').insert");
     expect(API).not.toContain("from('juntes').upsert");
   });

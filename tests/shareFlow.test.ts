@@ -105,7 +105,7 @@ describe('confirmar el día lleva a compartirlo', () => {
     expect(WORKSPACE).toContain('setConfirmModalDate(null);');
     expect(WORKSPACE).toContain('setShareModalOpen(true);');
     const fn = WORKSPACE.slice(
-      WORKSPACE.indexOf('onConfirm={async (time, loc, note, address, locUrl)'),
+      WORKSPACE.indexOf('onConfirm={async (time, loc, note, address, locUrl, schedule)'),
       WORKSPACE.indexOf('onClose={() => setConfirmModalDate(null)}'),
     );
     expect(fn.indexOf('await handleConfirmDateSubmit')).toBeLessThan(
@@ -114,7 +114,7 @@ describe('confirmar el día lleva a compartirlo', () => {
   });
 
   it('la etiqueta de tiempo no dice «final» y avisa de lo que pasa al confirmar', () => {
-    expect(CONFIRM).toContain('Hora definitiva');
+    expect(CONFIRM).toContain('Inicio');
     expect(CONFIRM).not.toContain('Hora final');
     expect(CONFIRM).toContain('se cierra la votación para todo el grupo');
     expect(CONFIRM).toContain('se abre la tarjeta para');

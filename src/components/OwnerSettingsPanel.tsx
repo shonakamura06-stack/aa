@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { WEEKDAY_LABELS } from '../lib/calendar';
-import { rotateInviteCode, updateJunteSettings } from '../lib/api';
+import { rotateInviteCode, setJunteSchedule, updateJunteSettings } from '../lib/api';
+import { lookupPlaceZone } from '../lib/placeZone';
+import { isValidTime } from '../lib/timeZone';
 import { friendlyErrorMessage } from '../lib/security';
 import type { Fechaya, QuorumMode, TimeMode } from '../types';
 import { ClockTimePicker } from './ClockTimePicker';
@@ -57,11 +59,29 @@ export function OwnerSettingsPanel({
     toLocalDatetimeInput(junte.voting_deadline),
   );
 
+  const [scheduleStart, setScheduleStart] = useState(junte.starts_at ?? '');
+  const [scheduleEnd, setScheduleEnd] = useState(junte.ends_at ?? '');
+  const [scheduleZone, setScheduleZone] = useState(junte.place_timezone ?? '');
+  const [scheduleLabel, setScheduleLabel] = useState(junte.place_label ?? '');
+  const [zoneQuery, setZoneQuery] = useState(junte.place_label ?? '');
+  const [lookingUpZone, setLookingUpZone] = useState(false);
+  const [zoneNote, setZoneNote] = useState<string | null>(null);
+  const [savingSchedule, setSavingSchedule] = useState(false);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [rotating, setRotating] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setScheduleStart(junte.starts_at ?? '');
+    setScheduleEnd(junte.ends_at ?? '');
+    setScheduleZone(junte.place_timezone ?? '');
+    setScheduleLabel(junte.place_label ?? '');
+    setZoneQuery(junte.place_label ?? junte.location_hint ?? '');
+  }, [junte.id, junte.starts_at, junte.ends_at, junte.place_timezone, junte.place_label, junte.location_hint]);
 
   useEffect(() => {
     if (isDirty) return;
@@ -132,6 +152,66 @@ export function OwnerSettingsPanel({
       setError(friendlyErrorMessage(err));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleLookupZone() {
+    const query = zoneQuery.trim();
+    if (!query) return;
+    setLookingUpZone(true);
+    setZoneNote(null);
+    try {
+      const place = await lookupPlaceZone(query);
+      if (!place) {
+        setZoneNote(
+          'No encontramos esa ciudad. Escribe la zona a mano o deja el junte sin equivalencias.',
+        );
+        return;
+      }
+      setScheduleZone(place.timezone);
+      setScheduleLabel(place.label);
+      setZoneNote(`Zona detectada: ${place.timezone} (${place.label}). Puedes corregirla.`);
+    } catch {
+      setZoneNote('No se pudo consultar la ciudad. Puedes escribir la zona a mano.');
+    } finally {
+      setLookingUpZone(false);
+    }
+  }
+
+  async function handleSaveSchedule() {
+    setScheduleError(null);
+    if (scheduleStart.trim() && !isValidTime(scheduleStart)) {
+      setScheduleError('El inicio debe ser una hora válida (HH:MM).');
+      return;
+    }
+    if (scheduleEnd.trim() && !isValidTime(scheduleEnd)) {
+      setScheduleError('El fin debe ser una hora válida (HH:MM).');
+      return;
+    }
+    if (scheduleStart.trim() && scheduleEnd.trim() && scheduleStart === scheduleEnd) {
+      setScheduleError('El inicio y el fin no pueden ser la misma hora.');
+      return;
+    }
+    setSavingSchedule(true);
+    try {
+      await setJunteSchedule(junte.id, {
+        starts_at: scheduleStart.trim() ? scheduleStart.trim() : null,
+        ends_at: scheduleEnd.trim() ? scheduleEnd.trim() : null,
+        place_timezone: scheduleZone.trim() ? scheduleZone.trim() : null,
+        place_label: scheduleLabel.trim() ? scheduleLabel.trim() : null,
+      });
+      onUpdated({
+        ...junte,
+        starts_at: scheduleStart.trim() || null,
+        ends_at: scheduleEnd.trim() || null,
+        place_timezone: scheduleZone.trim() || null,
+        place_label: scheduleLabel.trim() || null,
+      });
+      onToast('Horario y zona guardados', 'ok');
+    } catch (err) {
+      setScheduleError(friendlyErrorMessage(err));
+    } finally {
+      setSavingSchedule(false);
     }
   }
 
@@ -477,6 +557,103 @@ export function OwnerSettingsPanel({
           placeholder="https://photos.app.goo.gl/..."
         />
       </label>
+
+      <section
+        className="inspector-section"
+        aria-labelledby="schedule-zone-title"
+        style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 14 }}
+      >
+        <p className="section-kicker">Horario con zona</p>
+        <h3 id="schedule-zone-title" style={{ fontSize: 15, margin: '2px 0 8px' }}>
+          Inicio, fin y zona del lugar
+        </h3>
+        <p className="field-hint" style={{ marginBottom: 8 }}>
+          La hora es la del lugar del junte. Si el fin es antes del inicio, termina al día
+          siguiente.
+        </p>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
+          <div className="field">
+            <span className="field-label">Inicio</span>
+            <ClockTimePicker
+              value={scheduleStart}
+              onChange={setScheduleStart}
+              placeholder="Ej. 20:00"
+            />
+          </div>
+          <div className="field">
+            <span className="field-label">
+              Fin <span className="field-hint">(opcional, puede cruzar medianoche)</span>
+            </span>
+            <ClockTimePicker value={scheduleEnd} onChange={setScheduleEnd} placeholder="Ej. 02:00" />
+          </div>
+        </div>
+
+        <div className="field">
+          <span className="field-label">Ciudad del junte</span>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <input
+              className="input"
+              type="text"
+              maxLength={80}
+              value={zoneQuery}
+              onChange={(e) => setZoneQuery(e.target.value)}
+              placeholder="Ej. Santa Cruz de la Sierra"
+            />
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={lookingUpZone || !zoneQuery.trim()}
+              onClick={handleLookupZone}
+            >
+              {lookingUpZone ? 'Buscando…' : 'Buscar zona'}
+            </button>
+          </div>
+        </div>
+
+        <label className="field">
+          <span className="field-label">
+            Zona horaria (IANA) <span className="field-hint">(editable)</span>
+          </span>
+          <input
+            className="input"
+            type="text"
+            maxLength={64}
+            value={scheduleZone}
+            onChange={(e) => setScheduleZone(e.target.value)}
+            placeholder="America/La_Paz"
+          />
+        </label>
+
+        <label className="field">
+          <span className="field-label">Etiqueta del lugar</span>
+          <input
+            className="input"
+            type="text"
+            maxLength={80}
+            value={scheduleLabel}
+            onChange={(e) => setScheduleLabel(e.target.value)}
+            placeholder="Ej. Santa Cruz de la Sierra"
+          />
+        </label>
+
+        {zoneNote && <p className="field-hint">{zoneNote}</p>}
+        {!scheduleZone.trim() && (
+          <div className="alert alert-warn">
+            Sin zona no mostramos equivalencias de hora: cada persona verá la hora tal cual.
+          </div>
+        )}
+        {scheduleError && <div className="alert alert-danger">{scheduleError}</div>}
+
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          disabled={savingSchedule}
+          onClick={handleSaveSchedule}
+        >
+          {savingSchedule ? 'Guardando horario…' : 'Guardar horario y zona'}
+        </button>
+      </section>
 
       {error && <div className="alert alert-danger">{error}</div>}
 

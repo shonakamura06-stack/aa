@@ -15,11 +15,13 @@ import type {
   JunteExpenseSettlement,
   JunteListItem,
   JunteMember,
+  JunteMoment,
   JunteNote,
   JuntePoll,
   JuntePollOption,
   JuntePollVote,
   JuntePreview,
+  JuntePublicSchedule,
   JunteRsvp,
   JunteTask,
   JunteVote,
@@ -34,7 +36,7 @@ import type {
 } from '../types';
 
 const JUNTE_PUBLIC_COLUMNS =
-  'id, owner_id, title, description, time_hint, location_hint, location_address, location_url, photos_url, bring_title, bring_everyone_title, allow_member_share_invite, allow_member_bring_items, date_range_start, date_range_end, allowed_weekdays, red_on_any_unavailable, require_reason_on_unavailable, allow_double_click_reason, voting_locked, time_mode, quorum_mode, quorum_value, voting_deadline, confirmed_date, confirmed_time, confirmed_note, created_at, updated_at';
+  'id, owner_id, title, description, time_hint, location_hint, location_address, location_url, photos_url, bring_title, bring_everyone_title, allow_member_share_invite, allow_member_bring_items, date_range_start, date_range_end, allowed_weekdays, red_on_any_unavailable, require_reason_on_unavailable, allow_double_click_reason, voting_locked, time_mode, quorum_mode, quorum_value, voting_deadline, confirmed_date, confirmed_time, confirmed_note, starts_at, ends_at, place_timezone, place_label, created_at, updated_at';
 
 export { IS_GOOGLE_AUTH_ENABLED } from './features';
 
@@ -60,6 +62,10 @@ export interface CreateJunteInput {
   confirmed_time?: string | null;
   bring_title?: string;
   bring_everyone_title?: string;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  place_timezone?: string | null;
+  place_label?: string | null;
 }
 
 export interface UpdateJunteSettingsInput {
@@ -89,6 +95,7 @@ export interface UpdateJunteSettingsInput {
 
 export interface JunteWorkspaceData {
   junte: Fechaya;
+  moments: JunteMoment[];
   members: JunteMember[];
   votes: JunteVote[];
   activity: JunteActivity[];
@@ -436,7 +443,11 @@ export async function createJunte(input: CreateJunteInput): Promise<Fechaya> {
     throw new Error(`INVALID_LINK: ${locationUrlError}`);
   }
 
-  const { data, error } = await supabase.rpc('create_junte', {
+  const hasSchedule = Boolean(
+    input.starts_at || input.ends_at || input.place_timezone || input.place_label,
+  );
+  const rpcName = hasSchedule ? 'create_junte_with_schedule' : 'create_junte';
+  const { data, error } = await supabase.rpc(rpcName, {
     p_title: input.title,
     p_description: input.description,
     p_time_hint: input.time_hint,
@@ -458,9 +469,81 @@ export async function createJunte(input: CreateJunteInput): Promise<Fechaya> {
     p_confirmed_time: input.confirmed_time ?? null,
     p_bring_title: input.bring_title ?? '',
     p_bring_everyone_title: input.bring_everyone_title ?? '',
+    ...(hasSchedule
+      ? {
+          p_starts_at: input.starts_at ?? null,
+          p_ends_at: input.ends_at ?? null,
+          p_place_timezone: input.place_timezone ?? null,
+          p_place_label: input.place_label ?? null,
+        }
+      : {}),
   });
   if (error) throw error;
   return data as Fechaya;
+}
+
+export interface JunteScheduleInput {
+  starts_at: string | null;
+  ends_at: string | null;
+  place_timezone: string | null;
+  place_label: string | null;
+}
+
+/** Cambia el horario; solo el organizador (lo valida el RPC). */
+export async function setJunteSchedule(
+  junteId: string,
+  schedule: JunteScheduleInput,
+): Promise<void> {
+  const { error } = await supabase.rpc('set_junte_schedule', {
+    p_junte_id: junteId,
+    p_starts_at: schedule.starts_at,
+    p_ends_at: schedule.ends_at,
+    p_place_timezone: schedule.place_timezone,
+    p_place_label: schedule.place_label,
+  });
+  if (error) throw error;
+}
+
+/** Crea o edita un momento. `momentId` null = nuevo. */
+export async function upsertJunteMoment(input: {
+  junteId: string;
+  momentId?: string | null;
+  title: string;
+  atTime: string;
+  note?: string;
+}): Promise<string> {
+  const { data, error } = await supabase.rpc('upsert_junte_moment', {
+    p_junte_id: input.junteId,
+    p_moment_id: input.momentId ?? null,
+    p_title: input.title,
+    p_at_time: input.atTime,
+    p_note: input.note ?? '',
+  });
+  if (error) throw error;
+  return String(data);
+}
+
+export async function deleteJunteMoment(junteId: string, momentId: string): Promise<void> {
+  const { error } = await supabase.rpc('delete_junte_moment', {
+    p_junte_id: junteId,
+    p_moment_id: momentId,
+  });
+  if (error) throw error;
+}
+
+/** Horario y momentos públicos de una invitación (sin datos privados). */
+export async function getJuntePublicSchedule(code: string): Promise<JuntePublicSchedule | null> {
+  const { data, error } = await supabase.rpc('get_junte_public_schedule', { p_code: code });
+  if (error) throw error;
+  const payload = data as ({ ok: boolean } & JuntePublicSchedule) | null;
+  if (!payload || !payload.ok) return null;
+  return {
+    starts_at: payload.starts_at ?? null,
+    ends_at: payload.ends_at ?? null,
+    place_timezone: payload.place_timezone ?? null,
+    place_label: payload.place_label ?? null,
+    moments: payload.moments ?? [],
+  };
 }
 
 export async function getJuntePreviewByCode(code: string): Promise<JuntePreview> {
@@ -491,6 +574,7 @@ export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspa
   const [
     junteRes,
     inviteCodeRes,
+    momentsRes,
     membersRes,
     votesRes,
     activityRes,
@@ -507,6 +591,12 @@ export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspa
   ] = await Promise.all([
     supabase.from('juntes').select(JUNTE_PUBLIC_COLUMNS).eq('id', junteId).single(),
     supabase.rpc('get_junte_invite_code', { p_junte_id: junteId }),
+    supabase
+      .from('junte_moments')
+      .select('*')
+      .eq('junte_id', junteId)
+      .order('at_time', { ascending: true })
+      .order('created_at', { ascending: true }),
     supabase
       .from('junte_members')
       .select(
@@ -573,6 +663,7 @@ export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspa
   if (activityRes.error) throw activityRes.error;
   if (bringItemsRes.error) throw bringItemsRes.error;
   if (bringChecksRes.error) throw bringChecksRes.error;
+  if (momentsRes.error) throw momentsRes.error;
 
   const normalizedMembers: JunteMember[] = (membersRes.data ?? []).map((row) => {
     const rawProfile = Array.isArray(row.profile) ? row.profile[0] : row.profile;
@@ -597,6 +688,7 @@ export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspa
 
   return {
     junte: junteWithCode,
+    moments: (momentsRes.data ?? []) as JunteMoment[],
     members: normalizedMembers,
     votes: (votesRes.data ?? []) as JunteVote[],
     activity: (activityRes.data ?? []) as JunteActivity[],

@@ -14,6 +14,8 @@ import type {
   TimeMode,
 } from '../types';
 import { ClockTimePicker } from './ClockTimePicker';
+import { knownTimeZones, lookupPlaceZone } from '../lib/placeZone';
+import { isValidTime } from '../lib/timeZone';
 import { DateRangePicker } from './DateRangePicker';
 
 interface CreateJunteModalProps {
@@ -102,6 +104,13 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [timeHint, setTimeHint] = useState('');
+  const [startsAt, setStartsAt] = useState('');
+  const [endsAt, setEndsAt] = useState('');
+  const [placeLabel, setPlaceLabel] = useState('');
+  const [placeQuery, setPlaceQuery] = useState('');
+  const [placeZone, setPlaceZone] = useState('');
+  const [zoneBusy, setZoneBusy] = useState(false);
+  const [zoneNotice, setZoneNotice] = useState<string | null>(null);
   const [locationHint, setLocationHint] = useState('');
   const [locationAddress, setLocationAddress] = useState('');
   const [locationUrl, setLocationUrl] = useState('');
@@ -209,7 +218,7 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
       const created = await createJunte({
         title: title.trim(),
         description: description.trim(),
-        time_hint: timeHint.trim(),
+        time_hint: (timeHint.trim() || startsAt).slice(0, 80),
         location_hint: locationHint.trim(),
         location_address: locationAddress.trim(),
         location_url: locationUrl.trim(),
@@ -225,7 +234,11 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
         quorum_value: quorumMode === 'strict' ? 1 : quorumValue,
         voting_deadline: votingDeadline ? new Date(votingDeadline).toISOString() : null,
         confirmed_date: hasFixedDate ? fixedDate : null,
-        confirmed_time: hasFixedDate ? timeHint.trim() : null,
+        confirmed_time: hasFixedDate ? (timeHint.trim() || startsAt) : null,
+        starts_at: isValidTime(startsAt) ? startsAt : null,
+        ends_at: isValidTime(endsAt) ? endsAt : null,
+        place_timezone: placeZone.trim() || null,
+        place_label: placeLabel.trim() || null,
         bring_title: bringTitle.trim(),
         bring_everyone_title: bringEveryoneTitle.trim(),
       });
@@ -234,6 +247,25 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
       setError(friendlyErrorMessage(err));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleLookupZone() {
+    setZoneNotice(null);
+    setZoneBusy(true);
+    try {
+      const result = await lookupPlaceZone(placeQuery);
+      if (!result) {
+        setZoneNotice('No encontramos esa ciudad. Puedes escribir la zona a mano.');
+        return;
+      }
+      setPlaceZone(result.timezone);
+      setPlaceLabel(result.label);
+      setZoneNotice(`Zona encontrada: ${result.timezone}. Puedes corregirla.`);
+    } catch {
+      setZoneNotice('No se pudo consultar la ciudad. El junte se puede crear sin zona.');
+    } finally {
+      setZoneBusy(false);
     }
   }
 
@@ -394,17 +426,33 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
                 </label>
               )}
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
                 <div className="field">
                   <span className="field-label">
-                    {hasFixedDate ? 'Hora del evento' : 'Horario tentativo'}{' '}
-                    <span className="field-hint">(opcional)</span>
+                    Inicio <span className="field-hint">(opcional)</span>
                   </span>
                   <ClockTimePicker
-                    value={timeHint}
-                    onChange={setTimeHint}
+                    value={startsAt || timeHint}
+                    onChange={(value) => {
+                      setStartsAt(value);
+                      setTimeHint(value);
+                    }}
                     placeholder="Ej. 19:30"
                   />
+                </div>
+
+                <div className="field">
+                  <span className="field-label">
+                    Fin <span className="field-hint">(opcional)</span>
+                  </span>
+                  <ClockTimePicker
+                    value={endsAt}
+                    onChange={setEndsAt}
+                    placeholder="Ej. 23:00"
+                  />
+                  <span className="field-hint">
+                    Si el fin es antes del inicio, el evento termina al día siguiente.
+                  </span>
                 </div>
 
                 <label className="field">
@@ -419,6 +467,66 @@ export function CreateJunteModal({ onClose, onCreated }: CreateJunteModalProps) 
                     onChange={(e) => setLocationHint(e.target.value)}
                     placeholder="Ej. Casa de Carlos o Quinta Norte"
                   />
+                </label>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gap: 10,
+                  padding: '12px 14px',
+                  borderRadius: 'var(--radius-md)',
+                  background: 'var(--bg-subtle)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <div className="field">
+                  <span className="field-label">Ciudad del junte (para la zona horaria)</span>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <input
+                      className="input"
+                      type="text"
+                      maxLength={80}
+                      style={{ flex: 1, minWidth: 180 }}
+                      value={placeQuery}
+                      onChange={(e) => setPlaceQuery(e.target.value)}
+                      placeholder="Ej. Santa Cruz de la Sierra"
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={zoneBusy || placeQuery.trim().length < 2}
+                      onClick={handleLookupZone}
+                    >
+                      {zoneBusy ? 'Buscando…' : 'Buscar zona'}
+                    </button>
+                  </div>
+                  <span className="field-hint">
+                    Al buscar se envía el nombre de la ciudad a Open-Meteo para obtener la zona. Si no
+                    la buscas, el junte se crea sin equivalencias de hora.
+                  </span>
+                </div>
+
+                <label className="field">
+                  <span className="field-label">
+                    Zona horaria (IANA) <span className="field-hint">(opcional)</span>
+                  </span>
+                  <input
+                    className="input"
+                    type="text"
+                    list="junte-timezone-options"
+                    maxLength={64}
+                    value={placeZone}
+                    onChange={(e) => setPlaceZone(e.target.value)}
+                    placeholder="Ej. America/La_Paz"
+                  />
+                  <datalist id="junte-timezone-options">
+                    {knownTimeZones().map((zone) => (
+                      <option key={zone} value={zone} />
+                    ))}
+                  </datalist>
+                  {placeLabel && <span className="field-hint">Lugar: {placeLabel}</span>}
+                  {zoneNotice && <span className="field-hint">{zoneNotice}</span>}
                 </label>
               </div>
 

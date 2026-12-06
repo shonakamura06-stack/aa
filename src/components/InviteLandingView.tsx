@@ -1,8 +1,10 @@
 import { formatLongDate, formatShortDate } from '../lib/calendar';
-import type { JuntePreview } from '../types';
+import { formatScheduleForViewer } from '../lib/timeZone';
+import type { JuntePreview, JuntePublicSchedule } from '../types';
 
 interface InviteLandingViewProps {
   preview: JuntePreview;
+  schedule?: JuntePublicSchedule | null;
   joining: boolean;
   error: string | null;
   onJoin: () => void;
@@ -11,6 +13,7 @@ interface InviteLandingViewProps {
 
 export function InviteLandingView({
   preview,
+  schedule,
   joining,
   error,
   onJoin,
@@ -43,9 +46,42 @@ export function InviteLandingView({
               {formatShortDate(preview.date_range_start)} — {formatShortDate(preview.date_range_end)}
             </span>
           </div>
-          {preview.time_hint && (
+          {(() => {
+            const view = schedule
+              ? formatScheduleForViewer({
+                  dateISO: preview.confirmed_date || preview.date_range_start,
+                  start: schedule.starts_at,
+                  end: schedule.ends_at,
+                  placeZone: schedule.place_timezone,
+                  placeLabel: schedule.place_label,
+                })
+              : null;
+            if (view) {
+              return (
+                <div style={{ fontSize: 13.5 }}>
+                  <strong>Horario:</strong> {view.place}
+                  {view.local ? ` · ${view.local}` : ''}
+                </div>
+              );
+            }
+            return preview.time_hint ? (
+              <div style={{ fontSize: 13.5 }}>
+                <strong>Horario:</strong> {preview.time_hint}
+              </div>
+            ) : null;
+          })()}
+
+          {schedule && schedule.moments.length > 0 && (
             <div style={{ fontSize: 13.5 }}>
-              <strong>Horario:</strong> {preview.time_hint}
+              <strong>Momentos:</strong>
+              <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>
+                {schedule.moments.map((moment) => (
+                  <li key={moment.id}>
+                    <span className="tabular-nums">{moment.at_time}</span> · {moment.title}
+                    {moment.note ? ` — ${moment.note}` : ''}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           {preview.location_hint && (

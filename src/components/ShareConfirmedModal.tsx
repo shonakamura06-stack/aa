@@ -4,11 +4,12 @@ import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { formatLongDate } from '../lib/calendar';
 import { canvasToPngBlob, renderConfirmedInviteCanvas } from '../lib/inviteCard';
 import { buildInviteUrl, buildWhatsAppShareText } from '../lib/security';
-import type { Fechaya, JunteBringCheck, JunteBringItem, JunteMember } from '../types';
+import type { Fechaya, JunteBringCheck, JunteBringItem, JunteMember, JunteMoment } from '../types';
 
 interface ShareConfirmedModalProps {
   junte: Fechaya;
   members: JunteMember[];
+  moments?: JunteMoment[];
   bringItems: JunteBringItem[];
   bringChecks: JunteBringCheck[];
   onClose: () => void;
@@ -18,6 +19,7 @@ interface ShareConfirmedModalProps {
 export function ShareConfirmedModal({
   junte,
   members,
+  moments = [],
   bringItems,
   bringChecks,
   onClose,
@@ -87,6 +89,7 @@ export function ShareConfirmedModal({
     formattedDate,
     bringItems,
     closingNote,
+    moments,
   );
 
   async function handleDownloadPng() {

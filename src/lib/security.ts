@@ -1,3 +1,4 @@
+import { endsNextDay, formatTimeRange, isValidTime, normalizeTime } from './timeZone';
 import type { Fechaya } from '../types';
 
 const INVITE_CODE_REGEX = /^[a-f0-9]{24}$/;
@@ -137,7 +138,10 @@ function foldIcsLine(line: string): string {
   return chunks.join('\r\n');
 }
 
-export function buildIcsCalendarFile(junte: Fechaya): string | null {
+export function buildIcsCalendarFile(
+  junte: Fechaya,
+  moments: Array<{ at_time: string; title: string; note: string }> = [],
+): string | null {
   if (!junte.confirmed_date || !/^\d{4}-\d{2}-\d{2}$/.test(junte.confirmed_date)) {
     return null;
   }
@@ -167,8 +171,29 @@ export function buildIcsCalendarFile(junte: Fechaya): string | null {
   const descParts = [
     junte.description ? junte.description : '',
     timeNote ? `Horario: ${timeNote}` : '',
+    ...(moments.length > 0
+      ? [`Momentos:\n${moments.map((m) => `${m.at_time} · ${m.title}${m.note ? ` (${m.note})` : ''}`).join('\n')}`]
+      : []),
     'Organizado con Fechaya',
   ].filter(Boolean);
+
+  const startTime = normalizeTime(junte.starts_at);
+  const endTime = normalizeTime(junte.ends_at);
+  const zone = String(junte.place_timezone ?? '').trim();
+  const timed = Boolean(startTime && zone && isValidTime(startTime));
+
+  const timedLines: string[] = [];
+  if (timed) {
+    const hhmm = (value: string) => value.replace(':', '');
+    timedLines.push(`DTSTART;TZID=${zone}:${compactDate}T${hhmm(startTime as string)}00`);
+    if (endTime) {
+      const endCompact = endsNextDay(startTime, endTime) ? nextCompact : compactDate;
+      timedLines.push(`DTEND;TZID=${zone}:${endCompact}T${hhmm(endTime)}00`);
+    }
+  } else {
+    timedLines.push(`DTSTART;VALUE=DATE:${compactDate}`);
+    timedLines.push(`DTEND;VALUE=DATE:${nextCompact}`);
+  }
 
   const lines = [
     'BEGIN:VCALENDAR',
@@ -179,8 +204,7 @@ export function buildIcsCalendarFile(junte: Fechaya): string | null {
     'BEGIN:VEVENT',
     `UID:junte-${junte.id}@junte`,
     `DTSTAMP:${stamp}`,
-    `DTSTART;VALUE=DATE:${compactDate}`,
-    `DTEND;VALUE=DATE:${nextCompact}`,
+    ...timedLines,
     foldIcsLine(`SUMMARY:${escapeIcsText(junte.title)}`),
     foldIcsLine(`DESCRIPTION:${escapeIcsText(descParts.join('\n'))}`),
     ...(junte.location_hint ? [foldIcsLine(`LOCATION:${escapeIcsText(junte.location_hint)}`)] : []),
@@ -191,7 +215,10 @@ export function buildIcsCalendarFile(junte: Fechaya): string | null {
   return lines.join('\r\n') + '\r\n';
 }
 
-export function buildGoogleCalendarUrl(junte: Fechaya): string | null {
+export function buildGoogleCalendarUrl(
+  junte: Fechaya,
+  moments: Array<{ at_time: string; title: string; note: string }> = [],
+): string | null {
   if (!junte.confirmed_date || !/^\d{4}-\d{2}-\d{2}$/.test(junte.confirmed_date)) {
     return null;
   }
@@ -204,27 +231,52 @@ export function buildGoogleCalendarUrl(junte: Fechaya): string | null {
     String(nextDate.getUTCDate()).padStart(2, '0'),
   ].join('');
 
-  const timeNote = junte.confirmed_time || junte.time_hint;
+  const timeNote = scheduleLine(junte) || junte.confirmed_time || junte.time_hint;
   const details = [
     junte.description,
     timeNote ? `Horario: ${timeNote}` : '',
     junte.confirmed_note ? junte.confirmed_note : '',
+    ...(moments.length > 0
+      ? [`Momentos:\n${moments.map((m) => `${m.at_time} · ${m.title}${m.note ? ` (${m.note})` : ''}`).join('\n')}`]
+      : []),
     'Organizado con Fechaya',
   ]
     .filter(Boolean)
     .join('\n');
 
+  const startTime = normalizeTime(junte.starts_at);
+  const endTime = normalizeTime(junte.ends_at);
+  const zone = String(junte.place_timezone ?? '').trim();
+  const hhmm = (value: string) => value.replace(':', '');
+  const timed = Boolean(startTime && endTime && zone && isValidTime(startTime) && isValidTime(endTime));
+  const dates = timed
+    ? `${compactDate}T${hhmm(startTime as string)}00/${(endsNextDay(startTime, endTime) ? nextCompact : compactDate)}T${hhmm(endTime as string)}00`
+    : `${compactDate}/${nextCompact}`;
+
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: junte.title,
-    dates: `${compactDate}/${nextCompact}`,
+    dates,
     details,
   });
+  if (timed) params.set('ctz', zone);
   const fullLocation = [junte.location_hint, junte.location_address].filter(Boolean).join(' — ');
   if (fullLocation) {
     params.set('location', fullLocation);
   }
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+/**
+ * Línea de horario para textos y calendario: usa el rango estructurado cuando
+ * existe y cae al texto heredado (`time_hint`) en juntes anteriores.
+ * No agrega equivalencias: el mensaje se comparte y cada persona tiene su zona.
+ */
+function scheduleLine(junte: Fechaya): string {
+  const range = formatTimeRange(junte.starts_at, junte.ends_at);
+  if (!range) return junte.confirmed_time || junte.time_hint || '';
+  const label = String(junte.place_label ?? '').trim();
+  return label ? `${range} (${label})` : range;
 }
 
 export function buildInviteUrl(inviteCode: string): string {
@@ -243,6 +295,7 @@ export function buildFullEventWhatsAppSummary(input: {
     maxClaims: number;
     claimers: string[];
   }>;
+  moments?: Array<{ at_time: string; title: string; note: string }>;
 }): string {
   const { junte, shareUrl, formattedDate, everyoneItems } = input;
   const blocks: string[] = [];
@@ -253,9 +306,16 @@ export function buildFullEventWhatsAppSummary(input: {
   if (junte.confirmed_date && formattedDate) {
     details.push(`*Fecha:* ${formattedDate}`);
   }
-  const timeText = junte.confirmed_time || junte.time_hint;
+  const timeText = scheduleLine(junte);
   if (timeText) {
     details.push(`*Hora:* ${timeText}`);
+  }
+  if (input.moments && input.moments.length > 0) {
+    details.push(
+      `*Momentos:*\n${input.moments
+        .map((moment) => `- ${moment.at_time} · ${moment.title}${moment.note ? ` (${moment.note})` : ''}`)
+        .join('\n')}`,
+    );
   }
   if (junte.location_hint || junte.location_address) {
     const place = [junte.location_hint, junte.location_address].filter(Boolean).join(' — ');
@@ -289,13 +349,19 @@ export function buildWhatsAppShareText(
   formattedConfirmedDate?: string,
   bringItems?: Array<{ label: string; note?: string }>,
   closingNote?: string,
+  moments?: Array<{ at_time: string; title: string; note: string }>,
 ): string {
   const lines: string[] = [];
   if (junte.confirmed_date && formattedConfirmedDate) {
     lines.push(`*${junte.title}* — Fecha confirmada`);
-    lines.push(
-      `Día: ${formattedConfirmedDate}${junte.confirmed_time || junte.time_hint ? ` · ${junte.confirmed_time || junte.time_hint}` : ''}`,
-    );
+    const timeText = scheduleLine(junte);
+    lines.push(`Día: ${formattedConfirmedDate}${timeText ? ` · ${timeText}` : ''}`);
+    if (moments && moments.length > 0) {
+      lines.push('\n*Momentos:*');
+      for (const moment of moments) {
+        lines.push(`- ${moment.at_time} · ${moment.title}${moment.note ? ` (${moment.note})` : ''}`);
+      }
+    }
     if (junte.location_hint) lines.push(`Lugar: ${junte.location_hint}`);
     if (junte.location_address) lines.push(`Dirección: ${junte.location_address}`);
     if (junte.location_url) lines.push(`Mapa: ${junte.location_url}`);

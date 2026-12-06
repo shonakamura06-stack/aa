@@ -19,6 +19,7 @@ import {
   leaveJunte,
   removeJunteVote,
   setConfirmedDate,
+  setJunteSchedule,
   setMemberRequired,
   subscribeToJunteRealtime,
   upsertJunteRsvp,
@@ -45,6 +46,8 @@ import type {
   VoteStatus,
 } from '../types';
 import { AnchoredMenu } from './AnchoredMenu';
+import { MomentsCard } from './MomentsCard';
+import { formatScheduleForViewer } from '../lib/timeZone';
 import { Avatar } from './BrandMark';
 import { BringChecklistPanel } from './BringChecklistPanel';
 import { CalendarGrid } from './CalendarGrid';
@@ -504,6 +507,7 @@ export function JunteWorkspaceView({
 
   const {
     junte,
+    moments,
     members,
     votes,
     activity,
@@ -526,7 +530,12 @@ export function JunteWorkspaceView({
   // When date is confirmed, calendar switches to compact reference mode (no more voting)
   const effectiveVotingLocked = junte.voting_locked || isDeadlineExpired || isConfirmed;
   const selectedSummary = selectedDate ? daySummaries.get(selectedDate) ?? null : null;
-  const googleCalUrl = buildGoogleCalendarUrl(junte);
+  const momentLines = moments.map((moment) => ({
+    at_time: String(moment.at_time).slice(0, 5),
+    title: moment.title,
+    note: moment.note,
+  }));
+  const googleCalUrl = buildGoogleCalendarUrl(junte, momentLines);
   const safeLocationUrl = junte.location_url?.startsWith('https://') ? junte.location_url : '';
   const safePhotosUrl = junte.photos_url?.startsWith('https://') ? junte.photos_url : '';
   const locationQuery = [junte.location_hint, junte.location_address].filter(Boolean).join(', ');
@@ -600,6 +609,7 @@ export function JunteWorkspaceView({
       goingNames,
       everyoneItems,
       sharedItems,
+      moments: momentLines,
     });
 
     try {
@@ -766,6 +776,12 @@ export function JunteWorkspaceView({
     confirmedNote: string,
     locationAddress: string,
     locationUrl: string,
+    schedule: {
+      starts_at: string | null;
+      ends_at: string | null;
+      place_timezone: string | null;
+      place_label: string | null;
+    },
   ) {
     setConfirmBusy(true);
     try {
@@ -778,9 +794,29 @@ export function JunteWorkspaceView({
         locationAddress,
         locationUrl,
       );
+      // El horario va en su propio RPC; si fallara, la fecha ya quedó
+      // confirmada y se avisa en vez de fingir que todo salió bien.
+      let scheduleSaved = true;
+      try {
+        await setJunteSchedule(junte.id, schedule);
+      } catch {
+        scheduleSaved = false;
+      }
       setData((prev) =>
-        prev ? { ...prev, junte: { ...updated, invite_code: prev.junte.invite_code } } : prev,
+        prev
+          ? {
+              ...prev,
+              junte: {
+                ...updated,
+                ...(scheduleSaved ? schedule : {}),
+                invite_code: prev.junte.invite_code,
+              },
+            }
+          : prev,
       );
+      if (!scheduleSaved) {
+        onToast('La fecha se confirmó, pero el horario no se pudo guardar. Edítalo en Ajustes.', 'danger');
+      }
       onToast('Fecha confirmada para todo el grupo', 'ok');
     } catch (err) {
       onToast(friendlyErrorMessage(err), 'danger');
@@ -838,14 +874,21 @@ export function JunteWorkspaceView({
 
   function handleShareWhatsAppInvite() {
     if (!junte.invite_code) return;
-    const text = buildWhatsAppShareText(junte, buildInviteUrl(junte.invite_code));
+    const text = buildWhatsAppShareText(
+      junte,
+      buildInviteUrl(junte.invite_code),
+      junte.confirmed_date ? formatLongDate(junte.confirmed_date) : undefined,
+      undefined,
+      undefined,
+      momentLines,
+    );
     openExternalLink(buildWhatsAppShareUrl(text));
     // La app no manda nada: deja el mensaje listo y la persona elige el chat.
     onToast('WhatsApp abierto con el mensaje listo: elegí el chat y tocá enviar.', 'default');
   }
 
   function handleDownloadIcs() {
-    const ics = buildIcsCalendarFile(junte);
+    const ics = buildIcsCalendarFile(junte, momentLines);
     if (!ics) return;
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -931,7 +974,24 @@ export function JunteWorkspaceView({
             <span>
               · {formatShortDate(junte.date_range_start)} — {formatShortDate(junte.date_range_end)}
             </span>
-            {junte.time_hint && <span>· {junte.time_hint}</span>}
+            {(() => {
+              const schedule = formatScheduleForViewer({
+                dateISO: junte.confirmed_date || junte.date_range_start,
+                start: junte.starts_at ?? junte.confirmed_time ?? null,
+                end: junte.ends_at ?? null,
+                placeZone: junte.place_timezone ?? null,
+                placeLabel: junte.place_label ?? null,
+              });
+              if (schedule) {
+                return (
+                  <span>
+                    · {schedule.place}
+                    {schedule.local ? ` · ${schedule.local}` : ''}
+                  </span>
+                );
+              }
+              return junte.time_hint ? <span>· {junte.time_hint}</span> : null;
+            })()}
             {junte.location_hint && <span>· {junte.location_hint}</span>}
             {junte.location_address && <span>· {junte.location_address}</span>}
             {mapsSearchUrl && (
@@ -1746,6 +1806,16 @@ export function JunteWorkspaceView({
       {/* ─── TAB 3: PLAN (Opciones, Itinerario, Vaquita, Notas) ─── */}
       {activeTab === 'plan' && (
         <section className="ws-tab-panel ws-tab-panel-card" aria-label="Plan del evento">
+          <MomentsCard
+            junteId={junte.id}
+            moments={moments}
+            members={members}
+            currentUserId={currentUserId}
+            isOwner={isOwner}
+            placeLabel={junte.place_label ?? null}
+            onChanged={() => void loadWorkspace(true)}
+            onToast={onToast}
+          />
           <Suspense fallback={<div className="alert">Cargando plan…</div>}>
             <PlanHubPanel
               junteId={junte.id}
@@ -2195,8 +2265,8 @@ export function JunteWorkspaceView({
           availableCount={confirmModalSummary?.availableVotes.length ?? 0}
           maybeCount={confirmModalSummary?.maybeVotes.length ?? 0}
           unavailableCount={confirmModalSummary?.unavailableVotes.length ?? 0}
-          onConfirm={async (time, loc, note, address, locUrl) => {
-            await handleConfirmDateSubmit(confirmModalDate, time, loc, note, address, locUrl);
+          onConfirm={async (time, loc, note, address, locUrl, schedule) => {
+            await handleConfirmDateSubmit(confirmModalDate, time, loc, note, address, locUrl, schedule);
             // Cerrar la votación sin ofrecer cómo avisar al grupo deja el
             // trabajo a medias: al confirmar se abre la tarjeta para compartir.
             setConfirmModalDate(null);
@@ -2211,6 +2281,7 @@ export function JunteWorkspaceView({
           <ShareConfirmedModal
             junte={junte}
             members={members}
+            moments={moments}
             bringItems={bringItems}
             bringChecks={bringChecks}
             onClose={() => setShareModalOpen(false)}

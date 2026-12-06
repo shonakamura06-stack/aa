@@ -3,6 +3,8 @@ import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { formatLongDate } from '../lib/calendar';
 import type { Fechaya } from '../types';
 import { ClockTimePicker } from './ClockTimePicker';
+import { knownTimeZones } from '../lib/placeZone';
+import { isValidTime } from '../lib/timeZone';
 
 interface ConfirmDateModalProps {
   junte: Fechaya;
@@ -16,6 +18,12 @@ interface ConfirmDateModalProps {
     confirmedNote: string,
     locationAddress: string,
     locationUrl: string,
+    schedule: {
+      starts_at: string | null;
+      ends_at: string | null;
+      place_timezone: string | null;
+      place_label: string | null;
+    },
   ) => Promise<void>;
   onClose: () => void;
 }
@@ -29,7 +37,12 @@ export function ConfirmDateModal({
   onConfirm,
   onClose,
 }: ConfirmDateModalProps) {
-  const [time, setTime] = useState(junte.confirmed_time || junte.time_hint || '');
+  const [time, setTime] = useState(
+    junte.starts_at || junte.confirmed_time || junte.time_hint || '',
+  );
+  const [endsAt, setEndsAt] = useState(junte.ends_at || '');
+  const [placeZone, setPlaceZone] = useState(junte.place_timezone || '');
+  const [placeLabel] = useState(junte.place_label || '');
   const [location, setLocation] = useState(junte.location_hint || '');
   const [address, setAddress] = useState(junte.location_address || '');
   const [locationUrl, setLocationUrl] = useState(junte.location_url || '');
@@ -63,6 +76,12 @@ export function ConfirmDateModal({
         note.trim(),
         address.trim(),
         locationUrl.trim(),
+        {
+          starts_at: isValidTime(time) ? time.trim() : null,
+          ends_at: isValidTime(endsAt) ? endsAt.trim() : null,
+          place_timezone: placeZone.trim() || null,
+          place_label: placeLabel.trim() || null,
+        },
       );
       onClose();
     } catch (err) {
@@ -129,16 +148,53 @@ export function ConfirmDateModal({
             </div>
           )}
 
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
+            <div className="field">
+              <span className="field-label">
+                Inicio <span className="field-hint">(opcional)</span>
+              </span>
+              <ClockTimePicker
+                value={time}
+                onChange={setTime}
+                datePreview={formatLongDate(dateISO)}
+                placeholder="Ej. 20:00"
+              />
+            </div>
+
+            <div className="field">
+              <span className="field-label">
+                Fin <span className="field-hint">(opcional)</span>
+              </span>
+              <ClockTimePicker value={endsAt} onChange={setEndsAt} placeholder="Ej. 23:00" />
+              <span className="field-hint">
+                Si el fin es antes del inicio, termina al día siguiente.
+              </span>
+            </div>
+          </div>
+
           <div className="field">
             <span className="field-label">
-              Hora definitiva <span className="field-hint">(opcional)</span>
+              Zona del lugar <span className="field-hint">(para la hora local de cada persona)</span>
             </span>
-            <ClockTimePicker
-              value={time}
-              onChange={setTime}
-              datePreview={formatLongDate(dateISO)}
-              placeholder="Ej. 20:00"
+            <input
+              className="input"
+              type="text"
+              list="confirm-timezone-options"
+              maxLength={64}
+              value={placeZone}
+              onChange={(e) => setPlaceZone(e.target.value)}
+              placeholder="Ej. America/La_Paz"
             />
+            <datalist id="confirm-timezone-options">
+              {knownTimeZones().map((zone) => (
+                <option key={zone} value={zone} />
+              ))}
+            </datalist>
+            <span className="field-hint">
+              {placeLabel
+                ? `Lugar: ${placeLabel}. Sin zona no se muestra la equivalencia.`
+                : 'Sin zona no se muestra la equivalencia en la hora de cada persona.'}
+            </span>
           </div>
 
           <label className="field">

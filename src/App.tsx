@@ -11,7 +11,7 @@ import { friendlyErrorMessage, isValidInviteCode } from './lib/security';
 import { validatePassword } from './lib/passwordPolicy';
 import { SITE_TITLE } from './lib/site';
 import { applyTheme, getInitialTheme, type ThemeMode } from './lib/theme';
-import type { AvatarTone, JunteListItem, JuntePreview, Profile } from './types';
+import type { AvatarTone, JunteListItem, JuntePreview, JuntePublicSchedule, Profile } from './types';
 import { AuthView } from './components/AuthView';
 import { LandingFaq } from './components/LandingFaq';
 import { SEO_PAGE_PATHS, SeoPageView, getSeoPage } from './components/SeoPageView';
@@ -437,6 +437,7 @@ export function App() {
   const [loadingJuntes, setLoadingJuntes] = useState(false);
 
   const [invitePreview, setInvitePreview] = useState<JuntePreview | null>(null);
+  const [inviteSchedule, setInviteSchedule] = useState<JuntePublicSchedule | null>(null);
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [joiningInvite, setJoiningInvite] = useState(false);
@@ -722,6 +723,7 @@ export function App() {
   useEffect(() => {
     if (route.kind !== 'invite') {
       setInvitePreview(null);
+      setInviteSchedule(null);
       setInviteError(null);
       return;
     }
@@ -730,9 +732,15 @@ export function App() {
     setInviteError(null);
     void (async () => {
       try {
-        const { getJuntePreviewByCode } = await import('./lib/api');
-        const preview = await getJuntePreviewByCode(route.code);
-        if (!cancelled) setInvitePreview(preview);
+        const { getJuntePreviewByCode, getJuntePublicSchedule } = await import('./lib/api');
+        const [preview, schedule] = await Promise.all([
+          getJuntePreviewByCode(route.code),
+          getJuntePublicSchedule(route.code).catch(() => null),
+        ]);
+        if (!cancelled) {
+          setInvitePreview(preview);
+          setInviteSchedule(schedule);
+        }
       } catch (err) {
         if (!cancelled) setInviteError(friendlyErrorMessage(err));
       } finally {
@@ -935,6 +943,7 @@ export function App() {
       return (
         <InviteLandingView
           preview={invitePreview}
+          schedule={inviteSchedule}
           joining={joiningInvite}
           error={inviteError}
           onJoin={() => handleJoinInvite(route.code)}

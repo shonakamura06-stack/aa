@@ -9,6 +9,68 @@ Estados: `PASS` · `FAIL` · `PARCIAL` (se vio parte, falta evidencia) · `ABIER
 
 ---
 
+## Ronda 17 — horarios con zona y momentos dentro del junte
+
+Se implementó la decisión ya tomada: hora de inicio propuesta al crear, ajustable al confirmar, fin
+opcional que puede cruzar medianoche, y una zona IANA elegida por ciudad del junte (editable a
+mano). Los «momentos» son contenido del evento (título + hora + nota), no franjas de voto. **No se
+tocó ningún junte real**: la verificación fue de catálogo (solo lectura) y de pruebas automáticas.
+
+**1. Base de datos (migraciones 016, 017 y 018 aplicadas)**
+
+- `juntes` gana cuatro columnas nullable: `starts_at`, `ends_at`, `place_timezone`, `place_label`.
+  Las viejas `time_hint` y `confirmed_time` siguen intactas y se usan como respaldo.
+- `junte_moments`: título 1–80, hora obligatoria, nota ≤200, máximo 30 por junte. **Una sola
+  política (SELECT para integrantes)**; las escrituras pasan por RPC (`upsert_junte_moment`,
+  `delete_junte_moment`), con creador o organizador como únicos autorizados.
+- `set_junte_schedule` es solo del organizador y rechaza inicio igual al fin.
+- `create_junte_with_schedule` envuelve `create_junte` + `set_junte_schedule` en una sola llamada,
+  para que un junte nunca quede creado sin el horario que se pidió.
+- `get_junte_public_schedule` (visitante con invitación válida) devuelve **solo** horas, zona,
+  etiqueta y momentos; no expone dueño, dirección ni enlaces privados.
+- 018 cierra un hueco de permisos: los RPC que exigen cuenta tenían `EXECUTE` para `anon` (que los
+  rechazaba dentro del cuerpo). Ahora la negativa ocurre antes de ejecutar, igual que `create_junte`.
+
+**2. Interfaz**
+
+- Al crear: campos Inicio / Fin («si el fin es antes del inicio, termina al día siguiente») y
+  Ciudad del junte con «Buscar zona». La consulta a Open-Meteo es **opt-in** (solo al tocar el
+  botón) y el aviso lo dice. La zona queda editable a mano.
+- Si no hay zona, el junte se puede crear igual, con aviso: no se muestran equivalencias.
+- Al confirmar: se ajustan inicio, fin y zona en el mismo modal; la fecha se guarda primero y, si
+  el horario falla, el aviso dice exactamente eso (no hay éxito falso).
+- Detalle: la cabecera muestra el rango («22:00 – 02:00 (día siguiente)») y la equivalencia local
+  **solo si difiere** de la hora del lugar. Sin zona, se ve la hora tal cual.
+- Pestaña Plan: «Momentos» lista, agrega, edita y borra. Cada integrante edita los suyos; quien
+  organiza edita todos. Se aclara que no son franjas de voto.
+- Ajustes del organizador: bloque independiente «Horario con zona» para corregir después (es el
+  destino que promete el aviso del modal de confirmación).
+- Portada de invitación: horario con equivalencia y lista de momentos.
+- Compartir: el texto de WhatsApp y el resumen llevan rango, etiqueta del lugar y momentos. El
+  `.ics` pasa a evento con hora y zona (o inicio sin fin, sin inventar duración) y vuelve a día
+  completo cuando no hay zona. El enlace de Google Calendar solo lleva hora si hay inicio, fin y
+  zona.
+
+**3. Verificación**
+
+- `npx tsc -b` limpio; `npx vitest run` → **37 archivos, 331 pruebas, todas en verde** (nuevas:
+  `timeZone` 8, `scheduleExport` 8, `scheduleAndMoments` 11).
+- `npm run build` correcto (10 páginas + invite + sitemap).
+- Catálogo (solo lectura): los cinco RPC nuevos existen, `create_junte_with_schedule` tiene sus 25
+  argumentos y `get_junte_public_schedule` sigue accesible para `anon`; los otros cuatro ya no.
+
+**4. Abierto**
+
+| Caso | Estado | Qué falta |
+|---|---|---|
+| R17-P01 Crear con ciudad y zona | ABIERTO | Ver en navegador que la zona detectada se escribe y se puede corregir. |
+| R17-P02 Crear sin zona | ABIERTO | Ver el aviso y que no aparezcan equivalencias. |
+| R17-P03 Equivalencia solo si difiere | ABIERTO | Mirar desde una zona distinta (p. ej. Madrid) y desde la del lugar. |
+| R17-P04 Fin que cruza medianoche | ABIERTO | Ver «(día siguiente)» y la hora de fin correcta en el `.ics`. |
+| R17-P05 Momentos por integrante y organizador | ABIERTO | Probar con dos cuentas: cada cual edita los suyos, el organizador todos. |
+| R17-P06 Portada de invitación | ABIERTO | Comprobar horario y momentos sin iniciar sesión. |
+| R17-P07 Tarjeta PNG con momentos | ABIERTO | La imagen sigue sin lista de momentos; decidir si entra y cómo evitar que se corte. |
+
 ## Ronda 16 — confirmar y compartir el junte completo
 
 Sho pidió arreglar de forma integral la confirmación del día y el compartir. No se tocó ningún

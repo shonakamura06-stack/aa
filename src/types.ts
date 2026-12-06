@@ -41,8 +41,35 @@ export interface Fechaya {
   confirmed_date: string | null;
   confirmed_time: string | null;
   confirmed_note: string;
+  /** Hora de inicio local del lugar (HH:MM). Null en juntes anteriores a la ronda 17. */
+  starts_at?: string | null;
+  /** Hora de fin local; si es menor que starts_at, termina al día siguiente. */
+  ends_at?: string | null;
+  /** Zona IANA del lugar; null = sin zona, nunca se inventan equivalencias. */
+  place_timezone?: string | null;
+  place_label?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/** Momento intermedio del junte: título + hora + nota. No es una franja de voto. */
+export interface JunteMoment {
+  id: string;
+  junte_id: string;
+  created_by: string;
+  title: string;
+  at_time: string; // HH:MM[:SS]
+  note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JuntePublicSchedule {
+  starts_at: string | null;
+  ends_at: string | null;
+  place_timezone: string | null;
+  place_label: string | null;
+  moments: Array<Pick<JunteMoment, 'id' | 'title' | 'at_time' | 'note' | 'created_by'>>;
 }
 
 export interface JunteMember {
