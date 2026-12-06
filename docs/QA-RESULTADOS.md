@@ -9,6 +9,71 @@ Estados: `PASS` · `FAIL` · `PARCIAL` (se vio parte, falta evidencia) · `ABIER
 
 ---
 
+## Ronda 14 — abuso al crear juntes y puente invitado → Google
+
+Ronda sin datos reales: no se creó ni borró ningún junte, voto o perfil, y no se cambió ningún
+ajuste de Auth. Todo lo que sigue está verificado por SQL de solo lectura, por pruebas del
+mecanismo dentro de transacciones con `rollback`, o por pruebas automáticas.
+
+**Anti-abuso: límite de creación (aplicado)**
+
+`create_junte` y `duplicate_junte` eran las dos únicas rutas de escritura sin
+`private.check_rate_limit`. Migración **015** (aplicada): trigger `BEFORE INSERT` en
+`public.juntes` → `private.check_rate_limit('junte-create:' || auth.uid(), 20, 3600)`.
+
+- Cubre las dos rutas porque las dos insertan en `public.juntes`; no toca el guardia de la 014
+  (orden alfabético de triggers: `guard_junte_requires_account` corre antes y un invitado nunca
+  consume cuota).
+- 20 juntes por hora y cuenta: muy por encima del uso real, suficiente para cortar bucles de RPC.
+- Mecanismo probado **sin escribir nada**: cuatro llamadas a
+  `private.check_rate_limit('qa-probe-limit', 3, 60)` dentro de una transacción con `rollback`;
+  las tres primeras pasaron, la cuarta devolvió `RATE_LIMITED: Demasiados intentos…`. La app ya
+  traduce ese prefijo.
+- Triggers vivos comprobados con `pg_get_triggerdef`: `guard_junte_requires_account`,
+  `rate_limit_junte_create`, `trg_clear_invite_expiry`, `trg_enforce_plan_limits`,
+  `trg_guard_junte_update`.
+- **No probado**: un INSERT real que agote la cuota (habría exigido crear juntes). Queda como
+  límite declarado.
+
+**Puente invitado → Google: preparado, apagado y con la verdad por delante**
+
+La documentación oficial de Supabase (4 dic 2026) confirma que vincular Google a una sesión
+anónima exige *Manual linking* + `linkIdentity`, y que el token sigue diciendo
+`is_anonymous: true` hasta `refreshSession()`. También confirma que un Google que ya pertenece a
+otra cuenta **no se fusiona**: el error llega como `identity_already_exists` en la URL de vuelta.
+
+Código nuevo, inerte en producción:
+
+- `src/lib/googleLinking.ts`: disponibilidad (`canOfferGoogleLink`), clasificación de errores y
+  copia honesta. El caso «ese Google ya tiene cuenta» dice explícitamente que **no fusionamos
+  cuentas** y que los votos de invitado se quedan donde están; entrar con la otra cuenta es una
+  decisión aparte.
+- `api.linkGoogleToGuest`: `linkIdentity` (nunca `signInWithOAuth`, que crearía otra cuenta) y
+  `refreshSession()`; `refreshSessionAfterGoogleLink` refresca al volver de Google usando una
+  marca en `sessionStorage`, para que el guardia de la 014 deje de bloquear solo cuando el claim
+  cambia de verdad.
+- `UpgradeGuestModal`: el botón «Vincular Google» **solo** aparece con la variable
+  `VITE_GOOGLE_LINK_ENABLED=true` **y** Google activo en Supabase. Si Google está activo pero
+  vincular no, se muestra un aviso de que esa ruta crearía otra cuenta y que no se ofrece.
+- `App`: al volver con `error_code` en la URL se muestra el mensaje correspondiente y se limpian
+  solo esos parámetros; no se cierra la sesión de invitado ni se copian filas.
+
+**Límites que siguen abiertos (dichos, no maquillados)**
+
+1. `security_manual_linking_enabled: false` y `external_google_enabled: false`: el flujo real no
+   se puede probar de punta a punta todavía; por eso no aparece ningún botón en producción.
+2. Captcha sigue apagado en el servidor; Turnstile solo se activa pegando la *secret* en Supabase.
+3. No hay purga de usuarios anónimos huérfanos.
+4. Google y el enlace mágico desde cero siguen creando **otra** cuenta: el modal lo dice y ofrece
+   correo + contraseña como camino seguro.
+
+**Pruebas**: `tests/googleLinking.test.ts` (15) + `tests/guestAccess.test.ts` (12). Suite completa
+**33 archivos / 290 pruebas**, `tsc -b` limpio, `npm run build` ✓. Sin QA visual: no hay navegador.
+
+> **Despliegue**: pendiente de publicar al cerrar esta ronda (ver bloque al final del acta).
+
+---
+
 ## Ronda 13 — auditoría del acceso de invitados y del bloqueo de creación
 
 Sho quiere que quien recibe un enlace entre solo con su nombre, vote y participe, pero que crear

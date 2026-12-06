@@ -115,6 +115,8 @@ uid, así que un invitado podía llamar al RPC por su cuenta y crear juntes. Aho
 2. **Sin cuota al crear**: `create_junte` y `duplicate_junte` no llaman a `private.check_rate_limit`
    (votar, unirse, encuestas y notas sí). Con cuentas reales el abuso exige registrarse; si se abre
    el acceso anónimo conviene añadir `PERFORM private.check_rate_limit('junte-create:' || v_uid::text, 20, 3600)`.
+   **Actualizado (ronda 15)**: el límite ya está aplicado (migración 015) y el puente a Google está
+   implementado pero apagado; ver la sección «Ronda 15» al final.
 3. **Captcha apagado**: el código ya manda `captchaToken` y solo carga el script con
    `VITE_TURNSTILE_SITE_KEY`, pero Supabase no valida nada hasta pegar la *secret* en
    Authentication → Attack Protection. No se activó desde aquí.
@@ -129,3 +131,74 @@ uid, así que un invitado podía llamar al RPC por su cuenta y crear juntes. Aho
 «Guardar cuenta», pestaña Invitado condicionada a invitación + proveedor, captcha en el alta,
 conversión con `updateUser` (sin `signUp`), persistencia de sesión, guardia de la migración 014,
 creación y voto solo por RPC, y ausencia de claves privadas o secretos en `src/`.
+
+---
+
+## Ronda 15: límite al crear y puente a Google (preparado, apagado)
+
+### 1. Crear juntes ya tiene cuota
+
+Migración **015** (aplicada en producción): trigger `rate_limit_junte_create` (`BEFORE INSERT` en
+`public.juntes`) que llama a `private.check_rate_limit('junte-create:' || auth.uid(), 20, 3600)`.
+Cubre `create_junte` y `duplicate_junte`, porque las dos insertan en `public.juntes`, y no altera el
+guardia de la 014: el trigger del guardia se ejecuta antes, así que un invitado recibe `42501` sin
+gastar cuota.
+
+Comprobado sin escribir nada: `private.check_rate_limit('qa-probe-limit', 3, 60)` cuatro veces dentro
+de una transacción con `rollback` → tres pasan, la cuarta lanza `RATE_LIMITED: Demasiados intentos…`.
+El cliente ya traduce ese prefijo. **No probado**: agotar la cuota real creando juntes (no se crean
+datos en esta ronda).
+
+### 2. Vincular Google a un invitado: lo que dice Supabase, comprobado
+
+Fuentes oficiales consultadas el 4 dic 2026 (`guides/auth/auth-anonymous`,
+`…/auth-anonymous/convert`, `…/auth-identity-linking`, `…/auth/identities`):
+
+- Un usuario anónimo **no tiene identidades**. Convertirlo a Google exige *Manual linking* activado
+  (beta) y `supabase.auth.linkIdentity({ provider: 'google' })`.
+- `linkIdentity` **redirige** a Google y vuelve a la app. El resultado no siempre está disponible
+  como promesa rechazada: si el Google ya pertenece a otra cuenta, Supabase responde
+  `identity_already_exists` y el error llega en la URL de retorno (`?error_code=…` o en el hash).
+- Tras vincular, el token de la pestaña sigue diciendo `is_anonymous: true` hasta
+  `refreshSession()`; mientras tanto, el guardia de la 014 seguiría bloqueando crear juntes.
+- **No hay fusión de cuentas**: si el Google ya existe, Supabase se niega y no mueve datos. Cualquier
+  «fusión» sería copiar filas entre uids a mano, y eso no se hace aquí.
+
+### 3. Qué se implementó (y por qué no se ve todavía)
+
+- `src/lib/googleLinking.ts`: `canOfferGoogleLink` (interruptor **y** proveedor activo),
+  `classifyGoogleLinkError` (`identity_already_exists` propio vs. de otra cuenta,
+  `manual_linking_disabled`, `provider_disabled`, cancelación) y copia que nunca promete fusionar.
+- `src/lib/api.ts`: `linkGoogleToGuest` usa `linkIdentity` (nunca `signInWithOAuth`, que iniciaría
+  sesión en otra cuenta) y refresca; `refreshSessionAfterGoogleLink` refresca al volver de Google
+  usando una marca en `sessionStorage`, para que el claim `is_anonymous` cambie de verdad antes de
+  reintentar crear.
+- `src/components/UpgradeGuestModal.tsx`: «Vincular Google a esta sesión» solo se pinta con
+  `VITE_GOOGLE_LINK_ENABLED=true` **y** Google activo. Si Google está activo pero vincular no, se
+  avisa de que esa ruta crearía otra cuenta y no se ofrece.
+- `src/App.tsx`: al volver con `error_code`, se muestra el mensaje y se limpian solo esos
+  parámetros de la URL; la sesión de invitado se queda como está.
+
+**En producción no aparece ningún botón nuevo**: `security_manual_linking_enabled: false`,
+`external_google_enabled: false` y la variable sin definir. Es intencional: no se activa nada de
+Auth en esta ronda.
+
+### 4. Para activarlo más adelante (cuando toque, no ahora)
+
+1. Supabase → Authentication → Sign In / Providers → Google: activar y pegar client ID/secret
+   (nunca en el repositorio).
+2. Authentication → Manual linking: activar (beta).
+3. Añadir `https://fechaya.vercel.app/**` a los redirects permitidos.
+4. Definir `VITE_GOOGLE_LINK_ENABLED=true` en Vercel y desplegar.
+5. Probar **con una cuenta de prueba**: vincular un invitado nuevo; vincular un Google que ya tenga
+   cuenta y comprobar que se ve el aviso, que la sesión de invitado sigue abierta y que no se movió
+   ningún voto.
+
+### 5. Límites que siguen abiertos
+
+1. El flujo de Google **no está probado de punta a punta** porque las dos palancas están apagadas.
+2. Captcha sigue desactivado en el servidor (solo se activa pegando la *secret* en Supabase).
+3. No hay purga programada de usuarios anónimos huérfanos.
+4. El enlace mágico o «entrar con Google» desde cero siguen creando otra cuenta: el modal lo dice y
+   propone correo + contraseña.
+5. Cualquier miembro puede `duplicate_junte` (comportamiento actual, fuera del alcance de esta ronda).
