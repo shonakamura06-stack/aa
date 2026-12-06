@@ -86,9 +86,9 @@ una frase falsa y pidió revisar el arrastre y el encargo de QA visual.
   y la pestaña «Ajustes», donde se editan título, fechas, horario, lugar, quórum y opciones, y se
   puede cerrar la votación. **No se afirma nada sobre los permisos de los demás.**
 - **Paso 2 (Marca tus días)**: el arrastre **no** existe en todos los modos. `canDragPaint` de
-  `CalendarGrid` solo lo habilita en `available`, `maybe` y `unavailable` (y con motivo obligatorio
-  tampoco). El texto ahora lo dice: arrastrar funciona en ✓ Puedo, ~ Tal vez y ✕ No; con «Alternar»
-  o «Detalle» se toca de a uno.
+  `CalendarGrid` solo lo habilita en `available`, `maybe` y `unavailable` **sin** motivo obligatorio
+  (`!requireReasonOnUnavailable`). Texto final: «Puedes arrastrar con Puedo o Tal vez; con No, solo
+  si no se pide motivo. Con «Alternar» se marca día por día y «Detalle» no vota.»
 - **`docs/QA-VISUAL-ZAPIA.md`**: de 5 a **8 etapas** en P04; los atajos pasan a ser el **paso 4**
   (P20 y el fragmento G); nueva política de clima explicada sin contradicción (ocultar retira emojis
   y textos y cancela consultas, pero conserva permiso y ciudad en la pestaña; revocar es aparte y
@@ -103,6 +103,12 @@ que el arrastre solo existe en Puedo/Tal vez/No y que «Ajustes» tiene «Quóru
 > **Despliegue de la corrección**: commit `371837e93d5dac8caba052dc8235b46ca0af8d2a`, deployment
 > `dpl_2BC3KfyLgRRk45SK7T5SM7Ztz34Q` (`junte-agenda-r11c`), READY/PROMOTED en 27 s, alias
 > `fechaya.vercel.app`. Smoke: `GET /?v=371837e` → 200, portada intacta.
+>
+> **Ajuste del matiz de arrastre**: commit `cea7121a717d7d0ba21d88f17e0fb86bcd53ac4a`, deployment
+> `dpl_79R5dRsvQ3LmbJZhJDpqcxtDfQGz` (`junte-agenda-r11d`), READY/PROMOTED en 27 s, alias
+> `fechaya.vercel.app`. Smoke: `GET /?v=cea7121` → 200, portada intacta. El test compara el texto con
+> `canDragPaint` (`unavailable && !requireReasonOnUnavailable`) y P23 de `QA-VISUAL-ZAPIA.md` pide
+> probar el arrastre con motivo obligatorio: no debe pintar varios días.
 
 **Límites**
 
