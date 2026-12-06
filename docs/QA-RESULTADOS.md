@@ -68,6 +68,14 @@ paso y sin promesas falsas, cómo se marca disponibilidad y qué hay en cada sec
   ancla y progreso/navegación/teclado/no bloqueo en el componente.
 - `npx tsc -b` limpio · `npx vitest run` → **29 archivos / 241 tests** · `npm run build` ✓.
 
+> **Despliegue**: commit `c84fcb0aeb8e5bc2dadaf68220473f2380aa582a`, deployment
+> `dpl_6C7iGfmECYfu5k34pnhHo1hKLhwd` (`junte-agenda-r11b`), estado READY/PROMOTED en 28 s,
+> alias `fechaya.vercel.app`, `junte-agenda.vercel.app`.
+> El primer intento (`dpl_2TftFqUvhrKRK5wYV54xbVyNpu8S`) falló con `BUILD_UTILS_SPAWN_254`: el
+> comando de instalación extraía el tarball en `/tmp` y el build se ejecutaba en `/vercel/path0` sin
+> `package.json`. Se corrigió el `installCommand` para extraer en el directorio de trabajo y se
+> redesplegó. Smoke: `GET /` responde 200 con la portada intacta.
+
 **Límites**
 
 - Sigue sin haber navegador en esta herramienta: no comprobé el recorrido de la guía en pantalla, ni
