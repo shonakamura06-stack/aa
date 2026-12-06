@@ -272,11 +272,3 @@ export interface DaySummary {
 }
 
 export type CalendarClickMode = 'cycle' | 'available' | 'maybe' | 'unavailable' | 'inspect';
-
-export interface DailyWeather {
-  date: string;
-  icon: string;
-  label: string;
-  maxTemp: number;
-  minTemp: number;
-}

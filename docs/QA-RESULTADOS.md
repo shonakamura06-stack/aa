@@ -9,6 +9,66 @@ Estados: `PASS` · `FAIL` · `PARCIAL` (se vio parte, falta evidencia) · `ABIER
 
 ---
 
+## Ronda 6 — clima opcional en el calendario (16 días, con consentimiento)
+
+Pedido: capa de clima apagada por defecto, con botón «Mostrar clima / Ocultar clima» arriba a la
+derecha del calendario, aviso de privacidad específico, elección de ciudad con homónimas, una
+petición de 16 días con zona horaria del lugar, emoji WMO junto al número del día, detalle con
+mañana/tarde/noche y hora por hora, y mucha honestidad sobre lo que falta.
+
+**Qué se construyó**
+
+- `src/lib/weather/`: `wmo` (tabla WMO completa; código desconocido → `null`), `geocoding` (valida la
+  ciudad y **rechaza direcciones/texto libre antes de la red**), `forecast` (URL, normalización con
+  `null` en todo lo ausente, techo de 16 días, textos de fecha/incertidumbre), `segments` (tramos y
+  textos; probabilidad = **máximo del tramo**, nunca suma), `client` (caché y deduplicación en
+  memoria, `AbortSignal`, `credentials: omit`, `no-referrer`, 429/offline/timeout/JSON roto),
+  `session` (máquina de estados sin React), `errors` (mensajes en español y reintentables).
+- UI: `WeatherProvider` (una sesión por junte), `WeatherToggle`, `WeatherPanel` (modal en portal con
+  foco atrapado y Escape), `DayWeatherDetail` + `DayWeatherSection` (detalle de escritorio y hoja
+  móvil), `WeatherAttribution` (Open-Meteo + CC BY 4.0).
+- `CalendarGrid`: el botón vive al final de la barra del calendario; el emoji va en `day-top` junto
+  al número, con `aria-hidden` y `pointer-events: none`; el clima se añade al `aria-label` del día.
+- Se borró el módulo viejo (`src/lib/weather.ts`) y su aviso automático (P14): ya no hay consulta
+  automática a partir del lugar del junte.
+
+**Privacidad y límites aplicados**
+
+- Cero red antes de «Acepto y continúo»; cerrar sin aceptar no guarda permiso (probado).
+- Solo viaja la ciudad escrita; el geocodificador recibe ese texto, el pronóstico recibe coordenadas
+  + IP del navegador. Nunca nombre/título/dirección completa/notas/votos/ID del junte.
+- Nada se guarda en `localStorage`: la caché es en memoria y «Ocultar clima» aborta y borra.
+- Sin geolocalización del dispositivo; sin mosquitos, sin alertas oficiales, sin rayos. El UV se
+  muestra como dato máximo del día y el texto aclara que no reemplaza un índice de rayos.
+- La probabilidad se explica como chance del tramo (máximo de sus horas), no como suma ni como
+  cantidad de agua; si falta un valor se escribe «sin dato», nunca 0.
+
+**Comprobado**
+
+- `npx vitest run` → **23 archivos / 178 tests** (nuevos: WMO 4, geocoding 10, forecast 17,
+  segments 11, client 12, session 14, markup 9, integración calendario 2).
+- Contrato con la API viva: se capturó una respuesta **real** de Open-Meteo para el punto genérico
+  de Santa Cruz de la Sierra (sin datos de personas) y un test la normaliza y verifica campos,
+  unidades y fechas (`tests/weatherFixtures.ts` → `REAL_OPEN_METEO_DAYS`).
+- Geocodificación real con «Santa Cruz de la Sierra»: devuelve la de Bolivia y la de España, que es
+  justo el caso de homónimas que la interfaz obliga a elegir con provincia/país.
+- `npm run build` ✓ (10 páginas + `invite.html` + sitemap + robots).
+- CSP revisada: `connect-src` de la Report-Only ya incluye `https://api.open-meteo.com` y
+  `https://geocoding-api.open-meteo.com`; la CSP aplicada no restringe `connect-src`, y no se cargan
+  scripts ni imágenes de esos dominios. Comentado en `vercel.toml`.
+
+**Inferido, no verificado en navegador**
+
+- Cómo se ve el botón arriba a la derecha en 320/390/1440 px, que el emoji no se solape con votos ni
+  chips de notas, y el aspecto del panel y del bloque de clima en el detalle.
+- Que el clic en una celda siga votando igual con el emoji presente (lógica: el emoji no captura
+  eventos y el `aria-label` conserva el conteo; medido solo en markup).
+- Comportamiento real de red/consola: no hay acceso a Network ni a `activeElement` desde esta
+  herramienta, así que no se afirma «cero peticiones» en producción, solo en tests con fetch
+  simulado.
+- Hoja de detalle móvil con clima: renderizada en markup, no vista en teléfono. Se agregó **P21** al
+  brief.
+
 ## Ronda 5 — bug del usuario: el paso 3 de la guía mostraba atajos que ya no existen
 
 Reporte: el tutorial, en el paso de atajos, enseñaba una interfaz vieja (pastillas "✓ Fines de

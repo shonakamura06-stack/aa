@@ -202,6 +202,14 @@ source = "/(.*)"
 
   # CSP completa en modo Report-Only: se observa sin bloquear. Cuando el informe
   # esté limpio durante 30 días, se copia tal cual al header aplicado.
+  #
+  # Clima (capa opcional): connect-src ya permite EXACTAMENTE los dos orígenes
+  # que usa la app — https://api.open-meteo.com (pronóstico) y
+  # https://geocoding-api.open-meteo.com (buscador de ciudades). No se cargan
+  # imágenes ni scripts de esos dominios: los iconos son emoji/SVG propios, así
+  # que img-src y script-src no cambian. La CSP aplicada no restringe
+  # connect-src, por lo que la consulta funciona hoy; si algún día se promueve
+  # la Report-Only, estos dos orígenes tienen que seguir en la lista.
   [[headers.headers]]
   key = "Content-Security-Policy-Report-Only"
   value = "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://bwlrhifpfmknkpeyjypa.supabase.co wss://bwlrhifpfmknkpeyjypa.supabase.co https://api.open-meteo.com https://geocoding-api.open-meteo.com https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; media-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'none'"

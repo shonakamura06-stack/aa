@@ -132,6 +132,22 @@ ver es la pantalla. Esto cubre exactamente eso.
 > Abre `/sobre`, `/privacidad`, `/terminos`, `/soporte`, `/alternativa-a-doodle` y `/esto-no-existe`.
 > **PASS:** las primeras cargan con su título; la última muestra la página 404 de Fechaya (no la de Vercel).
 >
+> **P21 · Clima opcional (390 y 1440)**
+> Calendario → arriba a la derecha, **«Mostrar clima»** (debe estar **apagado** al entrar).
+> 1. Tócalo: **no** debe aparecer ningún emoji y **no** debe haber consulta todavía. Lee el aviso:
+>    tiene que decir que el buscador recibe la ciudad y el pronóstico las coordenadas + IP, y que no
+>    se envían nombre, título, dirección completa, notas ni ID.
+> 2. «Acepto y continúo» → escribe `Santa Cruz de la Sierra` → «Buscar ciudad» → deben salir **dos**
+>    resultados (Bolivia y España) con provincia/país. Elige la de Bolivia.
+> 3. **PASS:** el panel se cierra solo; junto al número de cada día pronosticado aparece un **emoji
+>    pequeño**; votos, contadores y chips de notas **siguen igual**; el pie muestra
+>    «Clima · Santa Cruz de la Sierra · 6 – 21 dic · consultado …».
+> 4. Abre un día → en «Detalle del día» aparecen resumen, **Mañana / Tarde / Noche**, «Hora por hora»
+>    desplegable y la línea «Datos de Open-Meteo · licencia CC BY 4.0» con enlaces.
+> 5. «Ocultar clima» → los emojis desaparecen y, si vuelves a abrir, se pide permiso otra vez.
+> **FALLA:** cualquier consulta antes de aceptar, que el emoji tape votos/notas, que la tarjeta del
+> clima se abra fuera de pantalla, cifras sin «sin dato», o que el clima cambie un voto por sí solo.
+>
 > **P20 · Guía, paso 3: atajos reales (390 y 1440)**
 > Entra al junte de prueba → **Más ▾ → Ver guía rápida** → avanza dos veces hasta “Atajos del mes”.
 > No toques nada del menú: solo mira.
@@ -188,6 +204,13 @@ ver es la pantalla. Esto cubre exactamente eso.
 >   return { tarjeta: { top: Math.round(rb.top), left: Math.round(rb.left), w: Math.round(rb.width), h: Math.round(rb.height) },
 >            objetivo: { top: Math.round(rt.top), left: Math.round(rt.left), w: Math.round(rt.width), h: Math.round(rt.height) },
 >            seSolapan }; })()
+>
+> // H) Clima: cero red antes de aceptar y nada guardado en el navegador (P21)
+> Object.keys(localStorage).filter((k) => /weather|clima/i.test(k))   // debe ser []
+> performance.getEntriesByType('resource')
+>   .filter((r) => /open-meteo/.test(r.name))
+>   .map((r) => ({ url: r.name, tipo: r.initiatorType }))
+> // Antes de pulsar «Acepto y continúo» la lista tiene que estar vacía.
 >
 > // G) Paso 3 de la guía: el menú real está abierto y por encima del velo (P20)
 > (() => { const m = document.querySelector('.popover-menu[data-tour="shortcuts-menu"]');

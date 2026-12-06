@@ -171,8 +171,13 @@
 .day-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px;
+  justify-content: flex-start;
+  gap: 3px;
+}
+
+/* La marca de mi voto se queda a la derecha; el emoji va pegado al número. */
+.day-my-tag {
+  margin-left: auto;
 }
 
 .day-num {
@@ -218,15 +223,18 @@
   color: var(--accent-brand);
 }
 
-.day-weather {
+/* Emoji WMO junto al número del día. Es decorativo: `pointer-events: none`
+   para que el clic siga siendo del día (y del voto), nunca del icono. */
+.day-weather-emoji {
   font-size: 10.5px;
-  color: var(--ink-muted);
-  line-height: 1.1;
-  white-space: nowrap;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+  flex-shrink: 0;
 }
 
-.day-cell.state-confirmed .day-weather {
-  color: rgba(255, 255, 255, 0.82);
+.day-cell.state-confirmed .day-weather-emoji {
+  filter: saturate(0.95);
 }
 
 .day-count-maybe {

@@ -7,6 +7,18 @@ interface ChangelogModalProps {
 
 const RELEASES = [
   {
+    version: 'v2.3',
+    date: 'Diciembre 2026',
+    title: 'Clima opcional del lugar, con permiso y sin tocar tus votos',
+    items: [
+      'Botón «Mostrar clima» arriba a la derecha del calendario, apagado por defecto: no se consulta nada hasta que aceptas el aviso de privacidad.',
+      'Solo se envía la ciudad que escribes (y luego sus coordenadas) a Open-Meteo; nunca el nombre, la dirección completa, las notas ni el ID del junte.',
+      'Un emoji pequeño junto al número del día, sin tapar votos ni notas del evento, y el detalle del día con mañana, tarde, noche y hora por hora.',
+      'Lluvia probable, temperatura, viento y UV cuando hay datos; si falta un dato se dice «sin dato», no se rellena con un cero.',
+      'Pronóstico de hasta 16 días con la hora local del lugar, aviso de que la confianza baja con la distancia, hora de consulta y enlace a Open-Meteo (CC BY 4.0).',
+    ],
+  },
+  {
     version: 'v2.2',
     date: 'Diciembre 2026',
     title: 'Guía que no estorba, mapa en un toque y respuesta más rápida',

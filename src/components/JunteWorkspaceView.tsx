@@ -34,14 +34,10 @@ import {
   friendlyErrorMessage,
   isAccessLostError,
 } from '../lib/security';
-import { fetchForecastForLocation } from '../lib/weather';
 import { getTourStorage, markTourSeen, shouldAutoOpenTour } from '../lib/tourPreference';
 import { buildWhatsAppShareUrl, openExternalLink } from '../lib/shareLinks';
-
-const WEATHER_CONSENT_KEY = 'fechaya_weather_consent_v1';
 import type {
   CalendarClickMode,
-  DailyWeather,
   JunteVote,
   OnlineMember,
   RsvpStatus,
@@ -52,6 +48,8 @@ import { AnchoredMenu } from './AnchoredMenu';
 import { Avatar } from './BrandMark';
 import { BringChecklistPanel } from './BringChecklistPanel';
 import { CalendarGrid } from './CalendarGrid';
+import { WeatherProvider } from './weather/WeatherContext';
+import { DayWeatherSection } from './weather/DayWeatherSection';
 import { ConfirmDateModal } from './ConfirmDateModal';
 import { GuidedTour } from './GuidedTour';
 import { MapsButton } from './MapsButton';
@@ -204,18 +202,6 @@ export function JunteWorkspaceView({
     markTourSeen(getTourStorage());
   }
 
-  // Consentimiento explícito antes de consultar Open-Meteo (servicio externo).
-  const [weatherConsent, setWeatherConsent] = useState<'unknown' | 'yes' | 'no'>(() => {
-    try {
-      const saved = window.localStorage.getItem(WEATHER_CONSENT_KEY);
-      return saved === 'yes' || saved === 'no' ? saved : 'unknown';
-    } catch {
-      return 'unknown';
-    }
-  });
-  const [weatherByDate, setWeatherByDate] = useState<Map<string, DailyWeather>>(new Map());
-  const [weatherPlace, setWeatherPlace] = useState<string | null>(null);
-
   const initializedMonthRef = useRef(false);
 
   const loadWorkspace = useCallback(
@@ -272,30 +258,6 @@ export function JunteWorkspaceView({
       setActiveSlot('night');
     }
   }, [data?.junte.time_mode, activeSlot]);
-
-  // Pronóstico de 14 días (Open-Meteo) — solo después de que la persona acepte
-  useEffect(() => {
-    const loc = data?.junte.location_hint?.trim();
-    if (!loc || weatherConsent !== 'yes') {
-      setWeatherByDate(new Map());
-      setWeatherPlace(null);
-      return;
-    }
-    let cancelled = false;
-    fetchForecastForLocation(loc).then((res) => {
-      if (cancelled) return;
-      if (res) {
-        setWeatherByDate(res.days);
-        setWeatherPlace(res.placeLabel);
-      } else {
-        setWeatherByDate(new Map());
-        setWeatherPlace(null);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [data?.junte.location_hint, weatherConsent]);
 
   // Silent reload when local profile changes
   useEffect(() => {
@@ -948,6 +910,7 @@ export function JunteWorkspaceView({
   const confirmModalSummary = confirmModalDate ? daySummaries.get(confirmModalDate) : null;
 
   return (
+    <WeatherProvider locationHint={junte.location_hint}>
     <main className={`page-shell ws-shell ${activeTab === 'calendar' ? 'is-calendar-tab' : ''}`}>
       <header className="ws-header ws-header-compact">
         <div className="ws-title-group">
@@ -1431,44 +1394,6 @@ export function JunteWorkspaceView({
 
           <div className="ws-layout is-pc-fit">
             <div className={`ws-calendar-col ${mobileCalendarView === 'month' ? '' : 'ws-mobile-hidden'}`}>
-              {data.junte.location_hint?.trim() && weatherConsent === 'unknown' && (
-                <div className="weather-notice" role="note">
-                  <span className="weather-notice-text">
-                    ¿Quieres ver el pronóstico? Se consulta en Open-Meteo usando «
-                    {data.junte.location_hint.trim()}».
-                  </span>
-                  <span className="weather-notice-actions">
-                    <button
-                      type="button"
-                      className="weather-notice-btn is-primary"
-                      onClick={() => {
-                        setWeatherConsent('yes');
-                        try {
-                          window.localStorage.setItem(WEATHER_CONSENT_KEY, 'yes');
-                        } catch {
-                          /* modo privado */
-                        }
-                      }}
-                    >
-                      Ver pronóstico
-                    </button>
-                    <button
-                      type="button"
-                      className="weather-notice-btn"
-                      onClick={() => {
-                        setWeatherConsent('no');
-                        try {
-                          window.localStorage.setItem(WEATHER_CONSENT_KEY, 'no');
-                        } catch {
-                          /* modo privado */
-                        }
-                      }}
-                    >
-                      No, gracias
-                    </button>
-                  </span>
-                </div>
-              )}
               <CalendarGrid
                 year={viewYear}
                 month={viewMonth}
@@ -1480,8 +1405,6 @@ export function JunteWorkspaceView({
                 allowDoubleClickReason={junte.allow_double_click_reason}
                 requireReasonOnUnavailable={junte.require_reason_on_unavailable}
                 daySummaries={daySummaries}
-                weatherByDate={weatherByDate}
-                weatherPlace={weatherPlace}
                 explainDisabledDay={(iso) => explainDisabledDate(junte, iso)}
                 onDisabledDayClick={(msg) => onToast(msg, 'default')}
                 onPrevMonth={() => {
@@ -1616,6 +1539,8 @@ export function JunteWorkspaceView({
                           <span className="badge badge-brand">★ Quórum</span>
                         )}
                       </div>
+
+                      <DayWeatherSection date={selectedDate} />
 
                       {isOwner && selectedSummary.selectable && junte.confirmed_date !== selectedDate && (
                         <button
@@ -2091,6 +2016,8 @@ export function JunteWorkspaceView({
               {selectedSummary.meetsQuorum && <span className="badge badge-brand">★ Quórum</span>}
             </div>
 
+            <DayWeatherSection date={selectedDate} />
+
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {!effectiveVotingLocked && selectedSummary.selectable && (
                 <button
@@ -2284,5 +2211,6 @@ export function JunteWorkspaceView({
         </Suspense>
       )}
     </main>
+    </WeatherProvider>
   );
 }

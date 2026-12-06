@@ -28,7 +28,7 @@ como propias.
 
 | Servicio | Uso | Condiciones |
 | --- | --- | --- |
-| Open-Meteo | Pronóstico del clima (se envía solo el nombre del lugar) | Datos CC BY 4.0; API gratuita para uso no comercial |
+| Open-Meteo (geocoding + forecast) | Capa de clima opcional: se envía **solo** la ciudad escrita por la persona y luego sus coordenadas + IP. Nunca el nombre, título, dirección completa, notas, votos ni ID del junte. Sin geolocalización del dispositivo. | Datos CC BY 4.0 · API gratuita solo para uso no comercial (revisar licencia y plan si Fechaya se monetiza) |
 | Supabase | Autenticación, base de datos Postgres, tiempo real | Encargado de tratamiento |
 | Vercel | Alojamiento, CDN, cabeceras | Encargado de tratamiento |
 | Cloudflare Turnstile | Verificación anti-bots (opcional) | Sin cookies de seguimiento publicitario |

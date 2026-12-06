@@ -143,10 +143,14 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
                 ingresan a ese junte con el enlace de invitación.
               </li>
               <li>
-                <strong>Clima:</strong> cuando un junte tiene un lugar escrito, la app consulta
-                Open-Meteo con ese texto —nunca con tu ubicación precisa ni con datos de tu
-                dispositivo— para mostrar el pronóstico de los días de votación. La respuesta se
-                guarda una hora en tu navegador y no se almacena en nuestros servidores.
+                <strong>Clima (opcional, apagado por defecto):</strong> nada se consulta hasta que
+                pulses «Mostrar clima» y aceptes el aviso. Entonces el buscador de ciudades de
+                Open-Meteo recibe <em>el nombre de la ciudad que escribes</em> y el servicio de
+                pronóstico recibe <em>sus coordenadas y tu dirección IP</em>. Nunca se envían el
+                nombre, el título, la dirección completa, las notas, los votos ni el identificador
+                del junte, y no se usa la ubicación del dispositivo. Los datos viven solo en la
+                memoria de la pestaña —al cerrarla se olvidan— y «Ocultar clima» cancela la consulta
+                y los borra.
               </li>
               <li>
                 <strong>Datos técnicos mínimos:</strong> dirección IP y cabeceras del navegador que
@@ -165,8 +169,8 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
               </li>
               <li>
                 <strong>Consentimiento:</strong> registrar la aceptación de estos documentos con
-                fecha y versión. Puedes evitar la consulta del clima simplemente no escribiendo un
-                lugar en el junte.
+                fecha y versión. El clima es una capa aparte: se pide permiso antes de consultar y
+                se puede revocar en cualquier momento con «Ocultar clima».
               </li>
               <li>
                 <strong>Interés legítimo:</strong> seguridad del servicio, prevención de abuso
@@ -199,8 +203,10 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
                 <strong>Google Fonts:</strong> carga de tipografías de la interfaz.
               </li>
               <li>
-                <strong>Open-Meteo:</strong> consulta de pronóstico del clima hasta 14 días cuando
-                un junte tiene una ciudad o lugar de referencia.
+                <strong>Open-Meteo:</strong> geocodificación de la ciudad que escribes y pronóstico
+                del clima hasta 16 días, solo si aceptas el aviso. Datos abiertos con licencia
+                CC BY 4.0; su API gratuita es para uso no comercial. Si Fechaya empieza a
+                monetizarse, habrá que revisar licencia y plan antes de seguir usando el servicio.
               </li>
             </ul>
           </section>
@@ -209,9 +215,10 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
             <h2>3. Cookies y almacenamiento local</h2>
             <p>
               Usamos almacenamiento local del navegador (<code>localStorage</code>) estrictamente
-              para mantener tu sesión activa, tu preferencia de tema (claro/oscuro), el estado de la
-              guía rápida y la caché temporal del clima. No utilizamos cookies de publicidad ni
-              rastreadores de marketing.
+              para mantener tu sesión activa, tu preferencia de tema (claro/oscuro) y el estado de
+              la guía rápida. El clima <strong>no</strong> se guarda en el navegador: vive en la
+              memoria de la pestaña y se borra al ocultarlo o cerrarla. No utilizamos cookies de
+              publicidad ni rastreadores de marketing.
             </p>
           </section>
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { IconNote, WeatherGlyph } from './Icons';
+import { IconNote } from './Icons';
 import {
   buildMonthMatrix,
   formatMonthHeading,
@@ -7,10 +7,16 @@ import {
   parseISODate,
   todayISODate,
 } from '../lib/calendar';
-import type { CalendarClickMode, DailyWeather, DaySummary, TimeMode, TimeSlot } from '../types';
+import type { CalendarClickMode, DaySummary, TimeMode, TimeSlot } from '../types';
 import { isGridNavKey, resolveFocusIndex } from '../lib/calendarKeyboard';
 import { AnchoredMenu } from './AnchoredMenu';
 import { isTourDrivingShortcuts, nextShortcutsMenuState } from '../lib/tourShortcuts';
+import { useWeather } from './weather/WeatherContext';
+import { WeatherToggle } from './weather/WeatherToggle';
+import { WeatherPanel } from './weather/WeatherPanel';
+import { describeWmo } from '../lib/weather/wmo';
+import { buildWeatherAriaLabel } from '../lib/weather/segments';
+import { formatFetchedAt, formatRangeLabel } from '../lib/weather/forecast';
 
 interface CalendarGridProps {
   year: number;
@@ -23,8 +29,6 @@ interface CalendarGridProps {
   allowDoubleClickReason: boolean;
   requireReasonOnUnavailable: boolean;
   daySummaries: Map<string, DaySummary>;
-  weatherByDate?: Map<string, DailyWeather>;
-  weatherPlace?: string | null;
   onPrevMonth: () => void;
   onNextMonth: () => void;
   onJumpToday: () => void;
@@ -63,8 +67,6 @@ export function CalendarGrid({
   allowDoubleClickReason,
   requireReasonOnUnavailable,
   daySummaries,
-  weatherByDate,
-  weatherPlace,
   onPrevMonth,
   onNextMonth,
   onJumpToday,
@@ -78,6 +80,8 @@ export function CalendarGrid({
   onDisabledDayClick,
   tourStepId = null,
 }: CalendarGridProps) {
+  const weatherLayer = useWeather();
+  const weatherBundle = weatherLayer?.snapshot.bundle ?? null;
   const [today, setToday] = useState(() => todayISODate());
   const [dragDates, setDragDates] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -440,7 +444,11 @@ export function CalendarGrid({
             </AnchoredMenu>
           </div>
         )}
+
+        <WeatherToggle />
       </div>
+
+      {weatherLayer?.snapshot.panelOpen && <WeatherPanel />}
 
       {timeMode === 'slots' && (
         <div className="slot-bar" role="tablist" aria-label="Franja horaria">
@@ -492,7 +500,9 @@ export function CalendarGrid({
           const reasons = summary?.reasons ?? [];
           const hasNotes = reasons.length > 0;
           const dayNumber = Number(iso.slice(8, 10));
-          const weather = weatherByDate?.get(iso);
+          const weatherDay = weatherBundle?.days.get(iso) ?? null;
+          const weatherWmo = describeWmo(weatherDay?.code ?? null);
+          const weatherTitle = buildWeatherAriaLabel(weatherDay);
           const isDragged = dragSet.has(iso) && dragDates.length >= 2;
           const notesTooltip = reasons
             .map((r) => `${r.emoji ? `${r.emoji} ` : ''}${r.reason}`.trim())
@@ -520,7 +530,9 @@ export function CalendarGrid({
               data-iso={iso}
               aria-disabled={!selectable || undefined}
               className={classes}
-              title={disabledReason || notesTooltip || undefined}
+              title={
+                [disabledReason, notesTooltip, weatherTitle].filter(Boolean).join(' · ') || undefined
+              }
               onPointerDown={() => handlePointerDown(iso, selectable)}
               onPointerEnter={() => handlePointerEnter(iso, selectable)}
               onClick={() => {
@@ -535,13 +547,19 @@ export function CalendarGrid({
                 handleCellDoubleClick(iso);
               }}
               aria-label={
-                !selectable
+                (!selectable
                   ? `Día ${dayNumber} no seleccionable: ${disabledReason}`
-                  : `Día ${dayNumber}: ${availCount} disponibles, ${maybeCount} tal vez, ${unavailCount} no pueden`
+                  : `Día ${dayNumber}: ${availCount} disponibles, ${maybeCount} tal vez, ${unavailCount} no pueden`) +
+                (weatherTitle ? `. ${weatherTitle}` : '')
               }
             >
               <span className="day-top">
                 <span className="day-num">{dayNumber}</span>
+                {weatherWmo && (
+                  <span className="day-weather-emoji" aria-hidden="true">
+                    {weatherWmo.emoji}
+                  </span>
+                )}
                 {myVote && (
                   <span
                     className={`day-my-tag ${
@@ -564,15 +582,6 @@ export function CalendarGrid({
                   </span>
                 )}
               </span>
-
-              {weather && selectable && !hasNotes && (
-                <span
-                  className="day-weather"
-                  title={`${weather.label} (${weather.minTemp}°/${weather.maxTemp}°)${weatherPlace ? ` · ${weatherPlace}` : ''}`}
-                >
-                  <WeatherGlyph kind={weather.icon} size={11} /> {weather.maxTemp}°
-                </span>
-              )}
 
               {hasNotes && selectable && (
                 <span className="day-events-wrap">
@@ -631,9 +640,26 @@ export function CalendarGrid({
             Confirmado
           </span>
         </div>
-        <span>
-          {weatherPlace ? `Clima 14d · ${weatherPlace}` : votingLocked ? 'Votación cerrada' : 'Doble clic para nota'}
-        </span>
+        {weatherBundle ? (
+          <span className="calendar-weather-credit">
+            Clima · {weatherBundle.place.name} · {formatRangeLabel(weatherBundle.range)} ·
+            consultado {formatFetchedAt(weatherBundle.fetchedAtIso)}
+            {weatherLayer && (
+              <>
+                {' · '}
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={weatherLayer.actions.openPanel}
+                >
+                  cambiar ciudad
+                </button>
+              </>
+            )}
+          </span>
+        ) : (
+          <span>{votingLocked ? 'Votación cerrada' : 'Doble clic para nota'}</span>
+        )}
       </div>
     </section>
   );

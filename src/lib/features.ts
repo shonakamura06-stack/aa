@@ -42,7 +42,7 @@ export const IS_TURNSTILE_ENABLED = TURNSTILE_SITE_KEY.startsWith('0x');
  * demostrar cuándo y qué versión aceptó cada persona. Súbela cuando cambies
  * el texto legal de forma sustantiva (p. ej. '2027-03').
  */
-export const TERMS_VERSION = '2026-12';
+export const TERMS_VERSION = '2026-12.1';
 
 /**
  * "Continuar con Google".
