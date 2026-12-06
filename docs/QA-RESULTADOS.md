@@ -49,6 +49,11 @@ fallaron y no escribieron nada.
 - `supabase/migrations/014_guard_junte_requires_account.sql` + `tests/guestAccess.test.ts` (12).
 - `docs/ACCESO-INVITADO-Y-GOOGLE.md`: estado comprobado, riesgos y pendientes.
 
+> **Despliegue**: commit `4b8d2f0eb02f3d402b8a902bf33cd32496e4bd62`, deployment
+> `dpl_Fb62Yd355BDywY5c7NCU31qLtDK7` (`junte-agenda-r13`), READY/PROMOTED en 30 s, alias
+> `fechaya.vercel.app`. Smoke: `GET /?v=4b8d2f0` → 200. La migración 014 sí se aplicó a la base
+> (trigger verificado con consultas de solo lectura y con dos INSERT que fallaron sin dejar filas).
+
 **Sin hacer, a propósito**
 
 - No se activó «Anonymous sign-ins», ni Google, ni captcha, ni manual linking.
