@@ -10,14 +10,14 @@ export function getSiteOrigin(): string {
   if (configured) {
     return configured.replace(/\/+$/, '');
   }
-  return typeof window !== 'undefined' ? window.location.origin : 'https://junte-agenda.vercel.app';
+  return typeof window !== 'undefined' ? window.location.origin : 'https://fechaya.vercel.app';
 }
 
 export function getSiteHost(): string {
   try {
     return new URL(getSiteOrigin()).host;
   } catch {
-    return 'junte-agenda.vercel.app';
+    return 'fechaya.vercel.app';
   }
 }
 

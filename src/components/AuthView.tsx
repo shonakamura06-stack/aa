@@ -640,7 +640,7 @@ export function AuthView({
           <div className="journey-artifact" aria-hidden="true">
             <div className="artifact-link-bar">
               <IconLock size={14} />
-              <span className="artifact-url">junte-agenda.vercel.app/j/8f3a…c921</span>
+              <span className="artifact-url">fechaya.vercel.app/j/8f3a…c921</span>
               <span className="artifact-pill">Privado</span>
             </div>
             <div className="artifact-meta-row">
