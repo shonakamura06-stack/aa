@@ -142,12 +142,15 @@ ver es la pantalla. Esto cubre exactamente eso.
 > 3. **PASS:** el panel se cierra solo; junto al número de cada día pronosticado aparece un **emoji
 >    pequeño**; votos, contadores y chips de notas **siguen igual**; el pie muestra
 >    «Clima · Santa Cruz de la Sierra · 6 – 21 dic · consultado …».
-> 4. Abre un día → en «Detalle del día» aparecen resumen, los cuatro tramos **Madrugada / Mañana /
->    Tarde / Noche** con sus horas exactas («06:00–11:59»), la etiqueta **«Máxima probabilidad
->    horaria: X%»** (nunca «Lluvia: hasta X%»), «Agua acumulada» solo si el tramo está completo,
->    «Hora por hora» desplegable con las 24 h y la línea «Datos de Open-Meteo · licencia CC BY 4.0».
->    Comprueba que el campo de ciudad **arranca vacío** y que no hay ningún botón que copie el lugar
->    del junte.
+> 4. Abre un día → el detalle muestra primero votos («Pueden asistir», «Tal vez», «No pueden») y
+>    «Notas», y **al final** una línea compacta de clima con el botón **«Ver más detalles del clima»**
+>    plegado. Al abrirlo aparecen los cuatro tramos **Madrugada / Mañana / Tarde / Noche** con horas
+>    exactas («06:00–11:59»), **«Máxima probabilidad horaria: X%»**, «Agua acumulada» solo con el
+>    tramo completo, «Hora por hora» y la atribución CC BY. Revisa que al cambiar de día vuelva a
+>    estar cerrado.
+> 5. Con el clima visible, pulsa «Ocultar clima» y luego «Mostrar clima»: **no** debe volver a pedir
+>    el aviso ni la ciudad. Abre «Cambiar ciudad o permiso» → «Retirar permiso y borrar ciudad»: el
+>    aviso debe reaparecer y el campo quedar vacío. Recarga la página: también debe olvidarse.
 > 5. «Ocultar clima» → los emojis desaparecen y, si vuelves a abrir, se pide permiso otra vez.
 > **FALLA:** cualquier consulta antes de aceptar, que el emoji tape votos/notas, que la tarjeta del
 > clima se abra fuera de pantalla, cifras sin «sin dato», o que el clima cambie un voto por sí solo.

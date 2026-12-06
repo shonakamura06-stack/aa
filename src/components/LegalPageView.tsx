@@ -150,8 +150,12 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
                 servicio de pronóstico recibe <em>sus coordenadas</em>; <strong>las dos consultas
                 llevan tu dirección IP</strong>. Nunca se envían el nombre, el título, la dirección
                 completa, las notas, los votos ni el identificador del junte, y no se usa la
-                ubicación del dispositivo. Los datos viven solo en la memoria de la pestaña —al
-                cerrarla se olvidan— y «Ocultar clima» cancela la consulta y los borra.
+                ubicación del dispositivo. Tu permiso y la ciudad que eliges se guardan
+                <strong>solo en la memoria de esta pestaña</strong> mientras la usas: «Ocultar
+                clima» cancela las consultas y esconde la capa, pero no borra ese permiso ni la
+                ciudad; «Retirar permiso y borrar ciudad» cancela, limpia la caché y la ciudad y
+                vuelve a pedirte permiso. Al recargar o cerrar la pestaña se olvida todo: no se
+                guarda nada en el dispositivo.
               </li>
               <li>
                 <strong>Datos técnicos mínimos:</strong> dirección IP y cabeceras del navegador que
@@ -218,8 +222,10 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
             <p>
               Usamos almacenamiento local del navegador (<code>localStorage</code>) estrictamente
               para mantener tu sesión activa, tu preferencia de tema (claro/oscuro) y el estado de
-              la guía rápida. El clima <strong>no</strong> se guarda en el navegador: vive en la
-              memoria de la pestaña y se borra al ocultarlo o cerrarla. No utilizamos cookies de
+              la guía rápida. El clima <strong>no</strong> se guarda en el navegador ni en el
+              dispositivo: los datos, tu permiso y la ciudad elegida viven en la memoria de la
+              pestaña, «Ocultar clima» solo esconde la capa y «Retirar permiso y borrar ciudad» los
+              borra; al recargar o cerrar la pestaña se olvidan. No utilizamos cookies de
               publicidad ni rastreadores de marketing.
             </p>
           </section>
@@ -250,7 +256,8 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
               conservan mientras la cuenta exista; al eliminarla se borran de inmediato y de las
               copias de seguridad en un máximo de 30 días. Los mensajes de soporte se conservan 24
               meses y los registros técnicos de seguridad (dirección IP, límites de uso) 30 días; los
-              datos de clima solo viven en la memoria de la pestaña mientras está abierta. No
+              datos de clima, el permiso y la ciudad elegida solo viven en la memoria de la pestaña
+              mientras está abierta. No
               conservamos datos anonimizados más de lo necesario para esas finalidades.
             </p>
             <p style={{ marginTop: 8 }}>

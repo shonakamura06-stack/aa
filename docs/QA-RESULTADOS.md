@@ -9,6 +9,61 @@ Estados: `PASS` · `FAIL` · `PARCIAL` (se vio parte, falta evidencia) · `ABIER
 
 ---
 
+## Ronda 8 — el detalle del clima deja de tapar el día; el permiso dura la sesión
+
+Dos cambios pedidos por Sho después de ver la captura del detalle del día en escritorio.
+
+**1. El clima ya no tapa votos, quiénes pueden ni notas**
+
+- El bloque de clima se movió **al final** del detalle del día, tanto en el inspector de escritorio
+  como en la hoja móvil: primero fecha, badges, acciones, «Pueden asistir», «Tal vez», «No pueden» y
+  «Notas»; después el clima.
+- Queda **cerrado por defecto** con un control accesible **«Ver más detalles del clima»**
+  (`aria-expanded`, `aria-controls="clima-detalle-<fecha>"`, abrible con teclado, cambia a
+  «Ocultar detalles del clima»). Al cambiar de día vuelve a cerrado (`useEffect` sobre `date`).
+- Mientras está cerrado solo se ve una línea compacta —emoji + «Nublado · 30° / 20°»— y el botón;
+  los emojis del calendario siguen igual. Al abrirlo aparecen todas las secciones (tramos con horas
+  exactas, agua, viento, UV, hora por hora, notas de honestidad, consulta y atribución CC BY), sin
+  repetir el resumen que ya está en la línea compacta.
+- Al lado hay **«Cambiar ciudad o permiso»**, que abre el panel de clima.
+
+**2. Ocultar clima ya no obliga a repetir aviso ni ciudad**
+
+- Nuevo modelo: el **permiso y la ciudad elegida viven en la memoria de la pestaña**. `hide()`
+  apaga la capa y cancela lo que esté en vuelo, pero conserva permiso, ciudad y pronóstico; el
+  estado expone `hidden` para poder explicarlo.
+- `show()` reutiliza el pronóstico **si sigue fresco** (ventana de 30 min, `FORECAST_FRESH_MS`) sin
+  tocar la red; si está viejo, consulta de nuevo sin pedir permiso otra vez. Sin ciudad, abre el
+  buscador.
+- Mientras está oculto no corre nada: `refresh()` y `retry()` no hacen nada, no hay temporizadores y
+  cualquier respuesta en vuelo se descarta por token tras `abort()`.
+- El panel ahora ofrece **«Actualizar»**, **«Ocultar clima»**, **«Cambiar ciudad»** (campo vacío,
+  ciudad anterior intacta hasta elegir otra) y **«Retirar permiso y borrar ciudad»**: cancela,
+  limpia la caché (`client.clear()`), olvida ciudad y permiso y deja el aviso delante otra vez.
+- Cerrar el panel ya **no** equivale a rechazar: aceptar el aviso es un permiso explícito y solo se
+  retira con la acción dedicada. Sin consentimiento no hay geocodificación ni pronóstico.
+- La aceptación general de términos no cuenta: el aviso específico de Open-Meteo sigue siendo la
+  única puerta, y no hay geolocalización ni inferencia desde el lugar del junte.
+- Política y aviso actualizados: permiso y ciudad **solo en memoria**, «Ocultar» no revoca, «Retirar
+  permiso» sí, y al recargar o cerrar la pestaña se olvida todo (sin `localStorage`).
+
+**Comprobado**
+
+- `npx vitest run` → **24 archivos / 196 tests** (antes 179). Nuevo `tests/weatherSessionFlow.test.ts`
+  (11 casos: sin permiso no hay red, mostrar sin ciudad solo abre el buscador, ocultar/mostrar con
+  caché fresca sin red, caché vieja = una sola consulta, oculto sin peticiones ni al actualizar,
+  aborto durante carga, retiro de permiso con borrado y bloqueo posterior, cambio de ciudad sin
+  mezclar datos, sesión nueva en cero).
+- Markup: plegado cerrado (sin «Hora por hora», sin atribución, `aria-expanded="false"`, región
+  `hidden`), plegado abierto (`aria-expanded="true"`, todo el detalle y CC BY), orden botón→región,
+  reinicio al cambiar de día, y orden en el detalle del día (clima después de «Pueden asistir»,
+  «Tal vez» y «Notas» en los dos bloques).
+
+**No verificado**: el aspecto real de la fila compacta y del botón en móvil y escritorio, el foco
+visible del control al navegar con Tab y el comportamiento del panel al cambiar de ciudad en un
+navegador real. Sin navegador ni Network desde esta herramienta; P05, P18, P19, P20 y P21 siguen
+abiertos.
+
 ## Ronda 7 — correcciones del usuario tras su prueba en escritorio
 
 Prueba independiente del usuario: abrió «Mostrar clima», aceptó, buscó «Santa Cruz de la Sierra»,

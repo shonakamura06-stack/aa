@@ -1540,8 +1540,6 @@ export function JunteWorkspaceView({
                         )}
                       </div>
 
-                      <DayWeatherSection date={selectedDate} />
-
                       {isOwner && selectedSummary.selectable && junte.confirmed_date !== selectedDate && (
                         <button
                           type="button"
@@ -1667,6 +1665,9 @@ export function JunteWorkspaceView({
                             Todavía no hay votos para esta fecha.
                           </p>
                         )}
+
+                      {/* El clima va al final y cerrado: el detalle del día manda. */}
+                      <DayWeatherSection date={selectedDate} />
                     </>
                   )}
                 </div>
@@ -2016,8 +2017,6 @@ export function JunteWorkspaceView({
               {selectedSummary.meetsQuorum && <span className="badge badge-brand">★ Quórum</span>}
             </div>
 
-            <DayWeatherSection date={selectedDate} />
-
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {!effectiveVotingLocked && selectedSummary.selectable && (
                 <button
@@ -2157,6 +2156,9 @@ export function JunteWorkspaceView({
                   Todavía no hay votos ni notas para esta fecha.
                 </p>
               )}
+
+            {/* Igual que en escritorio: primero votos, notas y acciones; clima al final. */}
+            <DayWeatherSection date={selectedDate} />
           </div>
         </div>
       )}

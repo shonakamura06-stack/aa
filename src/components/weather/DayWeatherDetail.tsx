@@ -19,6 +19,8 @@ interface DayWeatherDetailProps {
   day: DayForecast | null;
   bundle: ForecastBundle | null;
   todayIso: string;
+  /** El bloque de clima ya muestra la línea compacta: no repetir el resumen. */
+  showSummary?: boolean;
 }
 
 /**
@@ -28,7 +30,13 @@ interface DayWeatherDetailProps {
  * valor se dice "sin dato" y nunca se completa con 0. No hay mosquitos,
  * alertas oficiales ni predicción de rayos.
  */
-export function DayWeatherDetail({ date, day, bundle, todayIso }: DayWeatherDetailProps) {
+export function DayWeatherDetail({
+  date,
+  day,
+  bundle,
+  todayIso,
+  showSummary = true,
+}: DayWeatherDetailProps) {
   if (!bundle) return null;
 
   const uncertainty = uncertaintyForDay(date, todayIso);
@@ -60,25 +68,27 @@ export function DayWeatherDetail({ date, day, bundle, todayIso }: DayWeatherDeta
         <span className="weather-detail-place">{bundle.place.label}</span>
       </div>
 
-      <p className="weather-detail-summary">
-        {wmo ? (
-          <>
-            <span aria-hidden="true" className="weather-emoji">
-              {wmo.emoji}
-            </span>{' '}
-            {wmo.label}
-          </>
-        ) : (
-          'Sin descripción del cielo en los datos'
-        )}
-        {(day.tMax !== null || day.tMin !== null) && (
-          <>
-            {' · '}
-            {day.tMax !== null ? `máx ${Math.round(day.tMax)}°` : 'máx sin dato'}
-            {day.tMin !== null ? ` / mín ${Math.round(day.tMin)}°` : ' / mín sin dato'}
-          </>
-        )}
-      </p>
+      {showSummary && (
+        <p className="weather-detail-summary">
+          {wmo ? (
+            <>
+              <span aria-hidden="true" className="weather-emoji">
+                {wmo.emoji}
+              </span>{' '}
+              {wmo.label}
+            </>
+          ) : (
+            'Sin descripción del cielo en los datos'
+          )}
+          {(day.tMax !== null || day.tMin !== null) && (
+            <>
+              {' · '}
+              {day.tMax !== null ? `máx ${Math.round(day.tMax)}°` : 'máx sin dato'}
+              {day.tMin !== null ? ` / mín ${Math.round(day.tMin)}°` : ' / mín sin dato'}
+            </>
+          )}
+        </p>
+      )}
 
       <ul className="weather-facts">
         <li>{maxHourlyProbabilityLabel(day.precipProbMax)}</li>

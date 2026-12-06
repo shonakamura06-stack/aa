@@ -3422,11 +3422,39 @@ body {
 }
 
 /* Detalle del día (escritorio y móvil) */
+.day-weather {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+/* Línea compacta: una sola fila mientras el detalle está cerrado. */
+.day-weather-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.day-weather-compact {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.day-weather-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 .day-weather-detail {
   display: grid;
   gap: 10px;
   padding-top: 8px;
-  border-top: 1px dashed var(--border-subtle);
 }
 
 .weather-detail-head {

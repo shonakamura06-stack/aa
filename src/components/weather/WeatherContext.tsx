@@ -5,16 +5,22 @@ import { WeatherSession, type WeatherSnapshot } from '../../lib/weather/session'
 import { chooseDistinctPlaces, type PlaceResult } from '../../lib/weather/geocoding';
 
 export interface WeatherActions {
+  /** "Mostrar clima" / "Ocultar clima". Ocultar no revoca el permiso. */
   toggle: () => void;
+  show: () => void;
+  hide: () => void;
   openPanel: () => void;
   closePanel: () => void;
   acceptConsent: () => void;
+  /** "Retirar permiso y borrar ciudad": cancela, limpia y vuelve a pedir permiso. */
+  revoke: () => void;
+  /** "Cambiar ciudad": abre el buscador sin borrar la ciudad actual. */
+  changeCity: () => void;
   setQuery: (query: string) => void;
   search: () => void;
   choosePlace: (place: PlaceResult) => void;
   retry: () => void;
   refresh: () => void;
-  disable: () => void;
 }
 
 export interface WeatherContextValue {
@@ -52,12 +58,16 @@ export function WeatherProvider({ children }: WeatherProviderProps) {
       results: chooseDistinctPlaces(snapshot.results),
       actions: {
         toggle: () => {
-          if (snapshot.enabled) session.disable();
-          else session.openPanel();
+          if (snapshot.enabled) session.hide();
+          else session.show();
         },
+        show: () => session.show(),
+        hide: () => session.hide(),
         openPanel: () => session.openPanel(),
         closePanel: () => session.closePanel(),
         acceptConsent: () => session.acceptConsent(),
+        revoke: () => session.revoke(),
+        changeCity: () => session.changeCity(),
         setQuery: (query: string) => session.setQuery(query),
         search: () => {
           void session.search();
@@ -71,7 +81,6 @@ export function WeatherProvider({ children }: WeatherProviderProps) {
         refresh: () => {
           void session.refresh();
         },
-        disable: () => session.disable(),
       },
     };
   }, [session, snapshot]);

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DayWeatherDetail } from '../src/components/weather/DayWeatherDetail';
+import { DayWeatherCollapsible } from '../src/components/weather/DayWeatherSection';
 import { WeatherAttribution } from '../src/components/weather/WeatherAttribution';
 import { normalizeForecast } from '../src/lib/weather/forecast';
 import { SANTA_CRUZ, buildForecastPayload } from './weatherFixtures';
@@ -179,7 +180,7 @@ describe('garantías del calendario', () => {
     expect(geocodeSource).not.toContain('cityHintFromJunteLocation');
     // El campo arranca vacío y lo dice.
     expect(panelSource).toContain('El campo');
-    expect(panelSource).toContain('empieza vacío a propósito');
+    expect(panelSource).toContain('arranca vacío a propósito');
     // El aviso deja claro que los dos servicios ven la IP.
     expect(panelSource).toContain('los dos reciben tu dirección IP');
   });
@@ -189,5 +190,109 @@ describe('garantías del calendario', () => {
     expect(gridSource).toContain('className="day-weather-emoji"');
     expect(gridSource).toContain('day-events-wrap');
     expect(gridSource).not.toContain('fetchForecastForLocation');
+  });
+});
+
+describe('detalle del clima plegado', () => {
+  const bundle = bundleFor();
+  const day = bundle.days.get('2026-12-06') ?? null;
+
+  function renderCollapsible(open: boolean) {
+    return renderToStaticMarkup(
+      <DayWeatherCollapsible
+        date="2026-12-06"
+        day={day}
+        bundle={bundle}
+        todayIso={TODAY}
+        open={open}
+        onToggle={() => {}}
+        onManage={() => {}}
+      />,
+    );
+  }
+
+  it('cerrado: solo una línea compacta y un botón con aria-expanded="false"', () => {
+    const html = renderCollapsible(false);
+    expect(html).toContain('Ver más detalles del clima');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('aria-controls="clima-detalle-2026-12-06"');
+    // La línea compacta no ocupa espacio de detalle.
+    expect(html).toContain('Nublado · 30° / 20°');
+    // Nada del detalle se dibuja mientras está cerrado.
+    expect(html).not.toContain('Hora por hora');
+    expect(html).not.toContain('Máxima probabilidad horaria');
+    expect(html).not.toContain('Datos de');
+    expect(html).not.toContain('CC BY 4.0');
+    // La región está oculta pero existe para `aria-controls`.
+    expect(html).toContain('id="clima-detalle-2026-12-06" hidden');
+  });
+
+  it('abierto: aria-expanded="true" y todo el detalle con su atribución', () => {
+    const html = renderCollapsible(true);
+    expect(html).toContain('Ocultar detalles del clima');
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).not.toContain(' id="clima-detalle-2026-12-06" hidden');
+    expect(html).toContain('Máxima probabilidad horaria: 40%');
+    expect(html).toContain('Madrugada');
+    expect(html).toContain('Hora por hora');
+    expect(html).toContain('https://open-meteo.com/en/licence');
+    expect(html).toContain('CC BY 4.0');
+    // El resumen no se repite: ya está en la línea compacta.
+    expect(html).not.toContain('weather-detail-summary');
+  });
+
+  it('el botón de detalles va antes de la región que controla', () => {
+    const html = renderCollapsible(true);
+    expect(html.indexOf('Ver más')).toBeLessThan(html.indexOf('Ocultar detalles del clima'));
+    expect(html.indexOf('Ocultar detalles del clima')).toBeLessThan(html.indexOf('id="clima-detalle'));
+  });
+
+  it('el estado de plegado se reinicia al cambiar de día', () => {
+    const sectionSource = readFileSync(
+      new URL('../src/components/weather/DayWeatherSection.tsx', import.meta.url),
+      'utf8',
+    );
+    expect(sectionSource).toContain('useEffect(() => {');
+    expect(sectionSource).toContain('setOpen(false);');
+    expect(sectionSource).toContain('}, [date]);');
+  });
+
+  it('en el detalle del día el clima queda después de votos, quiénes pueden y notas', () => {
+    const workspaceSource = readFileSync(
+      new URL('../src/components/JunteWorkspaceView.tsx', import.meta.url),
+      'utf8',
+    );
+    const marker = '<DayWeatherSection date={selectedDate} />';
+    const positions: number[] = [];
+    let index = workspaceSource.indexOf(marker);
+    while (index !== -1) {
+      positions.push(index);
+      index = workspaceSource.indexOf(marker, index + marker.length);
+    }
+    // Escritorio y hoja móvil.
+    expect(positions).toHaveLength(2);
+    for (const position of positions) {
+      const before = workspaceSource.slice(Math.max(0, position - 7000), position);
+      expect(before).toContain('Pueden asistir');
+      expect(before).toContain('Tal vez');
+      expect(before).toContain('Notas');
+    }
+  });
+
+  it('el panel ofrece cambiar de ciudad y retirar el permiso por separado', () => {
+    const panelSource = readFileSync(
+      new URL('../src/components/weather/WeatherPanel.tsx', import.meta.url),
+      'utf8',
+    );
+    expect(panelSource).toContain('Cambiar ciudad');
+    expect(panelSource).toContain('Retirar permiso y borrar ciudad');
+    expect(panelSource).toContain('actions.revoke');
+    expect(panelSource).toContain('actions.changeCity');
+    // Ocultar ya no revoca: usa hide, no revoke.
+    expect(panelSource).toContain('onClick={actions.hide}');
+    expect(panelSource).not.toContain('actions.disable');
+    // Y lo explica.
+    expect(panelSource).toContain('no retira el');
+    expect(panelSource).toContain('solo en la memoria de esta');
   });
 });

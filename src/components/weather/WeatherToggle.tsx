@@ -24,8 +24,10 @@ export function WeatherToggle() {
       onClick={actions.toggle}
       title={
         enabled
-          ? 'Apaga la capa de clima y borra los datos consultados en esta sesión'
-          : 'Muestra el pronóstico de Open-Meteo (primero se pide confirmación)'
+          ? 'Oculta la capa y cancela las consultas; el permiso y la ciudad siguen solo en la memoria de esta pestaña'
+          : snapshot.consent && snapshot.place && snapshot.hidden
+            ? `Vuelve a mostrar el clima de ${snapshot.place.name} sin repetir el aviso`
+            : 'Muestra el pronóstico de Open-Meteo (primero se pide confirmación)'
       }
     >
       <span aria-hidden="true" className="weather-toggle-glyph">

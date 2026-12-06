@@ -91,8 +91,8 @@ describe('sesión del clima', () => {
     expect(session.dayFor('2026-12-30')).toBeNull();
   });
 
-  it('cerrar sin encender equivale a rechazar: no queda permiso', async () => {
-    const { client, searchPlaces } = makeClient();
+  it('cerrar el panel sin elegir ciudad no consulta nada; el permiso se retira aparte', async () => {
+    const { client, searchPlaces, loadForecast } = makeClient();
     const session = new WeatherSession({ client });
     session.openPanel();
     session.acceptConsent();
@@ -101,12 +101,20 @@ describe('sesión del clima', () => {
 
     const snapshot = session.getSnapshot();
     expect(snapshot.panelOpen).toBe(false);
-    expect(snapshot.consent).toBe(false);
+    // Aceptar el aviso es un permiso explícito: cerrar el panel no lo revoca.
+    expect(snapshot.consent).toBe(true);
+    expect(snapshot.enabled).toBe(false);
+    expect(snapshot.place).toBeNull();
+    expect(searchPlaces).not.toHaveBeenCalled();
+    expect(loadForecast).not.toHaveBeenCalled();
+
+    session.revoke();
+    expect(session.getSnapshot().consent).toBe(false);
     await session.search();
     expect(searchPlaces).not.toHaveBeenCalled();
   });
 
-  it('ocultar clima revoca, borra y no deja respuestas tardías', async () => {
+  it('ocultar cancela lo pendiente, conserva permiso y ciudad, y descarta la respuesta tardía', async () => {
     const { client, loadForecast, clear } = makeClient();
     const pending = deferred<ForecastBundle>();
     loadForecast.mockReturnValueOnce(pending.promise);
@@ -114,12 +122,15 @@ describe('sesión del clima', () => {
 
     session.acceptConsent();
     const loading = session.choosePlace(SANTA_CRUZ);
-    session.disable();
+    session.hide();
 
-    expect(clear).toHaveBeenCalled();
+    // Ocultar no es revocar: la caché no se borra y la ciudad sigue en memoria.
+    expect(clear).not.toHaveBeenCalled();
     expect(session.getSnapshot().bundle).toBeNull();
     expect(session.getSnapshot().enabled).toBe(false);
-    expect(session.getSnapshot().consent).toBe(false);
+    expect(session.getSnapshot().hidden).toBe(true);
+    expect(session.getSnapshot().consent).toBe(true);
+    expect(session.getSnapshot().place?.name).toBe('Santa Cruz de la Sierra');
 
     pending.resolve(bundleFor(SANTA_CRUZ));
     await loading;

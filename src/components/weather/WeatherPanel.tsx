@@ -84,27 +84,63 @@ export function WeatherPanel() {
             </div>
           ) : (
             <>
-              {snapshot.enabled && snapshot.bundle && (
-                <div className="weather-manage" aria-label="Clima activo">
+              {snapshot.place && (
+                <div className="weather-manage" aria-label="Ciudad y permiso del clima">
                   <p className="weather-manage-place">
-                    <strong>{snapshot.bundle.place.label}</strong>
+                    <strong>{snapshot.place.label}</strong>
                   </p>
-                  <p className="field-hint">
-                    {formatRangeLabel(snapshot.bundle.range)} · horas en{' '}
-                    {snapshot.bundle.timezone}
-                  </p>
-                  <p className="field-hint">
-                    Consultado el {formatFetchedAt(snapshot.updatedAtIso ?? snapshot.bundle.fetchedAtIso)} (hora de tu
-                    dispositivo).
+                  {snapshot.bundle && (
+                    <>
+                      <p className="field-hint">
+                        {formatRangeLabel(snapshot.bundle.range)} · horas en {snapshot.bundle.timezone}
+                      </p>
+                      <p className="field-hint">
+                        Consultado el{' '}
+                        {formatFetchedAt(snapshot.updatedAtIso ?? snapshot.bundle.fetchedAtIso)} (hora
+                        de tu dispositivo).
+                      </p>
+                    </>
+                  )}
+                  <p className="weather-manage-status" role="status">
+                    {snapshot.enabled
+                      ? 'Clima visible en el calendario.'
+                      : 'Clima oculto: el permiso y esta ciudad siguen guardados en la memoria de esta pestaña.'}
                   </p>
                   <div className="weather-panel-actions">
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={actions.refresh}>
-                      Actualizar
+                    {snapshot.enabled ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={actions.refresh}
+                        >
+                          Actualizar
+                        </button>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={actions.hide}>
+                          Ocultar clima
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" className="btn btn-primary btn-sm" onClick={actions.show}>
+                        Mostrar clima
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={actions.changeCity}
+                    >
+                      Cambiar ciudad
                     </button>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={actions.disable}>
-                      Ocultar clima
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={actions.revoke}>
+                      Retirar permiso y borrar ciudad
                     </button>
                   </div>
+                  <p className="field-hint">
+                    «Ocultar clima» cancela las consultas y esconde la capa, pero no retira el
+                    permiso: puedes volver a mostrarla sin repetir el aviso. «Retirar permiso y
+                    borrar ciudad» cancela, borra la caché y la ciudad, y vuelve a pedirte permiso.
+                  </p>
                   <hr className="weather-sep" />
                   <p className="weather-panel-sub">Cambiar de ciudad</p>
                 </div>
@@ -135,8 +171,9 @@ export function WeatherPanel() {
                 />
                 <p id="clima-ciudad-hint" className="field-hint">
                   Escribe solo el nombre de la ciudad, sin dirección ni referencias. El campo
-                  empieza vacío a propósito: el lugar del junte no se usa ni se sugiere. Se envía
-                  únicamente lo que escribas al buscador de Open-Meteo.
+                  arranca vacío a propósito y solo se llena con la ciudad que elijas: el lugar del
+                  junte no se usa ni se sugiere. Se envía únicamente lo que escribas al buscador de
+                  Open-Meteo.
                 </p>
 
                 <button
@@ -193,7 +230,8 @@ export function WeatherPanel() {
                 <p>
                   No se envían el nombre, el título, la dirección completa ni las notas del junte:
                   solo la ciudad que escribes y luego sus coordenadas. Open-Meteo ve tu IP en cada
-                  consulta. Al cerrar esta pestaña se olvida todo.
+                  consulta. El permiso y la ciudad quedan <strong>solo en la memoria de esta
+                  pestaña</strong>: al recargar, cerrar la pestaña o retirar el permiso se olvidan.
                 </p>
                 <WeatherAttribution />
               </div>
@@ -233,8 +271,11 @@ function PrivacyStep({ onAccept, onCancel }: { onAccept: () => void; onCancel: (
         Tampoco se usa tu ubicación del dispositivo.
       </p>
       <p className="field-hint">
-        Nada se consulta hasta que aceptes. Puedes apagarlo cuando quieras con «Ocultar clima», y
-        entonces se cancela cualquier consulta y se borra lo descargado.
+        Nada se consulta hasta que aceptes. Si aceptas, el permiso y la ciudad que elijas quedan en
+        la memoria de esta pestaña: «Ocultar clima» cancela las consultas y esconde la capa, pero no
+        borra ese permiso. Para revocarlo del todo está «Retirar permiso y borrar ciudad», que
+        cancela, borra la caché y la ciudad, y vuelve a pedirte permiso. Al cerrar la pestaña se
+        olvida igual.
       </p>
       <div className="weather-panel-actions">
         <button type="button" className="btn btn-primary btn-sm" onClick={onAccept}>
