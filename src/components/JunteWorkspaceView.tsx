@@ -910,7 +910,7 @@ export function JunteWorkspaceView({
   const confirmModalSummary = confirmModalDate ? daySummaries.get(confirmModalDate) : null;
 
   return (
-    <WeatherProvider locationHint={junte.location_hint}>
+    <WeatherProvider>
     <main className={`page-shell ws-shell ${activeTab === 'calendar' ? 'is-calendar-tab' : ''}`}>
       <header className="ws-header ws-header-compact">
         <div className="ws-title-group">

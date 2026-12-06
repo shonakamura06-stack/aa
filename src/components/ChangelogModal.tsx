@@ -13,8 +13,10 @@ const RELEASES = [
     items: [
       'Botón «Mostrar clima» arriba a la derecha del calendario, apagado por defecto: no se consulta nada hasta que aceptas el aviso de privacidad.',
       'Solo se envía la ciudad que escribes (y luego sus coordenadas) a Open-Meteo; nunca el nombre, la dirección completa, las notas ni el ID del junte.',
-      'Un emoji pequeño junto al número del día, sin tapar votos ni notas del evento, y el detalle del día con mañana, tarde, noche y hora por hora.',
-      'Lluvia probable, temperatura, viento y UV cuando hay datos; si falta un dato se dice «sin dato», no se rellena con un cero.',
+      'Un emoji pequeño junto al número del día, sin tapar votos ni notas del evento, y el detalle del día con madrugada, mañana, tarde y noche más el hora por hora completo.',
+      'La lluvia se muestra como «máxima probabilidad horaria» del tramo (no del período) y el agua acumulada solo cuando el tramo tiene todas sus horas con dato.',
+      'Temperatura, viento y UV cuando hay datos; si falta un dato se dice «sin dato», no se rellena con un cero.',
+      'El campo de ciudad siempre empieza vacío: el lugar del junte no se copia ni se sugiere, y el aviso aclara que las dos consultas llevan tu IP.',
       'Pronóstico de hasta 16 días con la hora local del lugar, aviso de que la confianza baja con la distancia, hora de consulta y enlace a Open-Meteo (CC BY 4.0).',
     ],
   },

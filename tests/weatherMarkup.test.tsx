@@ -27,18 +27,31 @@ describe('detalle del clima (markup)', () => {
 
     expect(html).toContain('aria-label="Clima del día"');
     expect(html).toContain('Nublado');
+    // Los cuatro tramos cubren el día completo, con horas exactas.
+    expect(html).toContain('Madrugada');
+    expect(html).toContain('00:00–05:59');
     expect(html).toContain('Mañana');
+    expect(html).toContain('06:00–11:59');
     expect(html).toContain('Tarde');
     expect(html).toContain('Noche');
-    expect(html).toContain('Hora por hora (24 h)');
-    expect(html).toContain('hasta 40%');
+    expect(html).toContain('18:00–23:59');
+    // El detalle horario cubre el día entero.
+    expect(html).toContain('de 00:00 a 23:00');
+    // Probabilidad etiquetada como máxima horaria, no como probabilidad del período.
+    expect(html).toContain('Máxima probabilidad horaria: 40%');
+    expect(html).not.toContain('Lluvia: hasta');
+    expect(html).not.toContain('hasta 40%');
+    // Agua acumulada solo con tramo completo.
+    expect(html).toContain('Agua acumulada: 2.4 mm');
     expect(html).toContain('America/La_Paz');
     expect(html).toContain('https://open-meteo.com/en/licence');
     expect(html).toContain('CC BY 4.0');
     expect(html).toContain('hora de tu dispositivo');
     // Boilerplate de honestidad
-    expect(html).toContain('no cuánta agua va a caer');
+    expect(html).toContain('no es la probabilidad de que llueva durante todo el período');
+    expect(html).toContain('ni dice cuánta agua va a caer');
     expect(html).toContain('no una garantía');
+    expect(html).not.toMatch(/estable/i);
     // Nada de cosas que no tenemos
     expect(html.toLowerCase()).not.toContain('mosquito');
     expect(html.toLowerCase()).not.toContain('alerta oficial');
@@ -59,6 +72,9 @@ describe('detalle del clima (markup)', () => {
     expect(html).toContain('Sin descripción del cielo en los datos');
     expect(html).not.toContain('Despejado');
     expect(html).not.toContain('máx 0°');
+    // La probabilidad del día falta: no se escribe 0%.
+    expect(html).toContain('Máxima probabilidad horaria: sin dato');
+    expect(html).toContain('UV máximo: sin dato');
   });
 
   it('fuera de la ventana de 16 días lo dice sin inventar clima', () => {
@@ -82,6 +98,23 @@ describe('detalle del clima (markup)', () => {
       <DayWeatherDetail date="2026-11-20" day={null} bundle={bundle} todayIso={TODAY} />,
     );
     expect(html).toContain('Esta fecha ya pasó');
+  });
+
+  it('con cobertura parcial avisa y no presenta un total falso', () => {
+    const bundle = bundleFor();
+    const day = bundle.days.get('2026-12-06')!;
+    const partial = {
+      ...day,
+      hourly: day.hourly.map((point) =>
+        point.hour === 13 || point.hour === 14 ? { ...point, precipMm: null } : point,
+      ),
+    };
+    const html = renderToStaticMarkup(
+      <DayWeatherDetail date="2026-12-06" day={partial} bundle={bundle} todayIso={TODAY} />,
+    );
+    expect(html).toContain('Agua: sin total (solo 4 de 6 h con dato)');
+    // El acumulado falso de la tarde no aparece; los tramos completos siguen mostrando el suyo.
+    expect(html).not.toContain('Agua acumulada: 2.4 mm');
   });
 
   it('la atribución enlaza a Open-Meteo y a la licencia CC BY', () => {
@@ -123,6 +156,32 @@ describe('garantías del calendario', () => {
     expect(toggleSource).toContain("'Mostrar clima'");
     expect(toggleSource).toContain('aria-pressed={enabled}');
     expect(toggleSource).toContain('aria-expanded={snapshot.panelOpen}');
+  });
+
+  it('nada del lugar del junte se precarga ni se sugiere', () => {
+    const contextSource = readFileSync(
+      new URL('../src/components/weather/WeatherContext.tsx', import.meta.url),
+      'utf8',
+    );
+    const panelSource = readFileSync(
+      new URL('../src/components/weather/WeatherPanel.tsx', import.meta.url),
+      'utf8',
+    );
+    const geocodeSource = readFileSync(
+      new URL('../src/lib/weather/geocoding.ts', import.meta.url),
+      'utf8',
+    );
+    for (const source of [contextSource, panelSource]) {
+      expect(source).not.toContain('location_hint');
+      expect(source).not.toContain('locationHint');
+    }
+    expect(panelSource).not.toContain('Usar «');
+    expect(geocodeSource).not.toContain('cityHintFromJunteLocation');
+    // El campo arranca vacío y lo dice.
+    expect(panelSource).toContain('El campo');
+    expect(panelSource).toContain('empieza vacío a propósito');
+    // El aviso deja claro que los dos servicios ven la IP.
+    expect(panelSource).toContain('los dos reciben tu dirección IP');
   });
 
   it('la capa de clima no se dibuja dentro de la cuadrícula de votos', () => {

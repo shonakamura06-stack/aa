@@ -3475,7 +3475,8 @@ body {
 
 .weather-segments {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Cuatro tramos: 4 columnas en escritorio ancho, 2 en tablet y 1 en móvil. */
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
   gap: 8px;
 }
 

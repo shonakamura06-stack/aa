@@ -297,8 +297,9 @@ export interface UncertaintyInfo {
 }
 
 /**
- * La confianza baja con la distancia. Nunca se promete precisión: para 10 días
- * vista el pronóstico es una tendencia, y así se dice.
+ * La confianza baja con la distancia. Nunca se promete precisión ni se dice
+ * que un día «es estable»: para 10 días vista el pronóstico es una tendencia, y
+ * así se escribe.
  */
 export function uncertaintyForDay(iso: string, todayIso: string): UncertaintyInfo {
   const daysAhead = daysBetweenISO(todayIso, iso);
@@ -316,21 +317,21 @@ export function uncertaintyForDay(iso: string, todayIso: string): UncertaintyInf
     return {
       level: 'high',
       daysAhead,
-      text: 'A pocos días, el pronóstico suele ser estable… y aun así puede cambiar.',
+      text: 'A pocos días el pronóstico suele acertar más, pero puede cambiar igual.',
     };
   }
   if (daysAhead <= 7) {
     return {
       level: 'medium',
       daysAhead,
-      text: 'A esta distancia el pronóstico puede cambiar. Revísalo antes del junte.',
+      text: 'A esta distancia el pronóstico puede cambiar bastante. Revísalo antes del junte.',
     };
   }
   if (daysAhead <= FORECAST_DAYS - 1) {
     return {
       level: 'low',
       daysAhead,
-      text: 'Muy lejos: tómalo como tendencia, no como pronóstico firme.',
+      text: 'Muy lejos: sirve como tendencia, no como pronóstico firme ni como certeza.',
     };
   }
   return {

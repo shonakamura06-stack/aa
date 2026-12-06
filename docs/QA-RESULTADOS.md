@@ -9,6 +9,50 @@ Estados: `PASS` · `FAIL` · `PARCIAL` (se vio parte, falta evidencia) · `ABIER
 
 ---
 
+## Ronda 7 — correcciones del usuario tras su prueba en escritorio
+
+Prueba independiente del usuario: abrió «Mostrar clima», aceptó, buscó «Santa Cruz de la Sierra»,
+eligió Bolivia y vio emojis y detalle reales sin tocar votos. Cuatro correcciones antes de cerrar.
+
+**1. La cifra de lluvia se podía leer mal**
+
+- Antes: «Lluvia: hasta 5%», que suena a probabilidad de lluvia de todo el tramo.
+- Ahora: **«Máxima probabilidad horaria: 5%»** en tramos y en el resumen del día, con nota fija:
+  es la probabilidad más alta de **una sola hora**, no la probabilidad del período ni cuánta agua
+  caerá.
+- **Agua (mm)**: solo se muestra como «Agua acumulada» cuando el tramo tiene **todas** sus horas con
+  dato. Si falta alguna: «Agua: sin total (solo 4 de 6 h con dato)» y no se inventa acumulado.
+- **00–05**: los tramos ahora cubren el día completo con un cuarto tramo **Madrugada** (00–05), y
+  cada tramo declara sus horas exactas («00:00–05:59», «06:00–11:59», «12:00–17:59»,
+  «18:00–23:59»), sin el «24:00» anterior. El detalle hora a hora sigue mostrando las 24 h y el
+  resumen dice el rango real («de 00:00 a 23:00»).
+
+**2. Fuera toda precarga del lugar del junte (privacidad)**
+
+- Se eliminó la heurística `cityHintFromJunteLocation` y el botón «Usar «…» del junte»: no había
+  forma de garantizar que un texto libre no fuera una dirección o un nombre privado.
+- El campo de ciudad **siempre arranca vacío**, lo escribe la persona, y el texto explica que el
+  lugar del junte no se usa ni se sugiere y que se escriba solo la ciudad, sin dirección.
+- `WeatherProvider` ya no recibe `locationHint`; el aviso y la política dicen que **las dos
+  consultas de Open-Meteo (geocodificador y pronóstico) llevan la IP**.
+
+**3. Sin lenguaje de certeza**
+
+- «A pocos días, el pronóstico suele ser estable…» → «A pocos días el pronóstico suele acertar más,
+  pero puede cambiar igual». La franja lejana dice «sirve como tendencia, no como pronóstico firme
+  ni como certeza». Un test prohíbe la palabra «estable» en el detalle renderizado.
+
+**Comprobado**
+
+- `npx vitest run` → **23 archivos / 179 tests** (segments 12, markup 11, geocoding 6, integración 2).
+- Tests nuevos: tramo completo vs. parcial para mm, madrugada y horas exactas, etiqueta «máxima
+  probabilidad horaria», guardas de privacidad (el contexto no acepta `locationHint`, el panel no
+  tiene sugerencias, el campo dice que empieza vacío).
+- `npm run build` ✓ y despliegue verificado.
+
+**No verificado**: el aspecto visual de las cuatro tarjetas de tramo en móvil (2×2) y en escritorio
+(4 columnas); sigue sin acceso a navegador ni a Network desde esta herramienta.
+
 ## Ronda 6 — clima opcional en el calendario (16 días, con consentimiento)
 
 Pedido: capa de clima apagada por defecto, con botón «Mostrar clima / Ocultar clima» arriba a la

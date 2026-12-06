@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildGeocodeUrl,
-  cityHintFromJunteLocation,
   normalizeGeocodeResults,
   sanitizeCityQuery,
 } from '../src/lib/weather/geocoding';
@@ -35,39 +34,6 @@ describe('sanitizeCityQuery', () => {
 
   it('limpia saltos de línea y tabulaciones', () => {
     expect(sanitizeCityQuery('Santa\nCruz\tde la Sierra')).toBe('Santa Cruz de la Sierra');
-  });
-});
-
-describe('cityHintFromJunteLocation', () => {
-  it('ofrece sugerencia cuando el lugar es solo una ciudad', () => {
-    expect(cityHintFromJunteLocation('Santa Cruz de la Sierra')).toEqual({
-      city: 'Santa Cruz de la Sierra',
-      reason: 'clean',
-    });
-  });
-
-  it('toma el último tramo limpio de un texto compuesto', () => {
-    expect(cityHintFromJunteLocation('Casa de Ana, Cochabamba')).toEqual({
-      city: 'Cochabamba',
-      reason: 'clean',
-    });
-  });
-
-  it('no ofrece nada si hay dirección, números o texto libre', () => {
-    expect(cityHintFromJunteLocation('Av. Moscú 123, Santa Cruz')).toEqual({
-      city: null,
-      reason: 'address-or-free-text',
-    });
-    expect(cityHintFromJunteLocation('frente a la plaza principal')).toEqual({
-      city: null,
-      reason: 'address-or-free-text',
-    });
-  });
-
-  it('distingue el junte sin lugar', () => {
-    expect(cityHintFromJunteLocation('').reason).toBe('empty');
-    expect(cityHintFromJunteLocation(null).reason).toBe('empty');
-    expect(cityHintFromJunteLocation(undefined).city).toBeNull();
   });
 });
 

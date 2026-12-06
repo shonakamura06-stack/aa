@@ -144,13 +144,14 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
               </li>
               <li>
                 <strong>Clima (opcional, apagado por defecto):</strong> nada se consulta hasta que
-                pulses «Mostrar clima» y aceptes el aviso. Entonces el buscador de ciudades de
-                Open-Meteo recibe <em>el nombre de la ciudad que escribes</em> y el servicio de
-                pronóstico recibe <em>sus coordenadas y tu dirección IP</em>. Nunca se envían el
-                nombre, el título, la dirección completa, las notas, los votos ni el identificador
-                del junte, y no se usa la ubicación del dispositivo. Los datos viven solo en la
-                memoria de la pestaña —al cerrarla se olvidan— y «Ocultar clima» cancela la consulta
-                y los borra.
+                pulses «Mostrar clima» y aceptes el aviso. El campo de ciudad <em>siempre empieza
+                vacío</em>: el lugar del junte no se usa, ni se copia, ni se sugiere. Cuando
+                escribes una ciudad, el buscador de Open-Meteo recibe <em>ese nombre</em> y el
+                servicio de pronóstico recibe <em>sus coordenadas</em>; <strong>las dos consultas
+                llevan tu dirección IP</strong>. Nunca se envían el nombre, el título, la dirección
+                completa, las notas, los votos ni el identificador del junte, y no se usa la
+                ubicación del dispositivo. Los datos viven solo en la memoria de la pestaña —al
+                cerrarla se olvidan— y «Ocultar clima» cancela la consulta y los borra.
               </li>
               <li>
                 <strong>Datos técnicos mínimos:</strong> dirección IP y cabeceras del navegador que

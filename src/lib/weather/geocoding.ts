@@ -4,6 +4,9 @@
  * Límites que este archivo hace cumplir:
  *  - Nunca se manda el lugar del junte tal cual. El texto libre o una dirección
  *    se rechazan aquí, antes de construir la URL.
+ *  - **Nada se precarga desde el junte.** La heurística de "esto parece una
+ *    ciudad" no garantiza que no se filtre una dirección o un nombre privado,
+ *    así que el campo arranca siempre vacío y la persona escribe la ciudad.
  *  - Solo viaja el nombre de una ciudad escrito (y confirmado) por la persona.
  *  - Los resultados se deduplican por coordenadas y se presentan con
  *    provincia/país, porque hay ciudades homónimas (Santa Cruz de la Sierra
@@ -75,40 +78,6 @@ export function sanitizeCityQuery(raw: string): string | null {
   if (lowered.some((w) => ADDRESS_MARKERS.includes(w))) return null;
   if (lowered.some((w) => ADDRESS_MARKERS.includes(`${w}.`))) return null;
   return collapsed;
-}
-
-export interface CityHint {
-  /** Ciudad limpia que se puede ofrecer como sugerencia (nunca se envía sola). */
-  city: string | null;
-  /** Motivo en español cuando el lugar del junte no sirve como ciudad. */
-  reason: 'empty' | 'address-or-free-text' | 'clean';
-}
-
-const STREET_NUMBER = /\d/;
-
-/**
- * Decide si el "lugar" del junte se puede ofrecer como sugerencia de ciudad.
- *
- * Nunca se usa automáticamente: solo rellena una sugerencia que la persona
- * tiene que aceptar. Si hay números, direcciones o frases, no se ofrece nada.
- */
-export function cityHintFromJunteLocation(locationHint: string | null | undefined): CityHint {
-  const raw = (locationHint ?? '').trim();
-  if (!raw) return { city: null, reason: 'empty' };
-  if (STREET_NUMBER.test(raw) || /https?:|@|#|\//i.test(raw)) {
-    return { city: null, reason: 'address-or-free-text' };
-  }
-  // "Casa de Ana, Santa Cruz" → nos quedamos con el último tramo, si es limpio.
-  const parts = raw
-    .split(/[,;|]/)
-    .map((p) => p.trim())
-    .filter(Boolean);
-  const candidates = [parts[parts.length - 1] ?? raw, ...parts];
-  for (const candidate of candidates) {
-    const clean = sanitizeCityQuery(candidate);
-    if (clean) return { city: clean, reason: 'clean' };
-  }
-  return { city: null, reason: 'address-or-free-text' };
 }
 
 export function buildGeocodeUrl(query: string): string {

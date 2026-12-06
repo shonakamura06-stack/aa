@@ -29,7 +29,7 @@ export function WeatherPanel() {
 
   if (!weather || !snapshot) return null;
 
-  const { actions, hint, results } = weather;
+  const { actions, results } = weather;
   const busy = snapshot.phase === 'geocoding';
   const loading = snapshot.phase === 'loading';
   const error = snapshot.error;
@@ -134,30 +134,10 @@ export function WeatherPanel() {
                   aria-describedby="clima-ciudad-hint"
                 />
                 <p id="clima-ciudad-hint" className="field-hint">
-                  Escribe solo el nombre de la ciudad, sin direcciones. Se envía únicamente ese
-                  nombre al buscador de Open-Meteo.
+                  Escribe solo el nombre de la ciudad, sin dirección ni referencias. El campo
+                  empieza vacío a propósito: el lugar del junte no se usa ni se sugiere. Se envía
+                  únicamente lo que escribas al buscador de Open-Meteo.
                 </p>
-
-                {hint.city && snapshot.query.trim() !== hint.city && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm weather-suggestion"
-                    onClick={() => actions.setQuery(hint.city ?? '')}
-                  >
-                    Usar «{hint.city}» del junte
-                  </button>
-                )}
-                {hint.reason === 'address-or-free-text' && (
-                  <p className="weather-inline-note">
-                    El lugar escrito en el junte parece una dirección o texto libre, así que no se
-                    usa. Escribe la ciudad por separado.
-                  </p>
-                )}
-                {hint.reason === 'empty' && (
-                  <p className="weather-inline-note">
-                    El junte no tiene un lugar escrito. Escribe la ciudad para ver el pronóstico.
-                  </p>
-                )}
 
                 <button
                   type="submit"
@@ -212,8 +192,8 @@ export function WeatherPanel() {
               <div className="weather-privacy-recap">
                 <p>
                   No se envían el nombre, el título, la dirección completa ni las notas del junte:
-                  solo la ciudad que escribes y luego sus coordenadas. Al cerrar esta pestaña se
-                  olvida todo.
+                  solo la ciudad que escribes y luego sus coordenadas. Open-Meteo ve tu IP en cada
+                  consulta. Al cerrar esta pestaña se olvida todo.
                 </p>
                 <WeatherAttribution />
               </div>
@@ -235,11 +215,12 @@ function PrivacyStep({ onAccept, onCancel }: { onAccept: () => void; onCancel: (
     <div className="weather-privacy">
       <p>
         Para ver el clima, Fechaya consulta dos servicios externos de{' '}
-        <strong>Open-Meteo</strong>:
+        <strong>Open-Meteo</strong>, y <strong>los dos reciben tu dirección IP</strong>:
       </p>
       <ul>
         <li>
-          el <strong>buscador de ciudades</strong> recibe el nombre de la ciudad que escribas;
+          el <strong>buscador de ciudades</strong> recibe el nombre de la ciudad que escribas y tu
+          dirección IP;
         </li>
         <li>
           el <strong>servicio de pronóstico</strong> recibe las coordenadas de esa ciudad y tu
@@ -248,7 +229,8 @@ function PrivacyStep({ onAccept, onCancel }: { onAccept: () => void; onCancel: (
       </ul>
       <p>
         <strong>No</strong> se envían el nombre del junte, su título, la dirección completa, las
-        notas, los votos ni su identificador. Tampoco se usa tu ubicación del dispositivo.
+        notas, los votos ni su identificador: el campo de ciudad arranca vacío y lo escribes tú.
+        Tampoco se usa tu ubicación del dispositivo.
       </p>
       <p className="field-hint">
         Nada se consulta hasta que aceptes. Puedes apagarlo cuando quieras con «Ocultar clima», y

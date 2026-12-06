@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, useSyncExterna
 import type { ReactNode } from 'react';
 import { createWeatherClient } from '../../lib/weather/client';
 import { WeatherSession, type WeatherSnapshot } from '../../lib/weather/session';
-import { chooseDistinctPlaces, cityHintFromJunteLocation, type CityHint, type PlaceResult } from '../../lib/weather/geocoding';
+import { chooseDistinctPlaces, type PlaceResult } from '../../lib/weather/geocoding';
 
 export interface WeatherActions {
   toggle: () => void;
@@ -20,24 +20,23 @@ export interface WeatherActions {
 export interface WeatherContextValue {
   snapshot: WeatherSnapshot;
   actions: WeatherActions;
-  /** Sugerencia de ciudad sacada del lugar del junte (nunca se envía sola). */
-  hint: CityHint;
   results: PlaceResult[];
 }
 
 const WeatherContext = createContext<WeatherContextValue | null>(null);
 
 interface WeatherProviderProps {
-  /** Texto del lugar escrito en el junte. Solo se usa localmente. */
-  locationHint: string | null | undefined;
   children: ReactNode;
 }
 
 /**
  * Envuelve el calendario y el detalle del día para compartir un único estado
  * de clima (una sola sesión, una sola caché).
+ *
+ * No recibe el lugar del junte a propósito: ni el nombre ni la dirección del
+ * evento se usan para prellenar nada. La ciudad la escribe la persona.
  */
-export function WeatherProvider({ locationHint, children }: WeatherProviderProps) {
+export function WeatherProvider({ children }: WeatherProviderProps) {
   const [session] = useState(() => new WeatherSession({ client: createWeatherClient() }));
   const snapshot = useSyncExternalStore(
     session.subscribe,
@@ -50,7 +49,6 @@ export function WeatherProvider({ locationHint, children }: WeatherProviderProps
   const value = useMemo<WeatherContextValue>(() => {
     return {
       snapshot,
-      hint: cityHintFromJunteLocation(locationHint),
       results: chooseDistinctPlaces(snapshot.results),
       actions: {
         toggle: () => {
@@ -76,16 +74,15 @@ export function WeatherProvider({ locationHint, children }: WeatherProviderProps
         disable: () => session.disable(),
       },
     };
-  }, [session, snapshot, locationHint]);
+  }, [session, snapshot]);
 
   return <WeatherContext.Provider value={value}>{children}</WeatherContext.Provider>;
 }
 
+/**
+ * Devuelve `null` fuera del proveedor, así los componentes que la usan no
+ * rompen si algún día se montan sueltos (tests, otra pantalla).
+ */
 export function useWeather(): WeatherContextValue | null {
-  return useContext(WeatherContext);
-}
-
-/** Variante que no rompe si el componente se usa fuera del proveedor. */
-export function useWeatherOptional(): WeatherContextValue | null {
   return useContext(WeatherContext);
 }

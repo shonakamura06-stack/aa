@@ -10,7 +10,7 @@ import { WeatherProvider } from '../src/components/weather/WeatherContext';
  */
 function renderCalendar() {
   return renderToStaticMarkup(
-    <WeatherProvider locationHint="Santa Cruz de la Sierra">
+    <WeatherProvider>
       <CalendarGrid
         year={2026}
         month={11}

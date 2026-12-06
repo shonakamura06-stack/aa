@@ -3,9 +3,11 @@ import { formatFetchedAt, formatHourLabel, formatRangeLabel, uncertaintyForDay }
 import { describeWmo } from '../../lib/weather/wmo';
 import {
   PROBABILITY_NOTE,
+  RAIN_TOTAL_NOTE,
   SAFETY_NOTE,
-  millimetresLabel,
-  probabilityLabel,
+  accumulatedRainLabel,
+  formatHourRange,
+  maxHourlyProbabilityLabel,
   summarizeSegments,
   uvLabel,
   windLabel,
@@ -79,9 +81,11 @@ export function DayWeatherDetail({ date, day, bundle, todayIso }: DayWeatherDeta
       </p>
 
       <ul className="weather-facts">
-        <li>Lluvia: {probabilityLabel(day.precipProbMax)}</li>
-        <li>Viento: {windLabel(day.windMaxKmh)}</li>
-        <li>{uvLabel(day.uvMax)} máximo del día</li>
+        <li>{maxHourlyProbabilityLabel(day.precipProbMax)}</li>
+        <li>Viento máximo: {windLabel(day.windMaxKmh)}</li>
+        <li>
+          {day.uvMax !== null ? `${uvLabel(day.uvMax)} máximo del día` : 'UV máximo: sin dato'}
+        </li>
       </ul>
 
       <div className="weather-segments">
@@ -97,7 +101,7 @@ export function DayWeatherDetail({ date, day, bundle, todayIso }: DayWeatherDeta
                 )}{' '}
                 {segment.label}
                 <span className="weather-segment-hours">
-                  {formatHourLabel(segment.fromHour)}–{formatHourLabel(segment.toHour + 1)}
+                  {formatHourRange(segment.fromHour, segment.toHour)}
                 </span>
               </p>
               {segment.hoursWithData === 0 ? (
@@ -108,9 +112,17 @@ export function DayWeatherDetail({ date, day, bundle, todayIso }: DayWeatherDeta
                     {segment.tMax !== null ? `${Math.round(segment.tMax)}°` : 'sin dato'}
                     {segment.tMin !== null ? ` / ${Math.round(segment.tMin)}°` : ''}
                   </li>
-                  <li>Lluvia: {probabilityLabel(segment.precipProb)}</li>
-                  {segment.precipMm !== null && <li>Agua: {millimetresLabel(segment.precipMm)}</li>}
-                  <li>Viento: {windLabel(segment.windMaxKmh)}</li>
+                  <li>{maxHourlyProbabilityLabel(segment.precipProbMax)}</li>
+                  {(segment.precipHoursWithData > 0 || segment.precipMm !== null) && (
+                    <li>
+                      {accumulatedRainLabel(
+                        segment.precipMm,
+                        segment.precipHoursWithData,
+                        segment.expectedHours,
+                      )}
+                    </li>
+                  )}
+                  <li>Viento máximo: {windLabel(segment.windMaxKmh)}</li>
                   {segment.uvMax !== null && <li>{uvLabel(segment.uvMax)}</li>}
                 </ul>
               )}
@@ -120,7 +132,15 @@ export function DayWeatherDetail({ date, day, bundle, todayIso }: DayWeatherDeta
       </div>
 
       <details className="weather-hourly">
-        <summary>Hora por hora ({day.hourly.length} h)</summary>
+        <summary>
+          Hora por hora ({day.hourly.length} h
+          {day.hourly.length > 0
+            ? `, de ${formatHourLabel(day.hourly[0].hour)} a ${formatHourLabel(
+                day.hourly[day.hourly.length - 1].hour,
+              )}`
+            : ''}
+          )
+        </summary>
         {day.hourly.length === 0 ? (
           <p className="field-hint">No llegaron datos horarios para este día.</p>
         ) : (
@@ -134,7 +154,7 @@ export function DayWeatherDetail({ date, day, bundle, todayIso }: DayWeatherDeta
                   <th scope="col">Hora</th>
                   <th scope="col">Cielo</th>
                   <th scope="col">Temp.</th>
-                  <th scope="col">Lluvia</th>
+                  <th scope="col">Prob. lluvia</th>
                   <th scope="col">Viento</th>
                   <th scope="col">UV</th>
                 </tr>
@@ -173,6 +193,7 @@ export function DayWeatherDetail({ date, day, bundle, todayIso }: DayWeatherDeta
       </details>
 
       <p className="weather-note">{PROBABILITY_NOTE}</p>
+      <p className="weather-note">{RAIN_TOTAL_NOTE}</p>
       <p className="weather-note">{uncertainty.text}</p>
       <p className="weather-note">{SAFETY_NOTE}</p>
 
