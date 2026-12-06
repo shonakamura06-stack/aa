@@ -1,0 +1,64 @@
+name: URL smoke (status + headers)
+
+# Verificación manual en vivo del deploy: imprime el código HTTP real de cada
+# ruta (incluida una inexistente, que debe devolver 404) y las cabeceras.
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: URL base a comprobar
+        required: false
+        default: https://junte-agenda.vercel.app
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Códigos HTTP por ruta
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url }}
+        run: |
+          set -u
+          base="${BASE_URL:-https://junte-agenda.vercel.app}"
+          paths=(
+            / /sobre /privacidad /terminos /soporte
+            /j/aaaaaaaaaaaaaaaaaaaaaaaa
+            /junte/00000000-0000-4000-8000-000000000000
+            /j/123
+            /robots.txt /sitemap.xml /.well-known/security.txt /og.png
+            /manifest.webmanifest /favicon.svg
+            /esto-no-existe-xyz /ruta/muy/profunda/que-no-existe
+          )
+          printf '%-46s %-6s %s\n' "PATH" "STATUS" "CONTENT-TYPE"
+          for p in "${paths[@]}"; do
+            read -r code ctype < <(curl -sS -o /dev/null -w "%{http_code} %{content_type}" --max-time 30 "$base$p")
+            printf '%-46s %-6s %s\n' "$p" "$code" "${ctype%%;*}"
+          done
+
+      - name: Cuerpo del 404 (marcadores)
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url }}
+        run: |
+          set -u
+          base="${BASE_URL:-https://junte-agenda.vercel.app}"
+          echo "--- título y robots del 404:"
+          curl -sS --max-time 30 "$base/esto-no-existe-xyz" | grep -o '<title>[^<]*</title>\|name="robots" content="[^"]*"' | head -5
+
+      - name: Cabeceras de seguridad
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url }}
+        run: |
+          set -u
+          base="${BASE_URL:-https://junte-agenda.vercel.app}"
+          curl -sSI --max-time 30 "$base/" | tr -d '\r' | sed -n '1,16p'
+
+      - name: Título de la portada y contenido de security.txt
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url }}
+        run: |
+          set -u
+          base="${BASE_URL:-https://junte-agenda.vercel.app}"
+          echo "--- <title> de la portada:"
+          curl -sS --max-time 30 "$base/" | grep -o '<title>[^<]*</title>' | head -1
+          echo "--- security.txt:"
+          curl -sS --max-time 30 "$base/.well-known/security.txt"
