@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { shouldLoadAuthClient } from './lib/sessionPresence';
 import { friendlyErrorMessage, isValidInviteCode } from './lib/security';
@@ -515,6 +515,28 @@ export function App() {
     setCreateOpen(true);
   }, [profile?.is_guest]);
 
+  const authUnsubRef = useRef<(() => void) | null>(null);
+
+  /**
+   * Deja escuchando los cambios de sesión. Se llama al arrancar (si había
+   * sesión guardada) y otra vez después de cualquier inicio de sesión: sin
+   * esto, entrar con correo/Google no actualizaba la interfaz hasta recargar.
+   */
+  const ensureAuthSubscription = useCallback(async () => {
+    if (authUnsubRef.current) return;
+    const { subscribeAuthChanges } = await import('./lib/authSubscription');
+    authUnsubRef.current = subscribeAuthChanges((event, nextSession) => {
+      setSession(nextSession);
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryOpen(true);
+      }
+      if (!nextSession) {
+        setProfile(null);
+        setJuntes([]);
+      }
+    });
+  }, []);
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
@@ -557,7 +579,6 @@ export function App() {
   // guardada y sin callback de acceso en la URL, la portada no descarga la librería.
   useEffect(() => {
     let mounted = true;
-    let unsubscribe: (() => void) | undefined;
 
     if (!shouldLoadAuthClient()) {
       setBooting(false);
@@ -566,24 +587,12 @@ export function App() {
 
     (async () => {
       try {
-        const [{ getCurrentSession }, { subscribeAuthChanges }] = await Promise.all([
-          import('./lib/api'),
-          import('./lib/authSubscription'),
-        ]);
+        const { getCurrentSession } = await import('./lib/api');
         const s = await getCurrentSession();
         if (!mounted) return;
         setSession(s);
         setBooting(false);
-        unsubscribe = subscribeAuthChanges((event, nextSession) => {
-          setSession(nextSession);
-          if (event === 'PASSWORD_RECOVERY') {
-            setRecoveryOpen(true);
-          }
-          if (!nextSession) {
-            setProfile(null);
-            setJuntes([]);
-          }
-        });
+        await ensureAuthSubscription();
       } catch {
         if (mounted) setBooting(false);
       }
@@ -591,9 +600,18 @@ export function App() {
 
     return () => {
       mounted = false;
-      unsubscribe?.();
     };
-  }, []);
+  }, [ensureAuthSubscription]);
+
+  // Una sola suscripción a los cambios de sesión, aunque se entre por login,
+  // enlace mágico, Google o invitado después de cargar la página.
+  useEffect(
+    () => () => {
+      authUnsubRef.current?.();
+      authUnsubRef.current = null;
+    },
+    [],
+  );
 
   const refreshProfileAndJuntes = useCallback(async (userId: string) => {
     setLoadingJuntes(true);
@@ -614,6 +632,23 @@ export function App() {
       void refreshProfileAndJuntes(session.user.id);
     }
   }, [session?.user?.id, refreshProfileAndJuntes]);
+
+  /**
+   * Relee la sesión desde Supabase y refresca la interfaz.
+   * Se usa justo después de iniciar sesión para que el modal se cierre y la
+   * persona pase a sus juntes sin recargar la página.
+   */
+  const syncAuthSession = useCallback(async () => {
+    try {
+      const { getCurrentSession } = await import('./lib/api');
+      const next = await getCurrentSession();
+      setSession(next);
+      await ensureAuthSubscription();
+      if (next?.user?.id) await refreshProfileAndJuntes(next.user.id);
+    } catch {
+      /* si algo falla, la suscripción de auth lo resolverá al siguiente evento */
+    }
+  }, [ensureAuthSubscription, refreshProfileAndJuntes]);
 
   // Load invite preview on /j/:code
   useEffect(() => {
@@ -793,6 +828,7 @@ export function App() {
             pendingInviteTitle={route.kind === 'invite' ? invitePreview?.title ?? null : null}
             pendingInvitePath={route.kind === 'invite' ? `/j/${route.code}` : null}
             onAuthSuccess={() => {
+              void syncAuthSession();
               if (route.kind === 'invite') {
                 void handleJoinInvite(route.code);
               }

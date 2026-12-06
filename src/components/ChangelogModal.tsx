@@ -11,7 +11,8 @@ const RELEASES = [
     date: 'Diciembre 2026',
     title: 'Guía que no estorba, mapa en un toque y respuesta más rápida',
     items: [
-      'La guía ahora se ancla al espacio libre de la pantalla, señala con una mano animada y deja usar la app mientras la ves.',
+      'La guía ahora se ancla al espacio libre de la pantalla, señala con una mano animada, deja usar la app mientras la ves y ya no reaparece si la cerraste.',
+      'Flechas del teclado para moverte entre días del calendario; Re Pág / Av Pág cambian de mes.',
       'Pie de página ordenado y con aire, también en celular, con un contador público de juntes creados.',
       'Botón directo a Google Maps con el lugar del junte, visible en el encabezado y en la fecha confirmada.',
       'Al tocar no hay zoom ni saltos de pantalla: campos de 16 px, objetivos de 44 px y el panel del día con altura estable.',

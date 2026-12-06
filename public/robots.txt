@@ -3,4 +3,4 @@ Allow: /
 Disallow: /j/
 Disallow: /junte/
 
-Sitemap: https://junte-agenda.vercel.app/sitemap.xml
+Sitemap: https://fechaya.vercel.app/sitemap.xml

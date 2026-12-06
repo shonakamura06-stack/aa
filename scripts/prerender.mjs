@@ -336,4 +336,17 @@ ${entries
 `;
 writeFileSync(join(dist, 'sitemap.xml'), sitemap, 'utf8');
 
-console.log(`[prerender] ${written.length} páginas + invite.html + sitemap.xml (${entries.length} URLs)`);
+// robots.txt también sale de SITE_URL: así el Sitemap nunca apunta a un
+// dominio viejo (era el caso de junte-agenda.vercel.app).
+const robots = `User-agent: *
+Allow: /
+Disallow: /j/
+Disallow: /junte/
+
+Sitemap: ${absolute('/sitemap.xml')}
+`;
+writeFileSync(join(dist, 'robots.txt'), robots, 'utf8');
+
+console.log(
+  `[prerender] ${written.length} páginas + invite.html + sitemap.xml (${entries.length} URLs) + robots.txt`,
+);

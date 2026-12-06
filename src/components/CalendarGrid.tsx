@@ -8,6 +8,7 @@ import {
   todayISODate,
 } from '../lib/calendar';
 import type { CalendarClickMode, DailyWeather, DaySummary, TimeMode, TimeSlot } from '../types';
+import { isGridNavKey, resolveFocusIndex } from '../lib/calendarKeyboard';
 
 interface CalendarGridProps {
   year: number;
@@ -225,56 +226,39 @@ export function CalendarGrid({
   const dragSet = useMemo(() => new Set(dragDates), [dragDates]);
 
   /**
-   * Navegación con teclado dentro del calendario: flechas para moverse entre
-   * días, Inicio/Fin para el primero/último del mes visible y Avión/RePág para
-   * cambiar de mes. Es la misma cuadrícula, solo que accesible sin mouse.
+   * Navegación con teclado: ←/→ un día, ↑/↓ una semana, Inicio/Fin a los
+   * extremos y Re Pág/Av Pág para cambiar de mes. Solo se enfocan días
+   * utilizables (la lista ya excluye los deshabilitados).
    */
   function handleGridKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    const target = event.target as HTMLElement;
-    if (!target.classList.contains('day-cell')) return;
+    const dayElement = (event.target as HTMLElement).closest<HTMLElement>('.day-cell');
+    if (!dayElement) return;
 
     if (event.key === 'PageUp' || event.key === 'PageDown') {
       event.preventDefault();
+      event.stopPropagation();
       if (event.key === 'PageUp') onPrevMonth();
       else onNextMonth();
       window.setTimeout(() => {
-        const firstDay = document.querySelector<HTMLElement>('.calendar-grid .day-cell');
-        firstDay?.focus();
-      }, 60);
+        const firstEnabled = event.currentTarget?.querySelector<HTMLElement>(
+          '.day-cell:not(:disabled)',
+        );
+        firstEnabled?.focus();
+      }, 80);
       return;
     }
+
+    if (!isGridNavKey(event.key)) return;
 
     const dayCells = Array.from(
       event.currentTarget.querySelectorAll<HTMLElement>('.day-cell'),
     ).filter((node) => !(node as HTMLButtonElement).disabled);
-    const index = dayCells.indexOf(target);
-    if (index < 0) return;
+    const index = dayCells.indexOf(dayElement);
+    const nextIndex = resolveFocusIndex(event.key, index, dayCells.length);
 
-    let nextIndex = -1;
-    switch (event.key) {
-      case 'ArrowRight':
-        nextIndex = index + 1;
-        break;
-      case 'ArrowLeft':
-        nextIndex = index - 1;
-        break;
-      case 'ArrowDown':
-        nextIndex = index + 7;
-        break;
-      case 'ArrowUp':
-        nextIndex = index - 7;
-        break;
-      case 'Home':
-        nextIndex = 0;
-        break;
-      case 'End':
-        nextIndex = dayCells.length - 1;
-        break;
-      default:
-        return;
-    }
-
-    if (nextIndex < 0 || nextIndex >= dayCells.length) return;
+    // Siempre frenamos el evento: si no, el atajo global cambiaría de mes.
+    event.stopPropagation();
+    if (nextIndex === null) return;
     event.preventDefault();
     dayCells[nextIndex]?.focus();
   }

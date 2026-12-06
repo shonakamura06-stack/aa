@@ -44,7 +44,7 @@ export const SITE_DESCRIPTION =
  * Dominio de producción mientras fechaya.com / fechaya.app no esté comprado.
  * Se sobreescribe con `VITE_SITE_URL` (sin barra final).
  */
-export const DEFAULT_SITE_URL = 'https://junte-agenda.vercel.app';
+export const DEFAULT_SITE_URL = 'https://fechaya.vercel.app';
 
 function normalizeSiteUrl(value: string): string {
   const trimmed = value.replace(/\/+$/, '');

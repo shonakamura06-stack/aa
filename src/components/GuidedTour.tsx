@@ -359,6 +359,23 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
         return;
       }
 
+      // Barras anchas (fila de modos, atajos): la tarjeta va debajo o encima de
+      // la barra, nunca al costado, para no tapar las filas del calendario.
+      if (rect.width > vw * 0.55) {
+        const below = vh - rect.bottom - margin * 2;
+        const above = rect.top - margin * 2;
+        if (below >= cardH) {
+          setLayout({ top: rect.bottom + margin, left: margin * 2, width: cardW, placement: 'bottom' });
+          return;
+        }
+        if (above >= cardH) {
+          setLayout({ top: Math.max(margin, rect.top - cardH - margin), left: margin * 2, width: cardW, placement: 'top' });
+          return;
+        }
+        setLayout({ top: vh - Math.min(cardH, vh * 0.42) - margin, left: margin * 2, width: cardW, placement: 'bottom' });
+        return;
+      }
+
       const spaceRight = vw - rect.right - margin * 2;
       const spaceLeft = rect.left - margin * 2;
       if (spaceRight >= cardW) {

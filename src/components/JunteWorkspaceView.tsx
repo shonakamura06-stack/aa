@@ -35,6 +35,7 @@ import {
   isAccessLostError,
 } from '../lib/security';
 import { fetchForecastForLocation } from '../lib/weather';
+import { getTourStorage, markTourSeen, shouldAutoOpenTour } from '../lib/tourPreference';
 
 const WEATHER_CONSENT_KEY = 'fechaya_weather_consent_v1';
 import type {
@@ -64,7 +65,6 @@ import {
 } from './Icons';
 import { ReasonModal } from './ReasonModal';
 
-const TOUR_STORAGE_KEY = 'junte_guided_tour_v1_seen';
 
 const ShareConfirmedModal = lazy(() =>
   import('./ShareConfirmedModal').then((m) => ({ default: m.ShareConfirmedModal })),
@@ -186,27 +186,18 @@ export function JunteWorkspaceView({
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [leavingBusy, setLeavingBusy] = useState(false);
 
-  // Auto-open the spotlight tutorial ONLY once on a user's first visit to a junte
+  // La guía se abre sola solo la primera vez (`src/lib/tourPreference.ts`
+  // entiende las claves heredadas `junte_*`, así no vuelve a salir en cada recarga).
   useEffect(() => {
     if (loading || !data) return;
-    try {
-      const seen = window.localStorage.getItem(TOUR_STORAGE_KEY);
-      if (!seen) {
-        const timer = window.setTimeout(() => setTourOpen(true), 600);
-        return () => window.clearTimeout(timer);
-      }
-    } catch {
-      // Ignore storage errors in private browsing
-    }
+    if (!shouldAutoOpenTour(getTourStorage())) return;
+    const timer = window.setTimeout(() => setTourOpen(true), 600);
+    return () => window.clearTimeout(timer);
   }, [loading, data]);
 
   function handleCloseTour() {
     setTourOpen(false);
-    try {
-      window.localStorage.setItem(TOUR_STORAGE_KEY, '1');
-    } catch {
-      // ignore
-    }
+    markTourSeen(getTourStorage());
   }
 
   // Consentimiento explícito antes de consultar Open-Meteo (servicio externo).
@@ -385,17 +376,14 @@ export function JunteWorkspaceView({
       }
       if (reasonModal || shareModalOpen || confirmModalDate) return;
 
-      if (e.key === 'ArrowLeft') {
+      // Dentro de la cuadrícula el teclado lo maneja CalendarGrid (flechas = días).
+      const insideGrid = Boolean(target?.closest('.calendar-grid'));
+
+      if (!insideGrid && (e.key === 'PageUp' || e.key === 'PageDown')) {
         e.preventDefault();
+        const delta = e.key === 'PageUp' ? -1 : 1;
         setViewMonth((m) => {
-          const next = shiftMonth(viewYear, m, -1);
-          setViewYear(next.year);
-          return next.month;
-        });
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setViewMonth((m) => {
-          const next = shiftMonth(viewYear, m, 1);
+          const next = shiftMonth(viewYear, m, delta);
           setViewYear(next.year);
           return next.month;
         });
