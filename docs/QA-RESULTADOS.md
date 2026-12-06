@@ -48,6 +48,17 @@ emoji, `title` y la coletilla «Clima: …» del `aria-label`, además de la lí
 
 - `npx tsc -b` limpio · `npx vitest run` → **25 archivos / 199 tests** · `npm run build` ✓.
 
+**Despliegue**
+
+- Código **`b14c5cd`** → producción **`dpl_G8MutZ4hG7R2bhb5GSbakxT758UT`**, **READY** /
+  **PROMOTED**, alias `fechaya.vercel.app`, 24 s de build, construido desde ese SHA (el
+  `installCommand` del despliegue lo fija).
+- Smoke: `/` responde 200 con el contenido de siempre y `/privacidad` sigue con el texto de la
+  Ronda 8. El calendario con clima no se puede abrir aquí sin cuenta ni navegador, así que la
+  verificación de esta ronda es la prueba de interfaz renderizada + el despliegue.
+- Sin cambios en juntes, votos, mensajes, encuestas ni gastos: el diff toca `CalendarGrid`,
+  `WeatherContext`, un test nuevo y el acta.
+
 ## Ronda 8 — el detalle del clima deja de tapar el día; el permiso dura la sesión
 
 Dos cambios pedidos por Sho después de ver la captura del detalle del día en escritorio.
