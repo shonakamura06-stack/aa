@@ -9,6 +9,53 @@ Estados: `PASS` · `FAIL` · `PARCIAL` (se vio parte, falta evidencia) · `ABIER
 
 ---
 
+## Ronda 5 — bug del usuario: el paso 3 de la guía mostraba atajos que ya no existen
+
+Reporte: el tutorial, en el paso de atajos, enseñaba una interfaz vieja (pastillas "✓ Fines de
+semana" dibujadas dentro de la tarjeta) y no iluminaba dónde están ahora los atajos reales, que
+quedaban **detrás** del botón actual.
+
+**Causa**
+
+1. El paso 3 tenía `demo: 'shortcuts'`: una **maqueta dibujada** con etiquetas inventadas. Nunca
+   señalaba el menú real (`Atajos ▾` → "Todos los sábados del mes", "Todos los fines de semana",
+   "Limpiar mis votos del mes").
+2. El menú real ni siquiera se abría durante la guía, y como vive en un **portal** estaba por
+   debajo del velo de la guía (`z-index` 90 contra el 120 del overlay): aun abriéndolo, se habría
+   visto oscurecido y detrás.
+3. Resaltado: se medía solo el botón, no el menú, así que el recuadro iluminaba el botón y dejaba
+   el contenido a oscuras.
+
+**Cambios**
+
+- Paso 3 reescrito para la interfaz actual: `selector: [data-tour="bulk-bar"]` (el botón real) +
+  `alsoSelectors: ['[data-tour="shortcuts-menu"]']`. El resaltado es la **unión** de ambos
+  (`src/lib/tourTarget.ts`), así que se iluminan botón y menú juntos y la tarjeta se coloca fuera
+  de esa caja. Se eliminó la maqueta vieja; el texto explica las tres opciones reales y aclara que
+  los votos no cambian hasta que la persona toca algo.
+- `AnchoredMenu` acepta `elevated` (`z-index: 130`, por encima del velo), `autoFocus` (la guía no
+  roba el foco), `dismissible` (mientras la guía lo controla, no se cierra al tocar fuera; la guía
+  manda) y `dataTour` para poder medirlo.
+- `src/lib/tourShortcuts.ts`: pequeño estado que abre el menú en el paso 3 y **devuelve el estado
+  anterior** al cambiar de paso o cerrar la guía (si lo tenías abierto, sigue abierto).
+- La tarjeta ahora recibe `maxHeight` del aire real que queda arriba/abajo del objetivo, en móvil y
+  en escritorio, para no taparlo cuando el objetivo (botón + menú) es alto.
+- La guía vuelve a medir cuando el DOM cambia (`MutationObserver` mientras está abierta), porque el
+  menú se monta en un portal con animación.
+
+**Comprobado (tests, 99 en total)**
+
+- `tests/tourShortcuts.test.ts` (7): abre en el paso, es idempotente, respeta al que ya lo tenía
+  abierto, y **restaura** al cambiar de paso y al cerrar la guía.
+- `tests/tourTarget.test.ts` (5): unión de botón + menú (el caso del paso 3), huecos nulos, y
+  `isFullyVisible` para detectar lo que se sale de pantalla.
+- `tests/menuPlacement.test.ts` (8): el menú elevado sigue entrando en 320–1440 px.
+
+**Inferido, no verificado en navegador**: cómo se ve el resaltado de botón + menú en 390 y 1440 px,
+que la tarjeta no tape ninguna de las dos cosas, y el tacto real de las opciones. Se agregó **P20**
+al brief con un fragmento de consola que confirma menú abierto, `z-index` y si entra en pantalla.
+No se tocaron eventos ni votos: abrir el menú no ejecuta ningún atajo.
+
 ## Ronda 4 — bug directo del usuario: menú «Más ▾» en móvil
 
 No viene de la QA con navegador: lo reportó quien usa la app en el celular. El botón "Más" caía en

@@ -2465,6 +2465,12 @@
   -webkit-overflow-scrolling: touch;
 }
 
+/* Cuando lo abre la guía, el menú tiene que quedar por encima del velo
+   (z-index 120) para que sus opciones se lean y se puedan tocar. */
+.popover-menu.is-anchored.is-elevated {
+  z-index: 130;
+}
+
 .popover-item {
   border: none;
   background: transparent;

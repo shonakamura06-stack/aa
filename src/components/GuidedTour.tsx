@@ -1,18 +1,25 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { IconLock } from './Icons';
 import { HINT_CYCLE_MS, hintStageAt } from '../lib/tourHint';
+import { unionRects } from '../lib/tourTarget';
+
+interface TourStep {
+  id: string;
+  /** Elemento que se señala con el puntero y con el foco. */
+  selector: string;
+  /** Elementos que también hay que iluminar (p. ej. el menú que se abre). */
+  alsoSelectors?: string[];
+  title: string;
+  body: string;
+  /** Mini-demostración dentro de la tarjeta; `none` si ya se ve en la app. */
+  demo: 'cycle' | 'modes' | 'emoji' | 'bring' | 'none';
+}
 
 interface GuidedTourProps {
   open: boolean;
   onClose: () => void;
-}
-
-interface TourStep {
-  id: string;
-  selector: string;
-  title: string;
-  body: string;
-  demo: 'cycle' | 'modes' | 'shortcuts' | 'emoji' | 'bring';
+  /** Avisa qué paso está activo (o `null` al cerrar) para coordinar la app. */
+  onStepChange?: (stepId: string | null) => void;
 }
 
 const TOUR_STEPS: TourStep[] = [
@@ -33,9 +40,10 @@ const TOUR_STEPS: TourStep[] = [
   {
     id: 'shortcuts',
     selector: '[data-tour="bulk-bar"]',
-    title: 'Atajos rápidos del mes',
-    body: 'El botón “Atajos” marca todos los sábados o fines de semana del mes de golpe, o los limpia en un toque.',
-    demo: 'shortcuts',
+    alsoSelectors: ['[data-tour="shortcuts-menu"]'],
+    title: 'Atajos del mes, en el calendario',
+    body: 'Este es el botón “Atajos ▾”, aquí arriba del calendario. Lo abrimos para mostrarte lo que hay dentro: “Todos los sábados del mes”, “Todos los fines de semana” y “Limpiar mis votos del mes”. Solo cambian tus votos cuando los tocas tú; ahora están abiertos de muestra.',
+    demo: 'none',
   },
   {
     id: 'emoji',
@@ -57,6 +65,7 @@ interface Layout {
   top: number;
   left: number;
   width: number;
+  maxHeight?: number;
   placement: 'side' | 'top' | 'bottom' | 'float';
 }
 
@@ -165,43 +174,6 @@ function StepMiniDemo({ demo, isTouch }: { demo: TourStep['demo']; isTouch: bool
     );
   }
 
-  if (demo === 'shortcuts') {
-    const lit = tick >= 1;
-    return (
-      <div className="tour-demo-stage">
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            flexWrap: 'wrap',
-            justifyContent: 'center',
-          }}
-        >
-          <span className={`tour-mode-pill ${lit ? 'is-on' : ''}`} style={{ position: 'relative' }}>
-            ✓ Fines de semana
-            {tick === 1 && (
-              <span className="tour-demo-pointer is-pill">
-                <span className="tour-ripple" />
-                <PointerIcon isTouch={isTouch} />
-              </span>
-            )}
-          </span>
-          <div style={{ display: 'flex', gap: 4 }}>
-            {[12, 13, 19, 20].map((d) => (
-              <span key={d} className={`tour-mini-sq ${lit ? 'is-ok' : ''}`}>
-                {d}
-              </span>
-            ))}
-          </div>
-        </div>
-        <span className="tour-demo-caption">
-          Todos los sábados y domingos del mes se marcan en 1 toque
-        </span>
-      </div>
-    );
-  }
-
   if (demo === 'emoji') {
     const showEmoji = tick >= 1;
     return (
@@ -265,9 +237,10 @@ function StepMiniDemo({ demo, isTouch }: { demo: TourStep['demo']; isTouch: bool
   );
 }
 
-export function GuidedTour({ open, onClose }: GuidedTourProps) {
+export function GuidedTour({ open, onClose, onStepChange }: GuidedTourProps) {
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
   const [isTouch, setIsTouch] = useState(false);
   const [layout, setLayout] = useState<Layout | null>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -292,6 +265,15 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
   useEffect(() => {
     if (open) setStepIndex(0);
   }, [open]);
+
+  // La app necesita saber qué paso está activo (el 3 abre el menú de atajos).
+  useEffect(() => {
+    onStepChange?.(open ? (TOUR_STEPS[stepIndex]?.id ?? null) : null);
+  }, [open, stepIndex, onStepChange]);
+
+  useEffect(() => {
+    return () => onStepChange?.(null);
+  }, [onStepChange]);
 
   const step = TOUR_STEPS[stepIndex];
 
@@ -348,19 +330,65 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
       const target = pickTarget();
       if (!target) {
         setRect(null);
+        setAnchorRect(null);
         return;
       }
       const r = target.getBoundingClientRect();
       const usable = r.width > 24 && r.height > 12 && r.bottom > 0 && r.top < window.innerHeight;
-      setRect(usable ? r : null);
+      setAnchorRect(usable ? r : null);
+
+      // El resaltado cubre el botón y, cuando el paso abre un menú, también el
+      // menú: así lo que se explica no queda a oscuras ni tapado.
+      const parts: Array<DOMRect | null> = [usable ? r : null];
+      for (const selector of step.alsoSelectors ?? []) {
+        const extra = document.querySelector<HTMLElement>(selector);
+        if (extra) {
+          const er = extra.getBoundingClientRect();
+          if (er.width > 8 && er.height > 8) parts.push(er);
+        }
+      }
+      const merged = unionRects(parts);
+      setRect(
+        merged
+          ? ({
+              top: merged.top,
+              left: merged.left,
+              right: merged.right,
+              bottom: merged.bottom,
+              width: merged.width,
+              height: merged.height,
+              x: merged.left,
+              y: merged.top,
+              toJSON: () => merged,
+            } as DOMRect)
+          : null,
+      );
     }
 
     measure();
     const t1 = window.setTimeout(measure, 140);
+    // El menú del paso 3 se abre con animación: se vuelve a medir al terminar.
+    const t2 = window.setTimeout(measure, 340);
+
+    // El menú se dibuja en un portal y puede abrirse o cerrarse solo: si el DOM
+    // cambia mientras la guía está abierta, se vuelve a medir.
+    let pending = 0;
+    const observer =
+      typeof MutationObserver !== 'undefined'
+        ? new MutationObserver(() => {
+            window.clearTimeout(pending);
+            pending = window.setTimeout(measure, 120);
+          })
+        : null;
+    observer?.observe(document.body, { childList: true, subtree: true });
+
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
     return () => {
       window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(pending);
+      observer?.disconnect();
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
@@ -389,20 +417,25 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
       }
 
       if (narrow) {
-        const freeBelow = vh - rect.bottom - margin;
-        const freeAbove = rect.top - margin;
-        if (freeBelow >= cardH + margin) {
+        const freeBelow = vh - rect.bottom - margin * 2;
+        const freeAbove = rect.top - margin * 2;
+        if (freeBelow >= cardH) {
           setLayout({ top: vh - cardH - margin, left: margin, width: cardW, placement: 'bottom' });
-        } else if (freeAbove >= cardH + margin) {
+        } else if (freeAbove >= cardH) {
           setLayout({ top: margin, left: margin, width: cardW, placement: 'top' });
-        } else {
-          // No cabe entero en ningún lado: se ancla abajo, con altura reducida.
+        } else if (freeBelow >= freeAbove) {
+          // No entra entera: se ancla abajo con la altura que sí hay, y hace scroll.
+          const height = Math.max(158, freeBelow);
           setLayout({
-            top: vh - Math.min(cardH, vh * 0.42) - margin,
+            top: vh - height - margin,
             left: margin,
             width: cardW,
+            maxHeight: height,
             placement: 'bottom',
           });
+        } else {
+          const height = Math.max(158, freeAbove);
+          setLayout({ top: margin, left: margin, width: cardW, maxHeight: height, placement: 'top' });
         }
         return;
       }
@@ -420,7 +453,12 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
           setLayout({ top: Math.max(margin, rect.top - cardH - margin), left: margin * 2, width: cardW, placement: 'top' });
           return;
         }
-        setLayout({ top: vh - Math.min(cardH, vh * 0.42) - margin, left: margin * 2, width: cardW, placement: 'bottom' });
+        const height = Math.max(158, Math.max(below, above));
+        setLayout(
+          below >= above
+            ? { top: vh - height - margin, left: margin * 2, width: cardW, maxHeight: height, placement: 'bottom' }
+            : { top: margin, left: margin * 2, width: cardW, maxHeight: height, placement: 'top' },
+        );
         return;
       }
 
@@ -498,10 +536,11 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
 
   // Dónde late el cursor animado: centro si el bloque es grande, esquina si es un botón.
-  const hint = rect
-    ? rect.width > 320
-      ? { left: rect.left + rect.width / 2 - 14, top: rect.top + rect.height / 2 - 16 }
-      : { left: rect.left + rect.width / 2 - 14, top: rect.bottom - 26 }
+  const hintSource = anchorRect ?? rect;
+  const hint = hintSource
+    ? hintSource.width > 200
+      ? { left: hintSource.left + hintSource.width / 2 - 14, top: hintSource.top + hintSource.height / 2 - 16 }
+      : { left: hintSource.left + hintSource.width / 2 - 14, top: hintSource.bottom - 26 }
     : null;
 
   return (
@@ -541,7 +580,12 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
         className={`tour-bubble is-${layout?.placement ?? 'float'}`}
         style={
           layout
-            ? { top: layout.top, left: layout.left, width: layout.width }
+            ? {
+                top: layout.top,
+                left: layout.left,
+                width: layout.width,
+                maxHeight: layout.maxHeight,
+              }
             : { visibility: 'hidden' }
         }
       >
@@ -557,7 +601,7 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
         <h3 className="tour-bubble-title">{step.title}</h3>
         <p className="tour-bubble-body">{step.body}</p>
 
-        <StepMiniDemo demo={step.demo} isTouch={isTouch} />
+        {step.demo !== 'none' && <StepMiniDemo demo={step.demo} isTouch={isTouch} />}
 
         <div className="tour-bubble-footer">
           <div className="tour-dots" aria-hidden="true">

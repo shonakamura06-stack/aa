@@ -186,6 +186,7 @@ export function JunteWorkspaceView({
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [mobileDaySheetOpen, setMobileDaySheetOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
+  const [tourStepId, setTourStepId] = useState<string | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [leavingBusy, setLeavingBusy] = useState(false);
 
@@ -1501,6 +1502,7 @@ export function JunteWorkspaceView({
                 onChangeMode={setClickMode}
                 onChangeSlot={setActiveSlot}
                 onPrimaryDayAction={handlePrimaryDayAction}
+                tourStepId={tourOpen ? tourStepId : null}
                 onFocusDay={(iso) => {
                   setSelectedDate(iso);
                   setCalendarSideTab('detail');
@@ -2253,7 +2255,7 @@ export function JunteWorkspaceView({
         />
       )}
 
-      <GuidedTour open={tourOpen} onClose={handleCloseTour} />
+      <GuidedTour open={tourOpen} onClose={handleCloseTour} onStepChange={setTourStepId} />
 
       {confirmModalDate && (
         <ConfirmDateModal

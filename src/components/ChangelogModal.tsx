@@ -12,6 +12,7 @@ const RELEASES = [
     title: 'Guía que no estorba, mapa en un toque y respuesta más rápida',
     items: [
       'La guía ahora se ancla al espacio libre de la pantalla, señala con una mano animada, deja usar la app mientras la ves y ya no reaparece si la cerraste.',
+      'En el paso de atajos, la guía abre el menú real de “Atajos ▾” y resalta el botón y el menú, sin tocar tus votos.',
       'Flechas del teclado para moverte entre días del calendario; Re Pág / Av Pág cambian de mes.',
       'Pie de página ordenado y con aire, también en celular, con un contador público de juntes creados.',
       'Botón directo a Google Maps con el lugar del junte, visible en el encabezado y en la fecha confirmada.',

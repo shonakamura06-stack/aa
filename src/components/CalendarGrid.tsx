@@ -10,6 +10,7 @@ import {
 import type { CalendarClickMode, DailyWeather, DaySummary, TimeMode, TimeSlot } from '../types';
 import { isGridNavKey, resolveFocusIndex } from '../lib/calendarKeyboard';
 import { AnchoredMenu } from './AnchoredMenu';
+import { isTourDrivingShortcuts, nextShortcutsMenuState } from '../lib/tourShortcuts';
 
 interface CalendarGridProps {
   year: number;
@@ -39,6 +40,8 @@ interface CalendarGridProps {
   ) => Promise<void>;
   explainDisabledDay?: (dateISO: string) => string | null;
   onDisabledDayClick?: (reason: string) => void;
+  /** Paso activo de la guía: en "shortcuts" se abre el menú real de atajos. */
+  tourStepId?: string | null;
 }
 
 const WEEKDAY_HEADERS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -73,12 +76,31 @@ export function CalendarGrid({
   onBulkAction,
   explainDisabledDay,
   onDisabledDayClick,
+  tourStepId = null,
 }: CalendarGridProps) {
   const [today, setToday] = useState(() => todayISODate());
   const [dragDates, setDragDates] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const shortcutsBtnRef = useRef<HTMLButtonElement | null>(null);
+  const shortcutsRestoreRef = useRef<boolean | null>(null);
+  const shortcutsOpenRef = useRef(shortcutsOpen);
+  shortcutsOpenRef.current = shortcutsOpen;
+  const tourDrivesShortcuts = isTourDrivingShortcuts(tourStepId);
+
+  // La guía abre el menú para mostrar qué hay dentro y, al salir del paso (o
+  // cerrar la guía), lo devuelve a como lo tenía la persona. Nunca ejecuta un
+  // atajo: solo abre y cierra.
+  useEffect(() => {
+    const current = {
+      open: shortcutsOpenRef.current,
+      restoreTo: shortcutsRestoreRef.current,
+    };
+    const next = nextShortcutsMenuState(current, tourStepId);
+    if (next.open === current.open && next.restoreTo === current.restoreTo) return;
+    shortcutsRestoreRef.current = next.restoreTo;
+    if (next.open !== current.open) setShortcutsOpen(next.open);
+  }, [tourStepId]);
 
   const dragActiveRef = useRef(false);
   const dragDatesRef = useRef<string[]>([]);
@@ -369,6 +391,10 @@ export function CalendarGrid({
               anchor={shortcutsBtnRef.current}
               onClose={() => setShortcutsOpen(false)}
               label="Atajos del mes"
+              dataTour="shortcuts-menu"
+              elevated={tourDrivesShortcuts}
+              autoFocus={!tourDrivesShortcuts}
+              dismissible={!tourDrivesShortcuts}
             >
                 <button
               type="button"

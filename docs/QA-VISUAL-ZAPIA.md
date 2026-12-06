@@ -132,6 +132,17 @@ ver es la pantalla. Esto cubre exactamente eso.
 > Abre `/sobre`, `/privacidad`, `/terminos`, `/soporte`, `/alternativa-a-doodle` y `/esto-no-existe`.
 > **PASS:** las primeras cargan con su título; la última muestra la página 404 de Fechaya (no la de Vercel).
 >
+> **P20 · Guía, paso 3: atajos reales (390 y 1440)**
+> Entra al junte de prueba → **Más ▾ → Ver guía rápida** → avanza dos veces hasta “Atajos del mes”.
+> No toques nada del menú: solo mira.
+> **PASS:** la guía **abre el menú real “Atajos ▾”**; el recuadro iluminado cubre **el botón y el
+> menú**; las tres opciones reales (“Todos los sábados del mes”, “Todos los fines de semana”,
+> “Limpiar mis votos del mes”) se leen completas y **no** están oscurecidas; la tarjeta de la guía
+> **no** tapa ninguna de las dos cosas; al pasar al paso 4 el menú **se cierra solo** y tus votos
+> **no cambiaron**.
+> **FALLA:** menú oculto o a oscuras, tarjeta encima, texto cortado, o cualquier voto modificado
+> sin tocarlo.
+>
 > **P19 · Menú «Más ▾» en móvil (320, 360 y 390)**
 > Entra a tu junte de prueba en vertical y busca el botón **Más ▾** (está en el grupo de acciones
 > del encabezado). Tócalo y recorre el menú hasta abajo.
@@ -177,6 +188,14 @@ ver es la pantalla. Esto cubre exactamente eso.
 >   return { tarjeta: { top: Math.round(rb.top), left: Math.round(rb.left), w: Math.round(rb.width), h: Math.round(rb.height) },
 >            objetivo: { top: Math.round(rt.top), left: Math.round(rt.left), w: Math.round(rt.width), h: Math.round(rt.height) },
 >            seSolapan }; })()
+>
+> // G) Paso 3 de la guía: el menú real está abierto y por encima del velo (P20)
+> (() => { const m = document.querySelector('.popover-menu[data-tour="shortcuts-menu"]');
+>   if (!m) return 'NO ABIERTO';
+>   const r = m.getBoundingClientRect();
+>   return { abierto: true, z: getComputedStyle(m).zIndex,
+>            dentro: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
+>            items: m.querySelectorAll('[role="menuitem"]').length }; })()
 >
 > // F) Menú anclado dentro del viewport (P19)
 > [...document.querySelectorAll('.popover-menu.is-anchored')].map(el => {

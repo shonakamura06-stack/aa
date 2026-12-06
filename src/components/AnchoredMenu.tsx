@@ -17,6 +17,14 @@ interface AnchoredMenuProps {
   onClose: () => void;
   label?: string;
   className?: string;
+  /** Por encima del velo de la guía (que vive en z-index 120). */
+  elevated?: boolean;
+  /** Foco automático en la primera opción (se apaga cuando lo abre la guía). */
+  autoFocus?: boolean;
+  /** Cerrar con clic fuera o Tab (la guía se encarga cuando lo abre ella). */
+  dismissible?: boolean;
+  /** Marca el nodo para que la guía lo pueda medir. */
+  dataTour?: string;
   children: ReactNode;
 }
 
@@ -36,6 +44,10 @@ export function AnchoredMenu({
   onClose,
   label,
   className = '',
+  elevated = false,
+  autoFocus = true,
+  dismissible = true,
+  dataTour,
   children,
 }: AnchoredMenuProps) {
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -104,10 +116,12 @@ export function AnchoredMenu({
       );
 
     // El teclado entra directo en el menú; el ratón no pierde el hilo porque el
-    // foco se ve dentro de la lista y Escape lo devuelve al botón.
-    const focusTimer = window.setTimeout(() => items()[0]?.focus(), 0);
+    // foco se ve dentro de la lista y Escape lo devuelve al botón. Cuando lo
+    // abre la guía, el foco se queda donde está y la guía manda.
+    const focusTimer = autoFocus ? window.setTimeout(() => items()[0]?.focus(), 0) : 0;
 
     const onPointerDown = (event: PointerEvent) => {
+      if (!dismissible) return;
       const target = event.target as Node | null;
       if (!target) return;
       if (menuRef.current?.contains(target)) return;
@@ -116,6 +130,7 @@ export function AnchoredMenu({
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!dismissible) return;
       if (event.key === 'Escape') {
         event.stopPropagation();
         onClose();
@@ -146,7 +161,7 @@ export function AnchoredMenu({
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [open, anchor, onClose]);
+  }, [open, anchor, onClose, autoFocus, dismissible]);
 
   if (!open) return null;
   if (typeof document === 'undefined') return null;
@@ -154,9 +169,10 @@ export function AnchoredMenu({
   return createPortal(
     <div
       ref={menuRef}
-      className={`popover-menu is-anchored ${className}`.trim()}
+      className={`popover-menu is-anchored ${elevated ? 'is-elevated' : ''} ${className}`.trim()}
       role="menu"
       aria-label={label}
+      data-tour={dataTour}
       style={style ?? { position: 'fixed', top: 0, left: 0, visibility: 'hidden' }}
     >
       {children}
