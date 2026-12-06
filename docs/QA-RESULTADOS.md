@@ -70,7 +70,10 @@ Código nuevo, inerte en producción:
 **Pruebas**: `tests/googleLinking.test.ts` (15) + `tests/guestAccess.test.ts` (12). Suite completa
 **33 archivos / 290 pruebas**, `tsc -b` limpio, `npm run build` ✓. Sin QA visual: no hay navegador.
 
-> **Despliegue**: pendiente de publicar al cerrar esta ronda (ver bloque al final del acta).
+> **Despliegue**: commit de código `0807429688ed371d3899502c917a9325a93a220c`, deployment
+> `dpl_D9M8GvdrHw8gUcdBbYfzVXAMQo54` (`junte-agenda-r14`, READY/PROMOTED en 28 s), alias
+> `fechaya.vercel.app` y `junte-agenda.vercel.app`. Smoke: `/?v=0807429` responde 200 y la
+> portada sigue intacta. Sin QA visual: no hay navegador.
 
 ---
 

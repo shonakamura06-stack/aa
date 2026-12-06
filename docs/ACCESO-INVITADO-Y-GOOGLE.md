@@ -202,3 +202,9 @@ Auth en esta ronda.
 4. El enlace mágico o «entrar con Google» desde cero siguen creando otra cuenta: el modal lo dice y
    propone correo + contraseña.
 5. Cualquier miembro puede `duplicate_junte` (comportamiento actual, fuera del alcance de esta ronda).
+
+### 6. Despliegue de la ronda
+
+Código `0807429688ed371d3899502c917a9325a93a220c`, deployment
+`dpl_D9M8GvdrHw8gUcdBbYfzVXAMQo54` (`junte-agenda-r14`, producción, alias
+`fechaya.vercel.app`). La migración 015 ya estaba aplicada antes del despliegue.
