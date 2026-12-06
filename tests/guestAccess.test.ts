@@ -49,13 +49,28 @@ describe('invitado: puede participar, no crear', () => {
     expect(UPGRADE).toContain('role="status"');
   });
 
-  it('la pestaña Invitado solo aparece con invitación y proveedor activo', () => {
-    expect(AUTH_VIEW).toContain('const anonymousAllowed = IS_GUEST_ACCESS_ENABLED || providers.anonymous');
+  it('la pestaña Invitado exige invitación, interruptor y proveedor activo', () => {
+    // Ya no basta una de las dos señales: si Supabase no acepta sesiones
+    // anónimas, la pestaña no se pinta aunque la variable esté puesta.
+    expect(AUTH_VIEW).toContain('const anonymousAllowed = IS_GUEST_ACCESS_ENABLED && providers.anonymous');
     expect(AUTH_VIEW).toContain('const guestEntryAvailable = Boolean(pendingInviteTitle) && anonymousAllowed');
     // Por defecto, el interruptor de producto está apagado.
     expect(IS_GUEST_ACCESS_ENABLED).toBe(false);
     expect(PROVIDERS).toContain("anonymous_users ?? external.anonymous");
     expect(PROVIDERS).toContain('anonymous: false');
+  });
+
+  it('Google solo se ofrece si el backend lo confirma', () => {
+    expect(AUTH_VIEW).toContain('const googleAllowed = providers.google');
+    expect(AUTH_VIEW).not.toContain('IS_GOOGLE_AUTH_ENABLED || providers.google');
+  });
+
+  it('una sesión recién vinculada deja de contar como invitado aunque el perfil tarde', () => {
+    // El claim es lo que mira el servidor; el perfil puede llegar un paso atrás.
+    expect(isGuestSession({ profileIsGuest: true, sessionIsAnonymous: false })).toBe(false);
+    expect(isGuestSession({ profileIsGuest: false, sessionIsAnonymous: true })).toBe(true);
+    expect(isGuestSession({ profileIsGuest: true })).toBe(true);
+    expect(canCreateJunte({ profileIsGuest: true, sessionIsAnonymous: false })).toBe(true);
   });
 
   it('entrar como invitado pide nombre y manda el captcha si existe', () => {

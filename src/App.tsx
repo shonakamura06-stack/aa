@@ -686,6 +686,24 @@ export function App() {
   }, [ensureAuthSubscription, refreshProfileAndJuntes]);
 
   /**
+   * Consentimiento de Términos marcado antes de salir a Google: se registra
+   * cuando ya hay sesión. Falla en silencio (sin sesión todavía) y se reintenta
+   * en el siguiente arranque; nunca bloquea el acceso.
+   */
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    void (async () => {
+      try {
+        const { consumePendingTermsAcceptance } = await import('./lib/api');
+        const { TERMS_VERSION } = await import('./lib/features');
+        await consumePendingTermsAcceptance(TERMS_VERSION);
+      } catch {
+        /* noop */
+      }
+    })();
+  }, [session?.user?.id]);
+
+  /**
    * Si venimos de vincular Google, refresca la sesión antes de seguir: el token
    * viejo conserva `is_anonymous: true` y el guard impediría crear juntes.
    */

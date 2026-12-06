@@ -45,11 +45,12 @@ export const IS_TURNSTILE_ENABLED = TURNSTILE_SITE_KEY.startsWith('0x');
 export const TERMS_VERSION = '2026-12';
 
 /**
- * "Continuar con Google".
+ * "Continuar con Google" (informativo).
  *
- * Normalmente NO hace falta: la interfaz detecta en tiempo de ejecución si
- * Supabase tiene el proveedor de Google activo (`src/lib/authProviders.ts`).
- * Esta variable queda como interruptor manual (`VITE_ENABLE_GOOGLE_AUTH=true`).
+ * La interfaz **no** lo usa para mostrar el botón: manda `/auth/v1/settings`
+ * (`src/lib/authProviders.ts`), para no ofrecer un acceso que el backend
+ * rechazaría. Se conserva para el registro de cambios, que necesita saber si la
+ * función se anunció en esta compilación (`VITE_ENABLE_GOOGLE_AUTH=true`).
  */
 export const IS_GOOGLE_AUTH_ENABLED =
   String(import.meta.env.VITE_ENABLE_GOOGLE_AUTH ?? '').toLowerCase() === 'true';

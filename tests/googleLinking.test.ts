@@ -149,3 +149,33 @@ describe('crear juntes: límite por cuenta, no destructivo', () => {
     expect(MIGRATION).not.toContain('guard_junte_requires_account');
   });
 });
+
+describe('Google: consentimiento antes de salir y registro a la vuelta', () => {
+  const AUTH_VIEW = read('../src/components/AuthView.tsx');
+
+  it('crear cuenta con Google exige aceptar Términos y Privacidad', () => {
+    expect(AUTH_VIEW).toContain("if (mode === 'signup' && !consentAccepted)");
+    expect(AUTH_VIEW).toContain('Acepta la Política de Privacidad y los Términos para continuar.');
+    // En «Ya tengo cuenta» no se exige: es una cuenta existente.
+    expect(AUTH_VIEW.indexOf("mode === 'signup' && !consentAccepted")).toBeLessThan(
+      AUTH_VIEW.indexOf('signInWithGoogle('),
+    );
+  });
+
+  it('marca el consentimiento antes de salir y lo registra con sesión', () => {
+    expect(AUTH_VIEW).toContain('markTermsAcceptancePending()');
+    expect(API).toContain("const TERMS_PENDING_KEY = 'fechaya:terms-pending'");
+    expect(API).toContain('export async function consumePendingTermsAcceptance');
+    expect(API).toContain('await acceptTerms(version)');
+    expect(API).toContain('sessionStorage.removeItem(TERMS_PENDING_KEY)');
+    // Si el RPC falla, la marca se queda para reintentar: no se borra a ciegas.
+    const fn = API.slice(
+      API.indexOf('export async function consumePendingTermsAcceptance'),
+      API.indexOf('export async function signOut'),
+    );
+    const catchIdx = fn.indexOf('} catch {', fn.indexOf('await acceptTerms'));
+    expect(catchIdx).toBeGreaterThan(-1);
+    expect(fn.slice(catchIdx)).not.toContain('removeItem');
+    expect(APP).toContain('consumePendingTermsAcceptance(TERMS_VERSION)');
+  });
+});

@@ -15,7 +15,14 @@ export interface GuestContext {
 }
 
 export function isGuestSession(ctx: GuestContext): boolean {
-  return Boolean(ctx.profileIsGuest || ctx.sessionIsAnonymous);
+  // El claim de la sesión es lo que también mira el servidor (migración 014),
+  // así que manda cuando está disponible. El perfil puede ir un paso atrás:
+  // al vincular Google, el token se refresca antes de que corra el trigger de
+  // la 006 que apaga `is_guest`. Sin esta prioridad, una cuenta recién
+  // vinculada seguiría viendo «Guardar cuenta» aunque el servidor ya la deja
+  // crear. Si no hay claim, el perfil decide (y un invitado sigue bloqueado).
+  if (typeof ctx.sessionIsAnonymous === 'boolean') return ctx.sessionIsAnonymous;
+  return Boolean(ctx.profileIsGuest);
 }
 
 /** Con sesión anónima no se abre el creador: se abre «Guardar cuenta». */

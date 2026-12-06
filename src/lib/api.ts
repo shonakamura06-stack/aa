@@ -234,6 +234,39 @@ export async function linkGoogleToGuest(redirectPath = '/'): Promise<void> {
   await supabase.auth.refreshSession();
 }
 
+const TERMS_PENDING_KEY = 'fechaya:terms-pending';
+
+/**
+ * El consentimiento se marca antes de salir a Google y se registra a la
+ * vuelta, cuando ya hay sesión. Así una cuenta creada con Google no queda sin
+ * `terms_accepted_at`, y no se registra nada si la persona no marcó la casilla
+ * o si canceló en Google.
+ */
+export function markTermsAcceptancePending(): void {
+  try {
+    sessionStorage.setItem(TERMS_PENDING_KEY, '1');
+  } catch {
+    /* sin sessionStorage no se registra, pero el acceso sigue funcionando */
+  }
+}
+
+export async function consumePendingTermsAcceptance(version: string): Promise<boolean> {
+  try {
+    if (typeof sessionStorage === 'undefined') return false;
+    if (sessionStorage.getItem(TERMS_PENDING_KEY) !== '1') return false;
+  } catch {
+    return false;
+  }
+  try {
+    await acceptTerms(version);
+    sessionStorage.removeItem(TERMS_PENDING_KEY);
+    return true;
+  } catch {
+    // Se deja la marca: el próximo arranque con sesión lo reintenta.
+    return false;
+  }
+}
+
 export async function signOut(): Promise<void> {
   const { error } = await supabase.auth.signOut();
   if (error) throw error;

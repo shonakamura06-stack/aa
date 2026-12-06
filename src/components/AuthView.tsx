@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useAccessibleModal } from '../hooks/useAccessibleModal';
-import { IS_GOOGLE_AUTH_ENABLED } from '../lib/features';
 import { IS_GUEST_ACCESS_ENABLED, IS_TURNSTILE_ENABLED, TERMS_VERSION } from '../lib/features';
 import { fetchAuthProviders } from '../lib/authProviders';
 import { getDemoMonth } from '../lib/demo';
@@ -77,8 +76,12 @@ export function AuthView({
       alive = false;
     };
   }, []);
-  const anonymousAllowed = IS_GUEST_ACCESS_ENABLED || providers.anonymous;
-  const googleAllowed = IS_GOOGLE_AUTH_ENABLED || providers.google;
+  // El backend manda: si `/auth/v1/settings` no confirma el proveedor, la
+  // interfaz no ofrece nada que vaya a fallar. Para invitados además hace falta
+  // el interruptor de producto, porque abrir sesiones anónimas tiene un coste
+  // de abuso que se activa a propósito (captcha + cuota ya probados).
+  const anonymousAllowed = IS_GUEST_ACCESS_ENABLED && providers.anonymous;
+  const googleAllowed = providers.google;
   const guestEntryAvailable = Boolean(pendingInviteTitle) && anonymousAllowed;
   const [mode, setMode] = useState<AuthMode>(guestEntryAvailable ? 'guest' : 'signup');
   const [email, setEmail] = useState('');
@@ -138,10 +141,19 @@ export function AuthView({
   const activeDay = demoDays[activeDemoIdx] ?? demoDays[5];
 
   async function handleGoogle() {
+    // Con Google se puede crear cuenta desde la pestaña de registro: sin
+    // aceptar Términos y Privacidad no se sale a Google. En «Ya tengo cuenta»
+    // no se exige, porque es un inicio de sesión de una cuenta existente.
+    if (mode === 'signup' && !consentAccepted) {
+      setError('Acepta la Política de Privacidad y los Términos para continuar.');
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
-      await (await import('../lib/api')).signInWithGoogle(pendingInvitePath || '/');
+      const api = await import('../lib/api');
+      if (consentAccepted) api.markTermsAcceptancePending();
+      await api.signInWithGoogle(pendingInvitePath || '/');
     } catch (err) {
       setError(friendlyErrorMessage(err));
       setBusy(false);
