@@ -920,6 +920,34 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-height: 0;
+}
+
+/*
+ * Rigidez del inspector.
+ *
+ * `.desktop-side-tabs` tiene `overflow-x: auto`, así que su altura mínima
+ * automática vale 0: cuando el panel tiene altura fija y el contenido crece
+ * (p. ej. «Mejores fechas» con muchas fechas), el flexbox aplastaba la barra
+ * de pestañas hasta dejarla en una franja de pocos píxeles. Se fija con
+ * `flex: 0 0 auto` y el scroll pasa al contenido del inspector.
+ */
+.side-panel > .desktop-side-tabs,
+.side-panel > .side-top-pick {
+  flex: 0 0 auto;
+}
+
+.side-panel > .inspector-section {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px;
+}
+
+/* Dentro del scroller, cada bloque mantiene su altura: nada se comprime. */
+.side-panel > .inspector-section > * {
+  flex: 0 0 auto;
 }
 
 .desktop-side-tabs {
@@ -1808,8 +1836,9 @@
 .mobile-day-sheet {
   width: 100%;
   max-width: 560px;
-  max-height: 82vh;
+  max-height: 82dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--bg-surface);
   border-top-left-radius: 20px;
   border-top-right-radius: 20px;
@@ -1820,6 +1849,12 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-height: 0;
+}
+
+/* Igual que en el inspector: nada se comprime; scrollea la hoja. */
+.mobile-day-sheet > * {
+  flex: 0 0 auto;
 }
 
 .mobile-sheet-handle {
@@ -2548,7 +2583,17 @@
     position: static;
     height: 100%;
     max-height: 100%;
+    /* Antes: overflow-y: auto. Con el panel entero como scroller, la barra de
+       pestañas (altura mínima 0 por su overflow-x) se aplastaba cuando
+       «Mejores fechas» traía más contenido. Ahora scrollea solo el inspector. */
+    overflow: hidden;
+  }
+
+  .ws-shell.is-calendar-tab .ws-layout.is-pc-fit .side-panel > .inspector-section {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 

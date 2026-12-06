@@ -151,6 +151,11 @@ ver es la pantalla. Esto cubre exactamente eso.
 > 5. Con el clima visible, pulsa «Ocultar clima» y luego «Mostrar clima»: **no** debe volver a pedir
 >    el aviso ni la ciudad. Abre «Cambiar ciudad o permiso» → «Retirar permiso y borrar ciudad»: el
 >    aviso debe reaparecer y el campo quedar vacío. Recarga la página: también debe olvidarse.
+> 6. **Inspector en escritorio**: alterna «Detalle del día» ↔ «Mejores fechas» varias veces con el
+>    junte de más fechas. La barra de pestañas debe quedar **siempre entera y pulsable** arriba, sin
+>    aplastarse ni recortarse; la lista de fechas scrollea dentro del panel. Prueba también con la
+>    ventana baja (1280×700) y con zoom al 200 %. En móvil, abre la hoja del día con muchos votos:
+>    debe conservar el asa y el botón ✕ visibles y scrollear por dentro.
 > 5. «Ocultar clima» → los emojis desaparecen y, si vuelves a abrir, se pide permiso otra vez.
 > **FALLA:** cualquier consulta antes de aceptar, que el emoji tape votos/notas, que la tarjeta del
 > clima se abra fuera de pantalla, cifras sin «sin dato», o que el clima cambie un voto por sí solo.

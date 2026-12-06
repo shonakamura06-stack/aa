@@ -9,6 +9,75 @@ Estados: `PASS` · `FAIL` · `PARCIAL` (se vio parte, falta evidencia) · `ABIER
 
 ---
 
+## Ronda 10 — inspector: la barra de pestañas se aplastaba en «Mejores fechas»
+
+Reportado por Sho con dos capturas de producción: «Detalle del día» se ve bien, pero al cambiar a
+«Mejores fechas» el selector «Detalle del día / Mejores fechas» queda reducido a una franja y el
+contenido aparece cortado arriba.
+
+**Causa real (no era scroll del usuario)**
+
+- El inspector es `.side-panel`: `display: flex; flex-direction: column`, y en escritorio con el
+  calendario ajustado a la ventana (`.ws-layout.is-pc-fit`) tiene `height: 100%` y
+  `overflow-y: auto`, es decir, era **el panel entero** el que scrolleaba.
+- `.desktop-side-tabs` declara `overflow-x: auto`. Con `overflow` distinto de `visible`, la **altura
+  mínima automática del ítem flex vale 0**, así que al crecer el contenido de «Mejores fechas» el
+  flexbox repartía la falta de espacio comprimiendo la barra de pestañas hasta dejarla en unos pocos
+  píxeles. El resto del contenido no encogía porque tiene `overflow: visible` (mínimo = contenido) y
+  se desbordaba dentro del panel que scrolleaba.
+- Por eso el bug solo aparecía con la pestaña de contenido largo, y se veía como "recortado arriba".
+
+**Arreglo (mínimo, sin rediseño)**
+
+- `.side-panel`: `min-height: 0`. La barra de pestañas y la tarjeta «Mejor opción» pasan a
+  `flex: 0 0 auto`: **nunca se comprimen**.
+- El scroll se mueve al contenido: `.side-panel > .inspector-section` es ahora `flex: 1 1 auto;
+  min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 8px`, con sus
+  hijos en `flex: 0 0 auto` (nada se comprime dentro del scroller).
+- En `.is-pc-fit` el panel deja de scrollear (`overflow: hidden`) y scrolla solo la sección. Las dos
+  pestañas quedan fijas arriba y se pueden usar siempre; cada lista larga se recorre dentro.
+- Hoja móvil del día (`.mobile-day-sheet`): `min-height: 0`, `max-height: 82dvh` y sus bloques en
+  `flex: 0 0 auto`, para que nunca se aplaste la cabecera con el botón de cerrar.
+
+**Otros componentes con el mismo patrón, revisados**
+
+- `.ws-tabs-bar` y `.mobile-cal-subtabs`: viven fuera de contenedores con altura fija (scrollea la
+  página) → sin cambios necesarios.
+- `.plan-subtabs`: `flex-wrap` y sin `overflow`, no puede colapsar → sin cambios.
+- `.composer-sheet`: `overflow: hidden` + `.composer-body` con `overflow-y: auto` (cabecera y pie con
+  `overflow: visible`, protegidos por su mínimo automático) → sin cambios.
+- `.modal-sheet`: es de bloque (no flex) con `overflow-y: auto`, así que su cabecera no participa del
+  reparto flex → sin cambios.
+- `.popover-menu.is-anchored` y `.tour-bubble`: flex con scroll propio, hijos con `overflow: visible`
+  → sin cambios; quedan como candidatos a revisión visual si Sho ve algo raro.
+- **No afirmo que todos los rincones queden perfectos**: esto es una auditoría de CSS + estructura,
+  no una medición de navegador (ver limitaciones).
+
+**Test de regresión**
+
+- `tests/layoutInspector.test.ts` (9 casos): invariantes de CSS que impiden exactamente este bug
+  (barra no comprimible, panel sin scroll propio en `.is-pc-fit`, sección como scroller sin
+  `max-height`, hijos rígidos, hoja móvil sin doble scroll, modales/composer con su patrón) y
+  estructura del `<aside>` (pestañas antes del contenido, lista de `rankedDates` dentro del área que
+  scrollea, una sola sección visible por condición y no por recorte).
+- Comprobado en rojo: con el CSS anterior **4 de 9 casos fallan**; con el arreglo, 9 de 9 en verde.
+
+**Comprobado**
+
+- `npx tsc -b` limpio · `npx vitest run` → **26 archivos / 208 tests** · `npm run build` ✓.
+
+**Limitaciones (importante)**
+
+- **No hay navegador ni motor de layout en esta herramienta**: no pude medir alturas reales ni tomar
+  capturas a 320/390/768/1440 px ni con altura reducida, ni con zoom. La verificación es de
+  invariantes de CSS + estructura, y se comprobó que el test detecta el CSS defectuoso.
+- Sin datos reales no pude probar «Mejores fechas» con 16 fechas: la lista larga se cubre por
+  estructura (mismo scroller, sin `max-height`), no por medición.
+- Queda pendiente para Sho: 1440×900 y 1280×700 en escritorio (ambas pestañas), 320/390/768 en móvil
+  (hoja del día con muchos votos y con el clima abierto) y zoom 200 %; comprobar que la barra queda
+  entera, que Tab recorre los botones del ranking sin recortes y que Escape/cierre de la hoja siguen
+  funcionando.
+
 ## Ronda 9 — bug de producción: ocultar no limpiaba el calendario
 
 Reportado por Sho en producción: eligió Santa Cruz, aceptó el clima y pulsó «Ocultar clima» en el
