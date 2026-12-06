@@ -175,7 +175,8 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
               <li>
                 <strong>Consentimiento:</strong> registrar la aceptación de estos documentos con
                 fecha y versión. El clima es una capa aparte: se pide permiso antes de consultar y
-                se puede revocar en cualquier momento con «Ocultar clima».
+                se puede revocar en cualquier momento con «Retirar permiso y borrar ciudad»;
+                «Ocultar clima» solo esconde la capa y cancela las consultas.
               </li>
               <li>
                 <strong>Interés legítimo:</strong> seguridad del servicio, prevención de abuso
