@@ -1,4 +1,4 @@
-# Junte · config de Vercel (archivo único: no agregar vercel.json).
+# Fechaya · config de Vercel (archivo único: no agregar vercel.json).
 #
 # Estrategia de rutas:
 #  - Cada ruta pública se genera además como HTML propio en `dist/<ruta>/index.html`
@@ -167,7 +167,7 @@ source = "/(.*)"
   key = "Strict-Transport-Security"
   value = "max-age=63072000; includeSubDomains; preload"
 
-  # Aislamiento de contexto: nadie puede abrir Junte dentro de un iframe ajeno
+  # Aislamiento de contexto: nadie puede abrir Fechaya dentro de un iframe ajeno
   # ni leer recursos nuestros desde otro origen.
   [[headers.headers]]
   key = "Cross-Origin-Opener-Policy"

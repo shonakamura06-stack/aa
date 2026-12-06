@@ -316,7 +316,7 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
   const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1024;
 
   return (
-    <div className="tour-overlay" role="dialog" aria-modal="true" aria-label="Guía rápida de Junte">
+    <div className="tour-overlay" role="dialog" aria-modal="true" aria-label="Guía rápida de Fechaya">
       {/* Click outside closes */}
       <div className="tour-backdrop-click" onClick={onClose} />
 

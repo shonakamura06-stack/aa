@@ -92,7 +92,7 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
         <article className="prose-card">
           <div>
             <p className="section-kicker">Privacidad y protección de datos</p>
-            <h1>Política de privacidad de Junte</h1>
+            <h1>Política de privacidad de Fechaya</h1>
             <p style={{ marginTop: 6 }}>
               Última actualización: <strong>{LAST_UPDATED}</strong> · Responsable:{' '}
               <strong>Sho Nakamura</strong> (Santa Cruz de la Sierra, Bolivia) · Sitio: {siteOrigin}
@@ -263,7 +263,7 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
           <section>
             <h2>5. Menores de edad y cambios</h2>
             <p>
-              Junte no está dirigido a menores de 16 años. Si un menor registró datos sin
+              Fechaya no está dirigido a menores de 16 años. Si un menor registró datos sin
               autorización, avísanos por soporte para eliminar la cuenta. Cuando actualicemos esta
               política cambiaremos la fecha superior y avisaremos dentro de la aplicación ante
               cambios relevantes.
@@ -311,10 +311,10 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
           </div>
 
           <section>
-            <h2>1. Qué es Junte y edad mínima</h2>
+            <h2>1. Qué es Fechaya y edad mínima</h2>
             <p>
-              Junte es una herramienta web gratuita para coordinar fechas en grupo, registrar
-              disponibilidad y organizar qué lleva cada persona a un encuentro. Al usar Junte aceptas
+              Fechaya es una herramienta web gratuita para coordinar fechas en grupo, registrar
+              disponibilidad y organizar qué lleva cada persona a un encuentro. Al usar Fechaya aceptas
               estos términos y declaras tener al menos 16 años.
             </p>
           </section>
@@ -338,7 +338,7 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
           <section>
             <h2>3. Propiedad intelectual</h2>
             <p>
-              La marca Junte, su diseño y código pertenecen a Sho Nakamura. Los datos y planes que
+              La marca Fechaya, su diseño y código pertenecen a Sho Nakamura. Los datos y planes que
               creas con tu grupo siguen siendo de sus participantes.
             </p>
           </section>
@@ -346,8 +346,8 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
           <section>
             <h2>4. Disponibilidad y limitación de responsabilidad</h2>
             <p>
-              Trabajamos para mantener Junte estable y rápido, pero el servicio se ofrece “tal cual”
-              y según disponibilidad. En la medida permitida por la ley, Junte no se responsabiliza
+              Trabajamos para mantener Fechaya estable y rápido, pero el servicio se ofrece “tal cual”
+              y según disponibilidad. En la medida permitida por la ley, Fechaya no se responsabiliza
               por pérdidas indirectas, planes cancelados, errores de horario o lo que ocurra en los
               encuentros organizados con la herramienta. Revisa siempre los datos antes de confirmar.
             </p>

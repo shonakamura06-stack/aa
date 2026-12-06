@@ -1,14 +1,14 @@
 {
   "siteUrl": "https://junte-agenda.vercel.app",
-  "siteName": "Junte",
+  "siteName": "Fechaya",
   "home": {
-    "title": "Junte · Elige la fecha para juntarte con tu grupo",
-    "description": "Calendario privado para grupos: vota los días que puedes, reparte qué llevar y confirma por WhatsApp. Gratis, sin publicidad y sin cuentas de pago.",
+    "title": "Fechaya · Organiza juntes y eventos con tu grupo",
+    "description": "Elige la fecha con tu grupo, reparte qué llevar y confirma por WhatsApp. Calendario grupal gratis y privado por enlace.",
     "h1": "Pónganle fecha al próximo junte",
     "lead": "Comparte un enlace, cada quien marca cuándo puede y el grupo ve el mejor día en un calendario. Después reparten qué llevar y confirman sin mil mensajes.",
     "faq": [
       {
-        "q": "¿Junte es gratis?",
+        "q": "¿Fechaya es gratis?",
         "a": "Sí. No hay planes de pago, anuncios ni venta de datos. Creas tu cuenta, compartes el enlace y listo."
       },
       {
@@ -28,28 +28,28 @@
   "static": [
     {
       "path": "/sobre",
-      "title": "Quiénes hacemos Junte y por qué",
-      "description": "Junte es una agenda gratuita para organizar juntes y eventos entre amigos. Quién lo hace, desde dónde y con qué criterios de privacidad.",
-      "h1": "Sobre Junte",
+      "title": "Quiénes hacemos Fechaya y por qué",
+      "description": "Fechaya es una agenda gratuita para organizar juntes y eventos entre amigos. Quién lo hace, desde dónde y con qué criterios de privacidad.",
+      "h1": "Sobre Fechaya",
       "updated": "2026-12-04"
     },
     {
       "path": "/privacidad",
-      "title": "Política de Privacidad · Junte",
-      "description": "Qué datos guarda Junte, para qué, cuánto tiempo y cómo ejercer tus derechos de acceso, rectificación, eliminación y exportación.",
+      "title": "Política de Privacidad · Fechaya",
+      "description": "Qué datos guarda Fechaya, para qué, cuánto tiempo y cómo ejercer tus derechos de acceso, rectificación, eliminación y exportación.",
       "h1": "Política de Privacidad",
       "updated": "2026-12-04"
     },
     {
       "path": "/terminos",
-      "title": "Términos del Servicio · Junte",
-      "description": "Reglas de uso de Junte: cuentas, contenido, límites razonables, edad mínima y responsabilidades de cada parte.",
+      "title": "Términos del Servicio · Fechaya",
+      "description": "Reglas de uso de Fechaya: cuentas, contenido, límites razonables, edad mínima y responsabilidades de cada parte.",
       "h1": "Términos del Servicio",
       "updated": "2026-12-04"
     },
     {
       "path": "/soporte",
-      "title": "Soporte y contacto · Junte",
+      "title": "Soporte y contacto · Fechaya",
       "description": "Escríbenos si algo no funciona, si quieres eliminar tu cuenta o si necesitas ejercer tus derechos de datos.",
       "h1": "Soporte",
       "updated": "2026-12-04"
@@ -58,8 +58,8 @@
   "landing": [
     {
       "path": "/organizar-juntes",
-      "title": "Organizar juntes sin caos: guía práctica y gratis",
-      "description": "Cómo organizar juntes paso a paso: elegir fecha con un calendario grupal, repartir qué llevar y confirmar por WhatsApp. Gratis y privado.",
+      "title": "Fechaya: organizar juntes sin caos y gratis",
+      "description": "Fechaya: cómo organizar juntes paso a paso: elegir fecha con un calendario grupal, repartir qué llevar y confirmar por WhatsApp. Gratis y privado.",
       "h1": "Organizar juntes sin caos (ni grupos infinitos)",
       "updated": "2026-12-04",
       "lead": "Organizar un junte debería tomar dos minutos, no dos días de mensajes cruzados. La diferencia casi nunca está en el grupo: está en el orden en que se toman las decisiones.",
@@ -74,7 +74,7 @@
         {
           "h2": "Una votación de fechas en lugar de veinte mensajes",
           "paragraphs": [
-            "En Junte creas el junte, eliges el rango de fechas (por ejemplo, del 9 al 22 de un mes) y compartes un enlace privado. Cada persona entra sin instalar nada, marca los días que puede, los que tal vez y los que no, y opcionalmente deja una razón: \"viaje de trabajo\", \"salgo a las 19\", \"no consigo quién cuide a mi hija\".",
+            "En Fechaya creas el junte, eliges el rango de fechas (por ejemplo, del 9 al 22 de un mes) y compartes un enlace privado. Cada persona entra sin instalar nada, marca los días que puede, los que tal vez y los que no, y opcionalmente deja una razón: \"viaje de trabajo\", \"salgo a las 19\", \"no consigo quién cuide a mi hija\".",
             "El calendario se colorea solo. El día con más disponibilidad se destaca como mejor opción, y puedes fijar un mínimo de personas para que un día cuente como viable. Es la misma lógica de una encuesta de fecha, pero sin cuentas nuevas ni correos cruzados."
           ]
         },
@@ -88,7 +88,7 @@
         {
           "h2": "La logística que siempre se olvida",
           "paragraphs": [
-            "Hay tres datos que evitan la mayoría de los malentendidos: la hora exacta, la dirección con enlace al mapa y el lugar de encuentro. Junte guarda los tres en la misma tarjeta y los deja listos para copiar al chat.",
+            "Hay tres datos que evitan la mayoría de los malentendidos: la hora exacta, la dirección con enlace al mapa y el lugar de encuentro. Fechaya guarda los tres en la misma tarjeta y los deja listos para copiar al chat.",
             "El enlace del lugar acepta Google Maps, Waze, OpenStreetMap o Apple Maps, siempre por https. Así nadie termina buscando \"la casa de Vale\" en tres aplicaciones distintas mientras el resto ya está esperando."
           ]
         },
@@ -111,7 +111,7 @@
         },
         {
           "q": "¿Cuánto cuesta?",
-          "a": "Nada. Junte es gratis, no tiene planes de pago, no muestra publicidad y no vende datos."
+          "a": "Nada. Fechaya es gratis, no tiene planes de pago, no muestra publicidad y no vende datos."
         },
         {
           "q": "¿Puedo usarlo desde el celular?",
@@ -126,8 +126,8 @@
     },
     {
       "path": "/organizar-eventos",
-      "title": "Organizar eventos en grupo: fechas, tareas y qué llevar",
-      "description": "Guía para organizar eventos en grupo: elegir fecha, repartir tareas, coordinar qué lleva cada uno y dejar todo por escrito en un solo enlace.",
+      "title": "Fechaya: organizar eventos en grupo sin perder el hilo",
+      "description": "Fechaya: guía para organizar eventos en grupo: elegir fecha, repartir tareas, coordinar qué lleva cada uno y dejar todo por escrito en un solo enlace.",
       "h1": "Organizar eventos en grupo sin perder el hilo",
       "updated": "2026-12-04",
       "lead": "Cumpleaños, reuniones familiares, partidos, cenas de equipo o un viaje corto: todo evento en grupo falla o fluye según cómo se reparte la información. Esta guía ordena ese trabajo en cuatro decisiones.",
@@ -142,7 +142,7 @@
         {
           "h2": "Decisión 2: quién hace qué",
           "paragraphs": [
-            "La lista de tareas es lo que separa un evento tranquilo de una carrera de último minuto. En Junte puedes agregar tareas cortas, asignarlas a una persona del grupo y marcarlas como listas. Son tareas simples: reservar la mesa, comprar carbón, confirmar el local, avisar al portero.",
+            "La lista de tareas es lo que separa un evento tranquilo de una carrera de último minuto. En Fechaya puedes agregar tareas cortas, asignarlas a una persona del grupo y marcarlas como listas. Son tareas simples: reservar la mesa, comprar carbón, confirmar el local, avisar al portero.",
             "Lo importante es que la lista viva donde vive la fecha. Si las tareas están en un chat y la fecha en otro lado, alguien va a quedar sin enterarse."
           ]
         },
@@ -201,8 +201,8 @@
     },
     {
       "path": "/calendario-grupal",
-      "title": "Calendario grupal: elegir la fecha entre todos",
-      "description": "Qué es un calendario grupal, cómo se usa para elegir fecha para una reunión o juntada y por qué es más rápido que preguntar en el chat.",
+      "title": "Fechaya: calendario grupal para elegir la fecha",
+      "description": "Fechaya: qué es un calendario grupal, cómo se usa para elegir fecha para una reunión o juntada y por qué es más rápido que preguntar en el chat.",
       "h1": "Calendario grupal para elegir la fecha entre todos",
       "updated": "2026-12-04",
       "lead": "Un calendario grupal muestra en una sola vista qué días puede cada persona. Sirve para juntadas, reuniones, clases, turnos de voluntarios o cualquier decisión donde la disponibilidad de varios define la fecha.",
@@ -225,7 +225,7 @@
           "h2": "Encuesta de fecha sin cuentas nuevas",
           "paragraphs": [
             "Las encuestas de fecha suelen pedir que cada persona cree una cuenta o instale una app. Eso reduce la participación: la mitad del grupo nunca completa el formulario.",
-            "En Junte, quien organiza crea la cuenta y comparte un enlace. El invitado abre el enlace en el navegador, escribe su nombre y vota en menos de un minuto. No hay contraseñas nuevas ni correos de confirmación para los invitados."
+            "En Fechaya, quien organiza crea la cuenta y comparte un enlace. El invitado abre el enlace en el navegador, escribe su nombre y vota en menos de un minuto. No hay contraseñas nuevas ni correos de confirmación para los invitados."
           ]
         },
         {
@@ -276,8 +276,8 @@
     },
     {
       "path": "/que-llevar-a-un-asado",
-      "title": "Qué llevar a un asado: lista completa y cómo repartirla",
-      "description": "Lista de qué llevar a un asado: carne, acompañamientos, bebidas, hielo, carbón y postre. Cuánto calcular por persona y cómo repartirlo sin repetir.",
+      "title": "Fechaya: qué llevar a un asado y cómo repartirlo",
+      "description": "Fechaya: lista de qué llevar a un asado: carne, acompañamientos, bebidas, hielo, carbón y postre. Cuánto calcular por persona y cómo repartirlo sin repetir.",
       "h1": "Qué llevar a un asado: lista real y cómo repartirla",
       "updated": "2026-12-04",
       "lead": "Nadie quiere ser quien lleva la tercera bolsa de pan. Esta es una lista práctica de qué llevar a un asado, cuánto calcular por persona y cómo repartir los ítems antes de que todos compren lo mismo.",
@@ -286,7 +286,7 @@
           "h2": "La regla de oro: pregunta antes de comprar",
           "paragraphs": [
             "Antes de salir al mercado, revisa la lista del grupo. Si el asado es a la canasta, alguien debería llevar el control: una lista con tres estados (disponible, lo llevo yo, ya está cubierto) evita el clásico exceso de gaseosa y la falta de carbón.",
-            "En Junte la lista de qué llevar está dentro del mismo enlace del evento. Cada persona reclama su ítem y puede dejar una nota: \"llevo dos kilos de chorizo, llego 18:30\". Si algo ya está cubierto, se marca y deja de aparecer como pendiente."
+            "En Fechaya la lista de qué llevar está dentro del mismo enlace del evento. Cada persona reclama su ítem y puede dejar una nota: \"llevo dos kilos de chorizo, llego 18:30\". Si algo ya está cubierto, se marca y deja de aparecer como pendiente."
           ]
         },
         {
@@ -351,11 +351,11 @@
     },
     {
       "path": "/alternativa-a-doodle",
-      "title": "Alternativa a Doodle en español, gratis y sin cuentas",
-      "description": "Buscas una alternativa a Doodle para coordinar fechas: calendario grupal, enlace privado, sin instalar apps y con lista de qué llevar incluida.",
+      "title": "Fechaya: alternativa a Doodle en español y gratis",
+      "description": "Fechaya: buscas una alternativa a Doodle para coordinar fechas: calendario grupal, enlace privado, sin instalar apps y con lista de qué llevar incluida.",
       "h1": "Una alternativa a Doodle pensada para juntadas",
       "updated": "2026-12-04",
-      "lead": "Doodle resolvió hace años el problema de coordinar horarios. Junte resuelve el mismo problema para grupos de amigos, familias y equipos pequeños, con dos diferencias: está en español y no necesita que los invitados creen una cuenta.",
+      "lead": "Doodle resolvió hace años el problema de coordinar horarios. Fechaya resuelve el mismo problema para grupos de amigos, familias y equipos pequeños, con dos diferencias: está en español y no necesita que los invitados creen una cuenta.",
       "sections": [
         {
           "h2": "Qué problema resuelve una encuesta de fecha",
@@ -381,8 +381,8 @@
         {
           "h2": "Cuándo sí conviene una herramienta más grande",
           "paragraphs": [
-            "Si necesitas integraciones con calendarios corporativos, reservas con pago o encuestas con lógica condicional, una suite de agenda puede ser mejor opción. Junte no intenta ser eso.",
-            "Junte está hecho para el caso más frecuente: un grupo de personas que se conoce, quiere verse pronto y no quiere administrar software para lograrlo."
+            "Si necesitas integraciones con calendarios corporativos, reservas con pago o encuestas con lógica condicional, una suite de agenda puede ser mejor opción. Fechaya no intenta ser eso.",
+            "Fechaya está hecho para el caso más frecuente: un grupo de personas que se conoce, quiere verse pronto y no quiere administrar software para lograrlo."
           ]
         },
         {
@@ -419,7 +419,7 @@
         },
         {
           "q": "¿Puedo importar una encuesta que ya hice en otra herramienta?",
-          "a": "No hace falta importar nada: comparte el enlace de Junte en el mismo grupo y, si quieres, deja la encuesta anterior como referencia hasta que todos hayan votado en la nueva."
+          "a": "No hace falta importar nada: comparte el enlace de Fechaya en el mismo grupo y, si quieres, deja la encuesta anterior como referencia hasta que todos hayan votado en la nueva."
         }
       ],
       "related": [

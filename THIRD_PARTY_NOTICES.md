@@ -1,6 +1,6 @@
 # Avisos de terceros
 
-Junte usa software y servicios de terceros. Este archivo resume licencias y atribuciones.
+Fechaya usa software y servicios de terceros. Este archivo resume licencias y atribuciones.
 
 ## Bibliotecas (código)
 
@@ -35,5 +35,5 @@ como propias.
 
 ## Marcas
 
-"Junte" y su logotipo son marcas del proyecto. Este documento no concede licencia
+"Fechaya" y su logotipo son marcas del proyecto. Este documento no concede licencia
 sobre ellas; la licencia MIT del repositorio cubre el código, no la identidad visual.

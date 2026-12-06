@@ -6,9 +6,9 @@ import {
   getMonthGrid,
   isDateSelectable,
 } from '../src/lib/calendar';
-import type { Junte, JunteVote } from '../src/types';
+import type { Fechaya, JunteVote } from '../src/types';
 
-const BASE_JUNTE: Junte = {
+const BASE_JUNTE: Fechaya = {
   id: 'junte-1',
   owner_id: 'u1',
   title: 'Churrasco del grupo',
@@ -138,7 +138,7 @@ describe('Calendar Consensus & Owner Rules Engine', () => {
   });
 
   it('evaluates maybe votes, percentage/min_count quorum, and required VIP members', () => {
-    const pctJunte: Junte = { ...BASE_JUNTE, quorum_mode: 'percentage', quorum_value: 50 };
+    const pctJunte: Fechaya = { ...BASE_JUNTE, quorum_mode: 'percentage', quorum_value: 50 };
     const maybeOnly = computeDaySummary(
       '2026-12-15',
       pctJunte,
@@ -192,7 +192,7 @@ describe('Calendar Consensus & Owner Rules Engine', () => {
   });
 
   it('explains why disabled dates cannot be voted on', () => {
-    const weekendOnly: Junte = {
+    const weekendOnly: Fechaya = {
       ...BASE_JUNTE,
       date_range_start: '2026-12-05',
       date_range_end: '2026-12-20',

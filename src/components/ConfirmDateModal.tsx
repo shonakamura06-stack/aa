@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { formatLongDate } from '../lib/calendar';
-import type { Junte } from '../types';
+import type { Fechaya } from '../types';
 import { ClockTimePicker } from './ClockTimePicker';
 
 interface ConfirmDateModalProps {
-  junte: Junte;
+  junte: Fechaya;
   dateISO: string;
   availableCount: number;
   maybeCount: number;

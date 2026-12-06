@@ -6,7 +6,7 @@ import type {
   BringItemDraft,
   BringItemType,
   ExpenseCurrency,
-  Junte,
+  Fechaya,
   JunteActivity,
   JunteBringCheck,
   JunteBringItem,
@@ -88,7 +88,7 @@ export interface UpdateJunteSettingsInput {
 }
 
 export interface JunteWorkspaceData {
-  junte: Junte;
+  junte: Fechaya;
   members: JunteMember[];
   votes: JunteVote[];
   activity: JunteActivity[];
@@ -281,7 +281,7 @@ export async function exportMyData(userId: string): Promise<Record<string, unkno
 
   return {
     exported_at: new Date().toISOString(),
-    service: 'Junte · Calendario grupal (Sho Nakamura)',
+    service: 'Fechaya · Calendario grupal (Sho Nakamura)',
     profile: profileRes.data,
     memberships: membershipsRes.data ?? [],
     juntes: juntesData ?? [],
@@ -342,7 +342,7 @@ export async function fetchMyJuntes(): Promise<JunteListItem[]> {
   return (Array.isArray(data) ? data : []) as JunteListItem[];
 }
 
-export async function createJunte(input: CreateJunteInput): Promise<Junte> {
+export async function createJunte(input: CreateJunteInput): Promise<Fechaya> {
   const title = sanitizeText(input.title, false);
   if (title.length < 3 || title.length > 120) {
     throw new Error('INVALID_NAME: El título debe tener entre 3 y 120 caracteres.');
@@ -376,7 +376,7 @@ export async function createJunte(input: CreateJunteInput): Promise<Junte> {
     p_bring_everyone_title: input.bring_everyone_title ?? '',
   });
   if (error) throw error;
-  return data as Junte;
+  return data as Fechaya;
 }
 
 export async function getJuntePreviewByCode(code: string): Promise<JuntePreview> {
@@ -506,8 +506,8 @@ export async function fetchJunteWorkspace(junteId: string): Promise<JunteWorkspa
     };
   });
 
-  const junteWithCode: Junte = {
-    ...(junteRes.data as Omit<Junte, 'invite_code'>),
+  const junteWithCode: Fechaya = {
+    ...(junteRes.data as Omit<Fechaya, 'invite_code'>),
     invite_code: inviteCodeRes.error ? null : ((inviteCodeRes.data as string | null) ?? null),
   };
 
@@ -671,13 +671,13 @@ export async function toggleBringCheck(
   return data as { item_id: string; junte_id: string; user_id: string; checked: boolean };
 }
 
-export async function duplicateJunte(junteId: string, newTitle?: string): Promise<Junte> {
+export async function duplicateJunte(junteId: string, newTitle?: string): Promise<Fechaya> {
   const { data, error } = await supabase.rpc('duplicate_junte', {
     p_junte_id: junteId,
     p_new_title: newTitle ?? null,
   });
   if (error) throw error;
-  return data as Junte;
+  return data as Fechaya;
 }
 
 export async function upsertJunteRsvp(
@@ -875,7 +875,7 @@ export async function setMemberRequired(
 export async function updateJunteSettings(
   junteId: string,
   input: UpdateJunteSettingsInput,
-): Promise<Junte> {
+): Promise<Fechaya> {
   const locationUrlError = validateLocationUrl(
     (input as { location_url?: string }).location_url ?? '',
   );
@@ -909,7 +909,7 @@ export async function updateJunteSettings(
     p_bring_everyone_title: input.bring_everyone_title ?? null,
   });
   if (error) throw error;
-  return data as Junte;
+  return data as Fechaya;
 }
 
 export async function setConfirmedDate(
@@ -920,7 +920,7 @@ export async function setConfirmedDate(
   confirmedNote = '',
   locationAddress?: string | null,
   locationUrl?: string | null,
-): Promise<Junte> {
+): Promise<Fechaya> {
   const { data, error } = await supabase.rpc('set_confirmed_date', {
     p_junte_id: junteId,
     p_confirmed_date: confirmedDate,
@@ -931,7 +931,7 @@ export async function setConfirmedDate(
     p_location_url: locationUrl ?? null,
   });
   if (error) throw error;
-  return data as Junte;
+  return data as Fechaya;
 }
 
 export async function rotateInviteCode(junteId: string): Promise<string> {

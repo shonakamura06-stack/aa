@@ -1,4 +1,4 @@
-import type { DaySummary, DayVisualState, Junte, JunteVote } from '../types';
+import type { DaySummary, DayVisualState, Fechaya, JunteVote } from '../types';
 
 export const WEEKDAY_LABELS_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'] as const;
 export const WEEKDAY_ORDER_MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0] as const;
@@ -102,7 +102,7 @@ export function formatRelativeTimeEs(isoTimestamp: string): string {
   );
 }
 
-export function isDateSelectable(junte: Junte, isoDate: string, todayISO = getTodayISO()): boolean {
+export function isDateSelectable(junte: Fechaya, isoDate: string, todayISO = getTodayISO()): boolean {
   if (isoDate < todayISO) return false;
   if (isoDate < junte.date_range_start || isoDate > junte.date_range_end) return false;
   const dow = parseISODate(isoDate).getDay(); // 0=Dom .. 6=Sab
@@ -110,7 +110,7 @@ export function isDateSelectable(junte: Junte, isoDate: string, todayISO = getTo
 }
 
 export function explainDisabledDate(
-  junte: Junte,
+  junte: Fechaya,
   isoDate: string,
   todayISO = getTodayISO(),
 ): string | null {
@@ -187,7 +187,7 @@ export function getMonthGrid(year: number, monthIndex: number): CalendarCell[] {
  */
 export function computeDaySummary(
   iso: string,
-  junte: Junte,
+  junte: Fechaya,
   votesForDay: JunteVote[],
   currentUserId: string,
   totalMembers: number,
@@ -297,7 +297,7 @@ export interface RankedDay {
  * 2. Fallback to partial days sorted by highest net score (available - unavailable * 2).
  */
 export function computeBestDays(
-  junte: Junte,
+  junte: Fechaya,
   votes: JunteVote[],
   todayISO = getTodayISO(),
   limit = 5,
@@ -411,7 +411,7 @@ export function shiftMonth(year: number, monthIndex: number, delta: number): { y
   return { year: d.getFullYear(), month: d.getMonth() };
 }
 
-export function enumerateSelectableDates(junte: Junte, todayISO = getTodayISO()): string[] {
+export function enumerateSelectableDates(junte: Fechaya, todayISO = getTodayISO()): string[] {
   const start = junte.date_range_start > todayISO ? junte.date_range_start : todayISO;
   const end = junte.date_range_end;
   if (start > end) return [];

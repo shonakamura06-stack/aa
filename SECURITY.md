@@ -1,4 +1,4 @@
-# Seguridad en Junte
+# Seguridad en Fechaya
 
 ## Cómo reportar una vulnerabilidad
 

@@ -1,4 +1,4 @@
-# Junte · Agenda de grupo
+# Fechaya · Organiza juntes y eventos con tu grupo
 
 Aplicación web colaborativa en tiempo real para organizar juntes con amigos, acordar la mejor fecha en un calendario compartido y registrar motivos o conflictos importantes para el grupo.
 

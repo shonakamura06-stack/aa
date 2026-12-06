@@ -10,9 +10,9 @@ import {
   isValidInviteCode,
   sanitizeText,
 } from '../src/lib/security';
-import type { Junte } from '../src/types';
+import type { Fechaya } from '../src/types';
 
-const SAMPLE_JUNTE: Junte = {
+const SAMPLE_JUNTE: Fechaya = {
   id: '11111111-1111-4111-8111-111111111111',
   owner_id: '22222222-2222-4222-8222-222222222222',
   title: 'Asado de fin de año',
@@ -70,16 +70,16 @@ describe('Security & Anti-Hack Defenses', () => {
   });
 
   it('prevents RFC 5545 ICS calendar property injection (CRLF smuggling)', () => {
-    const maliciousJunte: Junte = {
+    const maliciousJunte: Fechaya = {
       ...SAMPLE_JUNTE,
-      title: 'Junte\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:PWNED',
+      title: 'Fechaya\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:PWNED',
       location_hint: 'Casa;ATTENDEE:mailto:victim@test.com',
     };
     const ics = buildIcsCalendarFile(maliciousJunte);
     expect(ics).not.toBeNull();
     // Injected VALARM must NEVER appear as a standalone line
     expect(ics!).not.toMatch(/\r\nBEGIN:VALARM\r\n/);
-    expect(ics!).toContain('SUMMARY:Junte\\nBEGIN:VALARM\\nACTION:DISPLAY\\nDESCRIPTION:PWNED');
+    expect(ics!).toContain('SUMMARY:Fechaya\\nBEGIN:VALARM\\nACTION:DISPLAY\\nDESCRIPTION:PWNED');
     expect(ics!).toContain('LOCATION:Casa\\;ATTENDEE:mailto:victim@test.com');
     expect(escapeIcsText('a,b;c\\d\ne')).toBe('a\\,b\\;c\\\\d\\ne');
   });

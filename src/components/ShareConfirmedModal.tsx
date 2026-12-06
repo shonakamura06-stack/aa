@@ -3,10 +3,10 @@ import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { formatLongDate } from '../lib/calendar';
 import { canvasToPngBlob, renderConfirmedInviteCanvas } from '../lib/inviteCard';
 import { buildInviteUrl, buildWhatsAppShareText } from '../lib/security';
-import type { Junte, JunteBringCheck, JunteBringItem, JunteMember } from '../types';
+import type { Fechaya, JunteBringCheck, JunteBringItem, JunteMember } from '../types';
 
 interface ShareConfirmedModalProps {
-  junte: Junte;
+  junte: Fechaya;
   members: JunteMember[];
   bringItems: JunteBringItem[];
   bringChecks: JunteBringCheck[];

@@ -39,7 +39,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 className="btn btn-primary"
                 onClick={() => window.location.reload()}
               >
-                Recargar Junte
+                Recargar Fechaya
               </button>
               <button
                 type="button"

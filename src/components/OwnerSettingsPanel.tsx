@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { WEEKDAY_LABELS } from '../lib/calendar';
 import { deleteJunte, rotateInviteCode, updateJunteSettings } from '../lib/api';
 import { friendlyErrorMessage } from '../lib/security';
-import type { Junte, QuorumMode, TimeMode } from '../types';
+import type { Fechaya, QuorumMode, TimeMode } from '../types';
 import { ClockTimePicker } from './ClockTimePicker';
 import { DateRangePicker } from './DateRangePicker';
 
@@ -15,8 +15,8 @@ function toLocalDatetimeInput(iso: string | null): string {
 }
 
 interface OwnerSettingsPanelProps {
-  junte: Junte;
-  onUpdated: (junte: Junte) => void;
+  junte: Fechaya;
+  onUpdated: (junte: Fechaya) => void;
   onDeleted: () => void;
   onToast: (msg: string, tone?: 'default' | 'ok' | 'danger') => void;
 }

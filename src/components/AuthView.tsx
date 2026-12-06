@@ -512,7 +512,7 @@ export function AuthView({
         {/* ─── AUTHENTIC INTERACTIVE CALENDAR SAMPLE ─── */}
         <div
           className="agenda-preview"
-          aria-label="Ejemplo interactivo de un calendario grupal en Junte"
+          aria-label="Ejemplo interactivo de un calendario grupal en Fechaya"
         >
           <div className="agenda-preview-head">
             <div>
@@ -604,7 +604,7 @@ export function AuthView({
             <span className="journey-step-num tabular-nums">01</span>
             <h3>Propones el rango y mandas un enlace</h3>
             <p>
-              Defines el plan, los días posibles y una hora tentativa. Junte genera un enlace privado
+              Defines el plan, los días posibles y una hora tentativa. Fechaya genera un enlace privado
               que pegas en tu grupo de WhatsApp: solo entran quienes tienen ese enlace.
             </p>
           </div>

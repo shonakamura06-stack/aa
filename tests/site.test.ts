@@ -21,7 +21,7 @@ describe('constantes del sitio', () => {
     const title = SITE_TITLE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     expect(html).toMatch(new RegExp(`<title>${title}</title>`));
     // Open Graph y Twitter usan el mismo título corto, no una variante distinta.
-    expect(html).toContain('content="Junte · Elige la fecha para juntarte con tu grupo"');
+    expect(html).toContain(`content="${SITE_TITLE}"`);
   });
 
   it('el correo de privacidad es opcional y cae en el formulario de soporte', () => {
@@ -31,7 +31,7 @@ describe('constantes del sitio', () => {
     if (PRIVACY_CONTACT_EMAIL.trim().length === 0) {
       expect(email).toBeNull();
       expect(contact).toBe(`Contact: ${getSupportUrl()}`);
-      expect(contact).toBe('Contact: https://junte-agenda.vercel.app/soporte');
+      expect(contact).toBe(`Contact: ${SITE_URL}/soporte`);
     } else {
       expect(email).toBe(PRIVACY_CONTACT_EMAIL.trim());
       expect(contact).toBe(`Contact: mailto:${PRIVACY_CONTACT_EMAIL.trim()}`);
@@ -52,7 +52,7 @@ describe('constantes del sitio', () => {
 
   it('404.html es una página propia en español, no indexable y con vuelta al inicio', () => {
     const html = readProjectFile('public/404.html');
-    expect(html).toContain('<title>Página no encontrada — Junte</title>');
+    expect(html).toContain('<title>Página no encontrada — Fechaya</title>');
     expect(html).toContain('<meta name="robots" content="noindex, nofollow" />');
     expect(html).toContain('href="/"');
     expect(html).toContain('Página no encontrada');

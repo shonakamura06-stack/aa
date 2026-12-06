@@ -36,7 +36,7 @@ const RELEASES = [
   {
     version: 'v1.0',
     date: 'Diciembre 2026',
-    title: 'Primera versión pública de Junte',
+    title: 'Primera versión pública de Fechaya',
     items: [
       'Calendario privado por enlace con votos en tiempo real, motivos por casilla y lista de qué llevar.',
       'Generación de tarjeta PNG, resumen para WhatsApp, archivo .ics y exportación/eliminación de datos personales.',
@@ -65,7 +65,7 @@ export function ChangelogModal({ onClose }: ChangelogModalProps) {
           <div>
             <p className="section-kicker">Novedades</p>
             <h2 id="changelog-title" className="modal-title">
-              Actualizaciones de Junte
+              Actualizaciones de Fechaya
             </h2>
           </div>
           <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label="Cerrar">

@@ -1,7 +1,7 @@
 {
-  "name": "Junte — Agenda grupal",
-  "short_name": "Junte",
-  "description": "Comparte un enlace, cada quien marca cuándo puede y el grupo confirma el día que mejor les queda.",
+  "name": "Fechaya",
+  "short_name": "Fechaya",
+  "description": "Organiza juntes y eventos con tu grupo: elige la fecha, reparte qué llevar y confirma por WhatsApp.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

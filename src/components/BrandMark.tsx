@@ -1,16 +1,18 @@
 import type { AvatarTone } from '../types';
 
-export function BrandMark({ size = 26 }: { size?: number }) {
+export function BrandMark({ size = 40, title }: { size?: number; title?: string }) {
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 64 64"
       fill="none"
-      aria-hidden="true"
+      aria-hidden={title ? undefined : true}
+      role={title ? 'img' : undefined}
+      aria-label={title}
       className="brand-mark-svg"
     >
-      {/* Minimal monochrome slate/graphite calendar tile */}
+      {/* Icono de Fechaya: calendario con punto de fecha y check de confirmación */}
       <rect width="64" height="64" rx="15" className="bm-bg" />
       <rect
         x="15"
@@ -28,11 +30,16 @@ export function BrandMark({ size = 26 }: { size?: number }) {
         strokeWidth="2.8"
         strokeLinecap="round"
       />
-      {/* Subtle monochrome grid dots + confirmed check bar */}
-      <circle cx="24" cy="34" r="2.2" className="bm-muted" />
-      <circle cx="32" cy="34" r="2.2" className="bm-muted" />
-      <circle cx="40" cy="34" r="2.2" className="bm-fg" />
-      <rect x="22" y="40.5" width="20" height="3.2" rx="1.6" className="bm-fg" />
+      <circle cx="23.5" cy="31.5" r="2.2" className="bm-muted" />
+      <circle cx="31.5" cy="31.5" r="2.2" className="bm-muted" />
+      <path
+        d="M21.5 40.5L28.5 46.5L42 35.5"
+        className="bm-fg"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
     </svg>
   );
 }

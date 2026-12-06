@@ -1,9 +1,9 @@
-# Configuración de gitleaks para Junte.
+# Configuración de gitleaks para Fechaya.
 # La única clave que puede vivir en el repositorio es la `publishable`/anon de
 # Supabase (pensada para el navegador). Cualquier `service_role`, JWT secret o
 # token de Vercel/Supabase/Cloudflare debe fallar el escaneo.
 
-title = "Junte · reglas de secretos"
+title = "Fechaya · reglas de secretos"
 
 [extend]
 useDefault = true

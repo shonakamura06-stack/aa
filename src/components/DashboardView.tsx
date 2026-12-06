@@ -30,7 +30,7 @@ export function DashboardView({
     setJoinError(null);
     const code = extractInviteCode(inviteInput);
     if (!code) {
-      setJoinError('Pega un enlace de invitación válido de Junte o el código de 24 caracteres.');
+      setJoinError('Pega un enlace de invitación válido de Fechaya o el código de 24 caracteres.');
       return;
     }
     setInviteInput('');

@@ -47,7 +47,7 @@ export function LandingFaq({ onNavigate }: LandingFaqProps) {
           ))}
         </ul>
         <p className="landing-faq-note">
-          Junte es gratis, sin publicidad y sin planes de pago. Tus juntes son privados: solo entra
+          Fechaya es gratis, sin publicidad y sin planes de pago. Tus juntes son privados: solo entra
           quien tiene el enlace.
         </p>
       </div>

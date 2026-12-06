@@ -2,7 +2,7 @@
 /**
  * Prerender ligero para SEO.
  *
- * Por qué existe: Junte es una SPA (Vite + React). Google ejecuta JavaScript,
+ * Por qué existe: Fechaya es una SPA (Vite + React). Google ejecuta JavaScript,
  * pero no todos los rastreadores lo hacen y los enlaces compartidos en
  * WhatsApp necesitan metaetiquetas correctas sin ejecutar nada.
  *
@@ -28,7 +28,8 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const dist = join(root, 'dist');
 const data = JSON.parse(readFileSync(join(root, 'src/content/pages.json'), 'utf8'));
 
-const { siteUrl, siteName } = data;
+const siteUrl = (process.env.VITE_SITE_URL || data.siteUrl).replace(/\/+$/, '');
+const siteName = data.siteName;
 const templatePath = join(dist, 'index.html');
 
 if (!existsSync(templatePath)) {
@@ -143,7 +144,9 @@ function buildSeoBlock({ path, title, description, faq, kind }) {
     <meta property="og:image" content="${OG_IMAGE}" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="${siteName}: ${escapeHtml(title)}" />
+    <meta property="og:image:alt" content="${escapeHtml(
+      title.includes(siteName) ? title : `${siteName}: ${title}`,
+    )}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${escapeHtml(title)}" />
     <meta name="twitter:description" content="${escapeHtml(description)}" />
@@ -205,9 +208,13 @@ ${related}
 }
 
 function staticBody(page) {
-  return `${heroHtml({ h1: page.h1, lead: 'Información de Junte, la agenda gratuita para organizar juntes y eventos en grupo.' })}
-      <p style="${P}">Esta página forma parte de ${siteName}. El contenido completo se muestra al cargar la aplicación.</p>
-      <p style="${P}"><a href="/" style="color:#8a5a2b">Volver a Junte</a> · <a href="/soporte" style="color:#8a5a2b">Soporte</a></p>
+  const legacyNote =
+    page.path === '/sobre'
+      ? `      <p style="${P}">Fechaya es el nombre actual del proyecto; antes se conocía como Junte. Los enlaces <code>/j/…</code> que ya compartiste siguen funcionando igual.</p>\n`
+      : '';
+  return `${heroHtml({ h1: page.h1, lead: 'Información de ${siteName}, la agenda gratuita para organizar juntes y eventos en grupo.' })}
+${legacyNote}      <p style="${P}">Esta página forma parte de ${siteName}. El contenido completo se muestra al cargar la aplicación.</p>
+      <p style="${P}"><a href="/" style="color:#8a5a2b">Volver a Fechaya</a> · <a href="/soporte" style="color:#8a5a2b">Soporte</a></p>
     </div>`;
 }
 

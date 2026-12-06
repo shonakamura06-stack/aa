@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Junte · Layout, Landing, Dashboard, Workspace & Mobile Thumb Bar
+   Fechaya · Layout, Landing, Dashboard, Workspace & Mobile Thumb Bar
    ========================================================================== */
 
 /* Topbar — crisp solid warm paper, no glass blur */
@@ -40,22 +40,34 @@
   line-height: 1.15;
 }
 
-/* Logotipo: 34 px en móvil y 40 px en escritorio (mínimo legible del brief).
+/* Logotipo: 40 px en móvil y 48 px en escritorio (el brief pide 32-40 / 44+).
    El SVG trae width/height en atributos; el CSS los manda por encima. */
 .brand-mark-svg {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   flex: 0 0 auto;
+  display: block;
 }
 
 @media (min-width: 768px) {
   .brand-mark-svg {
-    width: 40px;
-    height: 40px;
+    width: 48px;
+    height: 48px;
   }
 
   .brand-wordmark {
-    font-size: 23px;
+    font-size: 25px;
+  }
+}
+
+@media (max-width: 380px) {
+  .brand-mark-svg {
+    width: 34px;
+    height: 34px;
+  }
+
+  .brand-wordmark {
+    font-size: 20px;
   }
 }
 

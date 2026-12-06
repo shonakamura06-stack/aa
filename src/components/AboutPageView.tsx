@@ -15,9 +15,13 @@ export function AboutPageView({ onBack, onNavigate }: AboutPageViewProps) {
       <article className="prose-card">
         <div>
           <p className="section-kicker">Sobre el proyecto</p>
-          <h1>Por qué hice Junte</h1>
+          <h1>Por qué hice Fechaya</h1>
           <p style={{ marginTop: 6 }}>
             Desarrollado por <strong>Sho Nakamura</strong>.
+          </p>
+          <p className="prose-meta" style={{ marginTop: 4 }}>
+            Fechaya es el nombre actual del proyecto; antes se conocía como Junte. Los enlaces
+            <code> /j/…</code> que ya compartiste siguen funcionando igual.
           </p>
         </div>
 
@@ -27,7 +31,7 @@ export function AboutPageView({ onBack, onNavigate }: AboutPageViewProps) {
         </p>
 
         <p>
-          Hice Junte para resolver ese problema de forma directa: un calendario compartido donde
+          Hice Fechaya para resolver ese problema de forma directa: un calendario compartido donde
           cada persona marca en segundos qué días puede, deja un motivo si un día no le sirve y
           confirma qué va a llevar, todo en tiempo real.
         </p>

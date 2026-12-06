@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Fechaya">
   <rect width="64" height="64" rx="15" fill="#1C1917"/>
   <rect x="15" y="17" width="34" height="32" rx="7" stroke="#F5F1EA" stroke-width="2.8"/>
   <path d="M15 26H49" stroke="#F5F1EA" stroke-width="2.4"/>
   <path d="M24 12.5V19.5M40 12.5V19.5" stroke="#F5F1EA" stroke-width="2.8" stroke-linecap="round"/>
-  <circle cx="24" cy="34" r="2.2" fill="#78716C"/>
-  <circle cx="32" cy="34" r="2.2" fill="#78716C"/>
-  <circle cx="40" cy="34" r="2.2" fill="#F5F1EA"/>
-  <rect x="22" y="40.5" width="20" height="3.2" rx="1.6" fill="#F5F1EA"/>
+  <circle cx="23.5" cy="31.5" r="2.2" fill="#78716C"/>
+  <circle cx="31.5" cy="31.5" r="2.2" fill="#78716C"/>
+  <path d="M21.5 40.5L28.5 46.5L42 35.5" stroke="#F5F1EA" stroke-width="3.4"
+        stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

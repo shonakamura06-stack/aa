@@ -55,12 +55,12 @@ export function SeoPageView({ page, onBack, onNavigate }: SeoPageViewProps) {
     <main className="prose-shell">
       <div className="prose-toolbar">
         <button type="button" className="btn btn-secondary btn-sm" onClick={onBack}>
-          ← Volver a Junte
+          ← Volver a Fechaya
         </button>
       </div>
 
       <article className="prose-card">
-        <p className="section-kicker">Guía de Junte</p>
+        <p className="section-kicker">Guía de Fechaya</p>
         <h1>{page.h1}</h1>
         <p className="prose-lead">{page.lead}</p>
 

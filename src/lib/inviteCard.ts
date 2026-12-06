@@ -1,9 +1,9 @@
 import { formatLongDate } from './calendar';
 import { getSiteHost } from './security';
-import type { Junte, JunteBringCheck, JunteBringItem, JunteMember } from '../types';
+import type { Fechaya, JunteBringCheck, JunteBringItem, JunteMember } from '../types';
 
 export interface InviteCardOptions {
-  junte: Junte;
+  junte: Fechaya;
   members: JunteMember[];
   bringItems: JunteBringItem[];
   bringChecks: JunteBringCheck[];
@@ -166,7 +166,7 @@ export async function renderConfirmedInviteCanvas(
   ctx.fillStyle = '#635B52';
   ctx.font = `600 24px ${DISPLAY_FONT_STACK}`;
   ctx.textAlign = 'right';
-  ctx.fillText('Junte', innerX + innerW, y + 30);
+  ctx.fillText('Fechaya', innerX + innerW, y + 30);
   ctx.textAlign = 'left';
 
   y += 96;
@@ -306,7 +306,7 @@ export async function renderConfirmedInviteCanvas(
   ctx.textAlign = 'right';
   ctx.fillStyle = '#635B52';
   ctx.font = `500 18px ${FONT_STACK}`;
-  ctx.fillText('Hecho con Junte', innerX + innerW, footerY);
+  ctx.fillText('Hecho con Fechaya', innerX + innerW, footerY);
   ctx.textAlign = 'left';
 
   return canvas;

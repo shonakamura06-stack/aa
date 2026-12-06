@@ -12,7 +12,7 @@ export interface Profile {
   updated_at: string;
 }
 
-export interface Junte {
+export interface Fechaya {
   id: string;
   owner_id: string;
   title: string;
@@ -233,7 +233,7 @@ export interface JuntePreview {
   date_range_end: string;
 }
 
-export interface JunteListItem extends Junte {
+export interface JunteListItem extends Fechaya {
   member_count: number;
   voted_member_count: number;
   top_date: string | null;

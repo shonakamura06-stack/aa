@@ -1,4 +1,4 @@
-import type { Junte } from '../types';
+import type { Fechaya } from '../types';
 
 const INVITE_CODE_REGEX = /^[a-f0-9]{24}$/;
 
@@ -137,7 +137,7 @@ function foldIcsLine(line: string): string {
   return chunks.join('\r\n');
 }
 
-export function buildIcsCalendarFile(junte: Junte): string | null {
+export function buildIcsCalendarFile(junte: Fechaya): string | null {
   if (!junte.confirmed_date || !/^\d{4}-\d{2}-\d{2}$/.test(junte.confirmed_date)) {
     return null;
   }
@@ -167,13 +167,13 @@ export function buildIcsCalendarFile(junte: Junte): string | null {
   const descParts = [
     junte.description ? junte.description : '',
     timeNote ? `Horario: ${timeNote}` : '',
-    'Organizado con Junte',
+    'Organizado con Fechaya',
   ].filter(Boolean);
 
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Junte//Calendario Grupal//ES',
+    'PRODID:-//Fechaya//Calendario Grupal//ES',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
@@ -191,7 +191,7 @@ export function buildIcsCalendarFile(junte: Junte): string | null {
   return lines.join('\r\n') + '\r\n';
 }
 
-export function buildGoogleCalendarUrl(junte: Junte): string | null {
+export function buildGoogleCalendarUrl(junte: Fechaya): string | null {
   if (!junte.confirmed_date || !/^\d{4}-\d{2}-\d{2}$/.test(junte.confirmed_date)) {
     return null;
   }
@@ -209,7 +209,7 @@ export function buildGoogleCalendarUrl(junte: Junte): string | null {
     junte.description,
     timeNote ? `Horario: ${timeNote}` : '',
     junte.confirmed_note ? junte.confirmed_note : '',
-    'Organizado con Junte',
+    'Organizado con Fechaya',
   ]
     .filter(Boolean)
     .join('\n');
@@ -232,7 +232,7 @@ export function buildInviteUrl(inviteCode: string): string {
 }
 
 export function buildFullEventWhatsAppSummary(input: {
-  junte: Junte;
+  junte: Fechaya;
   shareUrl?: string;
   formattedDate?: string;
   goingNames: string[];
@@ -284,7 +284,7 @@ export function buildFullEventWhatsAppSummary(input: {
 }
 
 export function buildWhatsAppShareText(
-  junte: Junte,
+  junte: Fechaya,
   shareUrl: string,
   formattedConfirmedDate?: string,
   bringItems?: Array<{ label: string; note?: string }>,

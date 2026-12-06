@@ -1,5 +1,5 @@
 {
-  "name": "junte",
+  "name": "fechaya",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -26,5 +26,6 @@
     "typescript": "^5.7.3",
     "vite": "^6.1.0",
     "vitest": "^5.1.2"
-  }
+  },
+  "description": "Fechaya · Organiza juntes y eventos con tu grupo"
 }

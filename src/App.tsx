@@ -624,26 +624,26 @@ export function App() {
 
   useEffect(() => {
     if (route.kind === 'about') {
-      document.title = 'Sobre Junte — Junte';
+      document.title = 'Sobre Fechaya — Fechaya';
     } else if (route.kind === 'legal') {
       const titles = {
-        privacidad: 'Política de Privacidad — Junte',
-        terminos: 'Términos de Uso — Junte',
-        soporte: 'Soporte — Junte',
+        privacidad: 'Política de Privacidad — Fechaya',
+        terminos: 'Términos de Uso — Fechaya',
+        soporte: 'Soporte — Fechaya',
       } as const;
       document.title = titles[route.page];
     } else if (route.kind === 'invite') {
       document.title = invitePreview?.title
-        ? `${invitePreview.title} — Invitación en Junte`
-        : 'Invitación a un junte — Junte';
+        ? `${invitePreview.title} — Invitación en Fechaya`
+        : 'Invitación a un junte — Fechaya';
     } else if (route.kind === 'seo') {
       document.title = getSeoPage(route.path)?.title ?? SITE_TITLE;
     } else if (route.kind === 'notfound') {
-      document.title = 'Página no encontrada — Junte';
+      document.title = 'Página no encontrada — Fechaya';
     } else if (route.kind === 'junte') {
-      document.title = 'Calendario del junte — Junte';
+      document.title = 'Calendario del junte — Fechaya';
     } else {
-      document.title = session ? 'Mis juntes — Junte' : SITE_TITLE;
+      document.title = session ? 'Mis juntes — Fechaya' : SITE_TITLE;
     }
   }, [route, invitePreview?.title, session]);
 
@@ -734,7 +734,7 @@ export function App() {
             <span className="badge">Error 404</span>
             <h1 style={{ fontSize: 24, fontWeight: 700 }}>Página no encontrada</h1>
             <p style={{ fontSize: 14, color: 'var(--ink-secondary)' }}>
-              La dirección <code>{window.location.pathname}</code> no existe en Junte. Puede tener un
+              La dirección <code>{window.location.pathname}</code> no existe en Fechaya. Puede tener un
               error de escritura o el junte pudo haberse eliminado.
             </p>
             <div className="notfound-actions">
@@ -762,7 +762,7 @@ export function App() {
       return (
         <div className="loading-screen">
           <div className="spinner" />
-          <span>Cargando Junte…</span>
+          <span>Cargando Fechaya…</span>
         </div>
       );
     }
@@ -870,10 +870,10 @@ export function App() {
             href="/"
             className="brand-link"
             onClick={(e) => handleSpaLinkClick(e, '/')}
-            aria-label="Ir al inicio de Junte"
+            aria-label="Ir al inicio de Fechaya"
           >
             <BrandMark size={28} />
-            <span className="brand-wordmark">Junte</span>
+            <span className="brand-wordmark">Fechaya</span>
           </a>
 
           <div className="topbar-right">
@@ -943,7 +943,7 @@ export function App() {
               className="footer-link-btn"
               onClick={(e) => handleSpaLinkClick(e, '/sobre')}
             >
-              Sobre Junte
+              Sobre Fechaya
             </a>
             <button
               type="button"

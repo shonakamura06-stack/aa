@@ -1,7 +1,7 @@
 import type { DailyWeather } from '../types';
 
 const weatherCache = new Map<string, { placeLabel: string; days: Map<string, DailyWeather> }>();
-const STORAGE_PREFIX = 'junte_weather_v1:';
+const STORAGE_PREFIX = 'fechaya_weather_v1:';
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 function mapWmoCode(code: number): { icon: string; label: string } {

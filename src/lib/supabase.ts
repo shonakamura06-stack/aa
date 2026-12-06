@@ -1,4 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { AUTH_STORAGE_KEY } from './site';
+import { migrateLegacyStorage } from './storage';
 
 // Public publishable project config (security is enforced server-side by PostgreSQL FORCE RLS + RPCs)
 const DEFAULT_SUPABASE_URL = 'https://bwlrhifpfmknkpeyjypa.supabase.co';
@@ -12,6 +14,10 @@ const supabaseKey =
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);
 
+// Antes de crear el cliente: renombra `junte*` → `fechaya*` para que la
+// sesión existente se encuentre con la clave nueva y nadie tenga que volver a entrar.
+migrateLegacyStorage();
+
 export const supabase: SupabaseClient = createClient(
   supabaseUrl,
   supabaseKey,
@@ -21,7 +27,7 @@ export const supabase: SupabaseClient = createClient(
       autoRefreshToken: true,
       detectSessionInUrl: true, // Required for PKCE password recovery & magic links (uri_allow_list locked to prod domain)
       flowType: 'pkce',
-      storageKey: 'junte-auth-session',
+      storageKey: AUTH_STORAGE_KEY,
     },
     realtime: {
       params: {

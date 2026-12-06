@@ -658,7 +658,7 @@ export function JunteWorkspaceView({
   async function handleDuplicateJunte() {
     try {
       const copy = await duplicateJunte(junte.id);
-      onToast('Junte duplicado listo para votar', 'ok');
+      onToast('Fechaya duplicado listo para votar', 'ok');
       if (onOpenJunte) onOpenJunte(copy.id);
     } catch (err) {
       onToast(friendlyErrorMessage(err), 'danger');
@@ -1958,7 +1958,7 @@ export function JunteWorkspaceView({
                 )
               }
               onDeleted={() => {
-                onToast('Junte eliminado', 'ok');
+                onToast('Fechaya eliminado', 'ok');
                 onBack();
               }}
               onToast={onToast}

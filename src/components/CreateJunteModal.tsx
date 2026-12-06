@@ -9,7 +9,7 @@ import type {
   BringItemDraft,
   BringItemType,
   ExpenseCurrency,
-  Junte,
+  Fechaya,
   QuorumMode,
   TimeMode,
 } from '../types';
@@ -18,7 +18,7 @@ import { DateRangePicker } from './DateRangePicker';
 
 interface CreateJunteModalProps {
   onClose: () => void;
-  onCreated: (junte: Junte) => void;
+  onCreated: (junte: Fechaya) => void;
 }
 
 type CreateTab = 'plan' | 'bring' | 'dates';
