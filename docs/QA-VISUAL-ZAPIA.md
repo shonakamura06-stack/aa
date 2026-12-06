@@ -214,6 +214,21 @@ ver es la pantalla. Esto cubre exactamente eso.
 > lado, o el menú no cierra al tocar fuera.
 > Mismo chequeo para **Atajos ▾** dentro del calendario.
 >
+> **P25 · Borrar un junte (390 y 1440)**
+> Con una cuenta de prueba, crea un junte de prueba y entra en **Ajustes**. Al final debe estar la
+> sección **«Zona de peligro → Eliminar junte»** con el botón **«Eliminar este junte…»**. Ábrelo.
+> **PASS:** se abre un diálogo centrado (en móvil, hoja desde abajo) que dice **«Eliminar «nombre»»**,
+> lista lo que se borra (votos, integrantes, qué llevar, encuestas, vaquita, tareas, notas, fecha
+> confirmada), avisa de que el enlace dejará de funcionar y de que no hay papelera. El botón rojo está
+> **deshabilitado** hasta escribir `ELIMINAR`; con `eliminar` en minúsculas también se habilita.
+> **Cancelar**, ✕, tocar fuera y `Escape` cierran sin borrar; el foco queda dentro del diálogo y vuelve
+> al botón al cerrar; `Tab` no se escapa. Con la cuenta de un integrante (no organizador) **no existe**
+> la pestaña Ajustes ni esta sección. Solo si decides borrar el junte de prueba: escribe `ELIMINAR`,
+> pulsa el botón rojo una sola vez y confirma que vuelves a la lista y que el enlace `/j/…` ya no abre.
+> **FALLA:** el botón se habilita sin escribir la palabra, se puede borrar con un solo toque, el
+> diálogo se cierra sin cancelar, un doble toque envía dos veces, o aparece «eliminado» cuando el
+> junte sigue existiendo.
+>
 > **P18 · Rendimiento de la portada**
 > Con sesión cerrada, abre `/` y mira la pestaña Red (Network).
 > **PASS:** **no** se descarga ningún archivo `supabase-*.js` (~232 kB) al ver la portada pública.

@@ -1207,6 +1207,56 @@
 }
 
 /* Danger Zone */
+.danger-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  border-radius: var(--radius-md);
+}
+
+.danger-zone-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.danger-zone-copy {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  max-width: 46ch;
+}
+
+/* La lista de consecuencias del diálogo: texto normal, sin recortes en móvil. */
+.danger-zone-list {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 560px) {
+  .danger-zone {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .danger-zone > .btn {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
 .danger-zone-box {
   border: 1px solid var(--danger-border);
   background: var(--danger-bg);

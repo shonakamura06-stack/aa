@@ -1,4 +1,5 @@
 import type { RealtimeChannel, RealtimePostgresChangesPayload, Session } from '@supabase/supabase-js';
+import { ensureJunteDeleted } from './deleteJunte';
 import { getSiteOrigin, sanitizeText, validateLocationUrl } from './security';
 import { supabase } from './supabase';
 import type {
@@ -959,8 +960,12 @@ export async function leaveJunte(junteId: string): Promise<boolean> {
 }
 
 export async function deleteJunte(junteId: string): Promise<void> {
-  const { error } = await supabase.from('juntes').delete().eq('id', junteId);
+  // La política RLS «juntes_delete_owner» (owner_id = auth.uid()) decide en el
+  // servidor; el cliente no manda owner_id ni confía en el botón. Se pide la
+  // fila borrada porque PostgREST responde 0 filas sin error cuando RLS filtra.
+  const { data, error } = await supabase.from('juntes').delete().eq('id', junteId).select('id');
   if (error) throw error;
+  ensureJunteDeleted(data);
 }
 
 export interface RealtimeHandlers {

@@ -9,6 +9,84 @@ Estados: `PASS` · `FAIL` · `PARCIAL` (se vio parte, falta evidencia) · `ABIER
 
 ---
 
+## Ronda 12 — borrar un junte: dónde estaba y cómo se confirma ahora
+
+Sho preguntó dónde está el botón para borrar y si hay una comprobación de «¿estás seguro?».
+
+**Lo que ya existía (y se comprobó antes de tocar nada)**
+
+- El botón estaba al final de **Ajustes → Renovar enlace de invitación → «Eliminar este junte»**
+  (`OwnerSettingsPanel`), y Ajustes solo se pinta para quien organiza: la pestaña de escritorio y la
+  de la barra móvil están detrás de `isOwner` en `JunteWorkspaceView`, y el panel recibe `isOwner`.
+- La confirmación era un recuadro en línea con dos botones («Sí, eliminar» / «Cancelar»), sin
+  diálogo, sin nombre del junte, sin foco atrapado y sin escribir nada. Suficiente para no borrar de
+  un clic, pero débil: un doble toque en «Sí, eliminar» podía disparar dos envíos.
+- El borrado iba directo a la tabla: `delete from public.juntes where id = …`, y el cliente **no**
+  filtraba por propietario. `deleteJunte()` tampoco miraba cuántas filas se borraron.
+
+**Seguridad real del servidor (consulta de solo lectura a la base de producción)**
+
+- `public.juntes` tiene **RLS habilitado y forzado**.
+- Política `juntes_delete_owner`: `FOR DELETE TO authenticated USING (owner_id = auth.uid())`.
+- Política `juntes_select_member`: SELECT solo para el propietario o miembros
+  (`owner_id = auth.uid() OR is_junte_member(id)`).
+- `anon` no tiene ningún privilegio sobre `public.juntes`; `authenticated` conserva DELETE y SELECT.
+- Las **13 tablas hijas** referencian `juntes(id)` con `ON DELETE CASCADE` (`junte_votes`,
+  `junte_members`, `junte_activity`, `junte_bring_items`, `junte_bring_checks`, `junte_polls`,
+  `junte_poll_options`, `junte_poll_votes`, `junte_expenses`, `junte_expense_settlements`,
+  `junte_tasks`, `junte_notes`, `junte_rsvps`).
+- Conclusión honesta: **la autorización ya era correcta y server-side**; un integrante no puede
+  borrar el junte de otra persona. Lo que faltaba era la experiencia de confirmación y detectar el
+  caso «0 filas borradas sin error».
+
+**Cambios**
+
+- `src/components/DeleteJunteDialog.tsx`: diálogo `role="alertdialog"` con `aria-modal`, título
+  «Eliminar «{nombre}»» y descripción enlazada; lista de consecuencias reales; aviso de que el enlace
+  deja de funcionar y de que **no hay papelera ni copia de seguridad**; campo «Escribe ELIMINAR para
+  confirmar»; botón rojo deshabilitado hasta que la palabra coincide (`canConfirmDelete`, sin
+  distinguir mayúsculas y recortando espacios); **Cancelar**, ✕ y fondo cierran solo si no hay un
+  borrado en curso; `Escape` también se bloquea mientras `busy`; foco atrapado y devuelto al botón de
+  origen con `useAccessibleModal`; `aria-busy`, guarda contra doble envío y, si falla, el diálogo se
+  queda abierto con el error traducido y **no** llama a `onDeleted`.
+- `src/lib/deleteJunte.ts`: palabra, consecuencias, nota de irreversibilidad y `ensureJunteDeleted`.
+- `src/lib/api.ts`: `deleteJunte` ahora hace `.delete().eq('id', …).select('id')` y trata **0 filas
+  como error** (`FORBIDDEN:` → «No se eliminó el junte…»), en vez de fingir éxito cuando RLS filtra.
+- `OwnerSettingsPanel`: sección «Zona de peligro → Eliminar junte» con botón «Eliminar este junte…»
+  que abre el diálogo; se eliminó el recuadro en línea y el `handleDelete` duplicado.
+- `supabase/migrations/013_juntes_delete_owner_policy.sql`: deja por escrito, de forma idempotente, la
+  política que **ya está en producción** (ENABLE + FORCE RLS y las dos políticas). No añade GRANT, no
+  revoca permisos, no crea funciones y no cambia el flujo del cliente.
+- CSS: `.danger-zone`, `.danger-zone-title`, `.danger-zone-copy`, `.danger-zone-list` (botón a ancho
+  completo y 44 px en móvil; la lista no se recorta).
+
+**Tests** (`tests/deleteJunte.test.tsx`, 14)
+
+- Palabra exacta: acepta `ELIMINAR`, `eliminar`, con espacios; rechaza vacío, `BORRAR`,
+  `ELIMINARLO` y el estado ocupado.
+- Consecuencias y cascada: el texto nombra votos, integrantes, qué llevar, encuestas, vaquita,
+  tareas, notas y fecha confirmada; el SQL del repo confirma `ON DELETE CASCADE`.
+- API: pide la fila borrada, convierte 0 filas/null en error `FORBIDDEN:`, no manda `owner_id`,
+  `user_id` ni `p_owner`, y no usa RPC.
+- Diálogo renderizado: `alertdialog`, `aria-modal`, título con el nombre, descripción, campo con
+  `aria-describedby`, botón de confirmar `disabled` al abrir, «Cancelar» disponible, vacío al cerrarse.
+  `Escape`/fondo condicionados a `!busy`, `onDeleted` fuera de la rama de error.
+- Autorización de interfaz: la pestaña Ajustes exige `isOwner` (escritorio y móvil) y el panel ya no
+  borra en línea.
+- Política: exige propietario, no añade `GRANT DELETE`/`GRANT ALL` y no menciona `anon`.
+
+`npx tsc -b` limpio · **31 archivos / 263 tests** · `npm run build` ✓ (10 páginas).
+
+**Límites**
+
+- Sin navegador: no probé el diálogo en pantalla, el foco real ni el teclado en un dispositivo. Los
+  tests verifican estructura, atributos, textos y lógica, no píxeles.
+- **No borré ningún junte**, ni de prueba ni real: la ruta destructiva no se ejercitó en producción.
+- La política se consultó en producción en modo lectura; la migración 013 es documental y no se aplicó
+  desde aquí (no hacía falta: la política ya existe). Si se aplica en el futuro, es idempotente.
+- El caso «integrante intenta borrar» está garantizado por RLS; el cliente ahora además muestra error
+  en vez de decir «eliminado» cuando el servidor no borra nada.
+
 ## Ronda 11 — entrar en «Detalle» y una guía que explica el orden real
 
 Pedido de Sho: al entrar a un junte, la barra de modos debe quedar en **«Detalle»**, no en

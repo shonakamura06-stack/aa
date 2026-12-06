@@ -7,6 +7,17 @@ interface ChangelogModalProps {
 
 const RELEASES = [
   {
+    version: 'v2.5',
+    date: 'Diciembre 2026',
+    title: 'Borrar un junte pide confirmación de verdad',
+    items: [
+      'En Ajustes, al final, está la zona de peligro «Eliminar junte»: solo la ve quien organiza.',
+      'El diálogo muestra el nombre del junte y qué se borra (votos, integrantes, qué llevar, encuestas, vaquita, tareas, notas y la fecha confirmada), y avisa de que no hay papelera.',
+      'Para habilitar el botón hay que escribir ELIMINAR; Cancelar, ✕, Escape o tocar fuera cierran sin borrar.',
+      'Si el servidor no borra nada (por ejemplo, porque no eres quien organiza), ahora lo dice en vez de dar por hecho que se eliminó.',
+    ],
+  },
+  {
     version: 'v2.4',
     date: 'Diciembre 2026',
     title: 'Entras en «Detalle» y la guía explica el orden de verdad',

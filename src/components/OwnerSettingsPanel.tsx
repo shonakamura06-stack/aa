@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { WEEKDAY_LABELS } from '../lib/calendar';
-import { deleteJunte, rotateInviteCode, updateJunteSettings } from '../lib/api';
+import { rotateInviteCode, updateJunteSettings } from '../lib/api';
 import { friendlyErrorMessage } from '../lib/security';
 import type { Fechaya, QuorumMode, TimeMode } from '../types';
 import { ClockTimePicker } from './ClockTimePicker';
+import { DeleteJunteDialog } from './DeleteJunteDialog';
 import { DateRangePicker } from './DateRangePicker';
 
 function toLocalDatetimeInput(iso: string | null): string {
@@ -59,8 +60,7 @@ export function OwnerSettingsPanel({
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [rotating, setRotating] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -148,19 +148,9 @@ export function OwnerSettingsPanel({
     }
   }
 
-  async function handleDelete() {
-    setDeleting(true);
-    try {
-      await deleteJunte(junte.id);
-      onDeleted();
-    } catch (err) {
-      onToast(friendlyErrorMessage(err), 'danger');
-      setDeleting(false);
-    }
-  }
-
   return (
-    <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <>
+      <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <label className="field">
         <span className="field-label">Título</span>
         <input
@@ -504,40 +494,39 @@ export function OwnerSettingsPanel({
           {rotating ? 'Renovando enlace…' : 'Renovar enlace de invitación'}
         </button>
 
-        {!confirmDelete ? (
+        {/*
+          Este panel solo se muestra a quien organiza (la pestaña Ajustes está
+          detrás de `isOwner` en JunteWorkspaceView), pero la autorización real
+          es la política RLS `juntes_delete_owner` en la base.
+        */}
+        <section className="danger-zone" aria-labelledby="danger-zone-title">
+          <div>
+            <h3 id="danger-zone-title" className="danger-zone-title">
+              Eliminar junte
+            </h3>
+            <p className="danger-zone-copy">
+              Borra el junte y todo lo que hay dentro para todas las personas. No se puede
+              deshacer.
+            </p>
+          </div>
           <button
             type="button"
             className="btn btn-danger btn-sm"
-            onClick={() => setConfirmDelete(true)}
+            onClick={() => setDeleteDialogOpen(true)}
           >
-            Eliminar este junte
+            Eliminar este junte…
           </button>
-        ) : (
-          <div className="danger-zone-box">
-            <p style={{ fontSize: 13 }}>
-              Se borrarán todos los votos, la lista de qué llevar y el historial. Esta acción no se
-              puede deshacer.
-            </p>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                type="button"
-                className="btn btn-danger btn-sm"
-                disabled={deleting}
-                onClick={handleDelete}
-              >
-                {deleting ? 'Eliminando…' : 'Sí, eliminar'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => setConfirmDelete(false)}
-              >
-                Cancelar
-              </button>
-            </div>
-          </div>
-        )}
+        </section>
       </div>
-    </form>
+      </form>
+
+      <DeleteJunteDialog
+        open={deleteDialogOpen}
+        junteId={junte.id}
+        junteTitle={junte.title}
+        onClose={() => setDeleteDialogOpen(false)}
+        onDeleted={onDeleted}
+      />
+    </>
   );
 }
