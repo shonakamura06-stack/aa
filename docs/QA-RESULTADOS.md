@@ -56,6 +56,10 @@ mañana/tarde/noche y hora por hora, y mucha honestidad sobre lo que falta.
 - CSP revisada: `connect-src` de la Report-Only ya incluye `https://api.open-meteo.com` y
   `https://geocoding-api.open-meteo.com`; la CSP aplicada no restringe `connect-src`, y no se cargan
   scripts ni imágenes de esos dominios. Comentado en `vercel.toml`.
+- Texto legal: la sección de clima se reescribió (opcional, apagada por defecto, qué se envía y qué
+  no), se corrigió «Google Fonts» (las tipografías son autoalojadas) y se quitó la frase de una
+  «caché de clima de una hora» que ya no existe. `THIRD_PARTY_NOTICES.md` actualizado. No se subió
+  `TERMS_VERSION`: se mantiene `2026-12` para que coincida con la versión publicada en la página.
 
 **Inferido, no verificado en navegador**
 

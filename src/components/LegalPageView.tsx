@@ -200,7 +200,8 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
                 <strong>Vercel:</strong> alojamiento web bajo HTTPS estricto.
               </li>
               <li>
-                <strong>Google Fonts:</strong> carga de tipografías de la interfaz.
+                <strong>Tipografías:</strong> Fraunces e Inter se sirven desde el propio sitio
+                (autoalojadas), sin pedidos a Google Fonts.
               </li>
               <li>
                 <strong>Open-Meteo:</strong> geocodificación de la ciudad que escribes y pronóstico
@@ -247,9 +248,9 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
               <strong>Plazos de conservación:</strong> los datos de tu cuenta y de tus juntes se
               conservan mientras la cuenta exista; al eliminarla se borran de inmediato y de las
               copias de seguridad en un máximo de 30 días. Los mensajes de soporte se conservan 24
-              meses, los registros técnicos de seguridad (dirección IP, límites de uso) 30 días y la
-              caché de clima sólo vive en tu navegador durante una hora. No conservamos datos
-              anonimizados más de lo necesario para esas finalidades.
+              meses y los registros técnicos de seguridad (dirección IP, límites de uso) 30 días; los
+              datos de clima solo viven en la memoria de la pestaña mientras está abierta. No
+              conservamos datos anonimizados más de lo necesario para esas finalidades.
             </p>
             <p style={{ marginTop: 8 }}>
               <strong>Seguridad y brechas:</strong> aplicamos cifrado en tránsito (TLS), aislamiento
