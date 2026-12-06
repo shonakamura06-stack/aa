@@ -60,3 +60,72 @@ VITE_ENABLE_GOOGLE_AUTH=false
 - Los enlaces `/j/:code` ya compartidos siguen funcionando.
 - Un invitado anónimo puede votar, pero **no** crear juntes ni ver datos de
   otras personas.
+
+## Estado comprobado (4 dic 2026, solo lectura)
+
+Consultado contra la base y la configuración reales del proyecto, sin escribir datos ni cambiar Auth:
+
+| Comprobación | Resultado |
+| --- | --- |
+| «Anonymous sign-ins» | **apagado** (`external_anonymous_users_enabled: false`) |
+| Google | **apagado**, sin client ID (`external_google_enabled: false`) |
+| Captcha de Supabase | **apagado** (`security_captcha_enabled: false`, sin secreto) |
+| Límite de usuarios anónimos | 30/hora (configurado, sin uso mientras esté apagado) |
+| Límite de correos | 2/hora · OTP 30/hora · refresh 150/hora |
+| Confirmación de correo | automática (`mailer_autoconfirm: true`) |
+| Vinculación manual de identidades | **apagada** (`security_manual_linking_enabled: false`) |
+| RLS en `juntes` y tablas hijas | habilitado y forzado; lectura solo para integrantes |
+| `junte_profiles.is_guest` | lo rellena el trigger `handle_new_junte_user` desde `is_anonymous` |
+| Conversión invitado → cuenta | trigger `handle_junte_user_upgrade` pone `is_guest = false` al dejar de ser anónimo |
+
+### Qué funciona hoy en el código
+
+- La pestaña **Invitado** solo se dibuja si hay una invitación pendiente **y** Supabase responde
+  `anonymous: true` (o si se fuerza `VITE_GUEST_ACCESS_ENABLED=true`). Con el proveedor apagado no
+  se promete nada.
+- Entrar como invitado: nombre (2–48) + `signInAnonymously`, con `captchaToken` si hay Turnstile.
+  Luego `join_junte_by_code` (límite 20 cada 5 min) y votos con `upsert_junte_vote`, que exige ser
+  integrante y limita 160/min. La sesión se guarda en `localStorage` (`persistSession`,
+  `autoRefreshToken`, PKCE) y se refresca sola.
+- **Guardar cuenta** usa `supabase.auth.updateUser({ email, password })` sobre la **misma** sesión:
+  el uid no cambia, así que votos, membresías y notas siguen siendo suyos. No se crea un usuario
+  nuevo.
+- Un invitado no ve el creador: `openCreateJunte` mira `profile.is_guest` y
+  `session.user.is_anonymous` y abre «Guardar cuenta».
+
+### Lo que faltaba y se corrigió: crear en el servidor
+
+`create_junte` y `duplicate_junte` solo comprobaban `auth.uid() is null`. Una sesión anónima **tiene**
+uid, así que un invitado podía llamar al RPC por su cuenta y crear juntes. Ahora hay un trigger
+`guard_junte_requires_account` (migración `014_guard_junte_requires_account.sql`, **aplicada**):
+
+- Lee `auth.jwt() ->> 'is_anonymous'`; solo bloquea cuando es `true`.
+- Cubre `create_junte`, `duplicate_junte` y cualquier ruta futura de INSERT.
+- Probado en producción sin dejar datos: un INSERT con claim anónimo devuelve `42501 FORBIDDEN`;
+  sin el claim, el guardia deja pasar (la prueba llegó hasta la violación de clave foránea, que es
+  lo esperado con un uid inexistente).
+- Cuentas con correo u Google no se ven afectadas: su JWT no trae `is_anonymous: true`.
+
+### Riesgos y pendientes (no resueltos aquí)
+
+1. **Google para un invitado**: vincular Google a una sesión anónima requiere activar *Manual
+   linking* en Supabase y usar `linkIdentity`; hoy ese botón no existe y el modal solo ofrece
+   correo + contraseña. Con el enlace mágico o Google desde cero se crea **otra** cuenta y se
+   pierden los votos del invitado.
+2. **Sin cuota al crear**: `create_junte` y `duplicate_junte` no llaman a `private.check_rate_limit`
+   (votar, unirse, encuestas y notas sí). Con cuentas reales el abuso exige registrarse; si se abre
+   el acceso anónimo conviene añadir `PERFORM private.check_rate_limit('junte-create:' || v_uid::text, 20, 3600)`.
+3. **Captcha apagado**: el código ya manda `captchaToken` y solo carga el script con
+   `VITE_TURNSTILE_SITE_KEY`, pero Supabase no valida nada hasta pegar la *secret* en
+   Authentication → Attack Protection. No se activó desde aquí.
+4. **Sesión anónima irrecuperable** por diseño: si se borra el navegador o se cierra sesión, no hay
+   forma de volver. El modal de «Guardar cuenta» ahora lo dice explícitamente.
+5. **No abrir «Anonymous sign-ins»** hasta tener captcha y una cuota de creación; con el guardia
+   nuevo al menos no se podrán crear juntes, pero sí cuentas anónimas en masa (30/h por IP) y votos.
+
+### Pruebas
+
+`tests/guestAccess.test.ts` (12): detección de invitado por perfil o sesión, botón de crear que abre
+«Guardar cuenta», pestaña Invitado condicionada a invitación + proveedor, captcha en el alta,
+conversión con `updateUser` (sin `signUp`), persistencia de sesión, guardia de la migración 014,
+creación y voto solo por RPC, y ausencia de claves privadas o secretos en `src/`.

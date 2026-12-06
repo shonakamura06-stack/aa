@@ -9,6 +9,52 @@ Estados: `PASS` · `FAIL` · `PARCIAL` (se vio parte, falta evidencia) · `ABIER
 
 ---
 
+## Ronda 13 — auditoría del acceso de invitados y del bloqueo de creación
+
+Sho quiere que quien recibe un enlace entre solo con su nombre, vote y participe, pero que crear
+juntes exija cuenta; además está montando Google OAuth. Auditoría en solo lectura del backend vivo,
+sin tocar juntes, votos ni configuración de Auth.
+
+**Estado real (consultado, no supuesto)**
+
+- Auth: `external_anonymous_users_enabled: false`, `external_google_enabled: false`,
+  `security_captcha_enabled: false`, `security_manual_linking_enabled: false`,
+  `mailer_autoconfirm: true`, límite de anónimos 30/h, correos 2/h, OTP 30/h, refresh 150/h.
+- RLS: `juntes` habilitado y forzado; lectura para propietario o integrante; escritura por RPC.
+- `junte_profiles.is_guest` lo pone el trigger `handle_new_junte_user` desde `is_anonymous`;
+  `handle_junte_user_upgrade` lo apaga al convertir la cuenta. El uid no cambia, así que votos y
+  membresías se conservan.
+- Votar exige integrante (`upsert_junte_vote` → `FORBIDDEN` si no) y limita 160/min; unirse limita
+  20 cada 5 min; el preview por código limita por IP; la creación **no** tenía límite.
+
+**Hueco encontrado y cerrado**
+
+`create_junte` y `duplicate_junte` solo miraban `auth.uid() is null`. Una sesión anónima tiene uid,
+así que con «Anonymous sign-ins» encendido un invitado podía crear juntes llamando al RPC, saltándose
+la interfaz. Migración **014** (aplicada): trigger `BEFORE INSERT` en `public.juntes` que bloquea con
+`42501 FORBIDDEN` cuando el claim `is_anonymous` es `true` y deja pasar el resto.
+
+Verificación en producción **sin dejar datos**: INSERT con claim anónimo → `42501 FORBIDDEN: Para
+organizar un junte necesitas una cuenta…`; INSERT con claim normal → pasó el guardia y llegó a la
+violación de clave foránea (comportamiento esperado con un uid inexistente). Ambas sentencias
+fallaron y no escribieron nada.
+
+**Código tocado**
+
+- `src/lib/guestAccess.ts`: `isGuestSession`, `canCreateJunte` y el aviso de sesión anónima.
+- `App.openCreateJunte`: bloquea por `profile.is_guest` **y** `session.user.is_anonymous` (cubre el
+  instante en que el perfil aún no cargó); sigue abriendo «Guardar cuenta».
+- `UpgradeGuestModal`: aviso honesto de que un invitado no puede volver a entrar si borra el
+  navegador o cierra sesión.
+- `supabase/migrations/014_guard_junte_requires_account.sql` + `tests/guestAccess.test.ts` (12).
+- `docs/ACCESO-INVITADO-Y-GOOGLE.md`: estado comprobado, riesgos y pendientes.
+
+**Sin hacer, a propósito**
+
+- No se activó «Anonymous sign-ins», ni Google, ni captcha, ni manual linking.
+- No se cambió ninguna política RLS existente ni se añadieron GRANT.
+- No se creó, borró ni votó en ningún junte real.
+
 ## Ronda 12 — borrar un junte: dónde estaba y cómo se confirma ahora
 
 Sho preguntó dónde está el botón para borrar y si hay una comprobación de «¿estás seguro?».

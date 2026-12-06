@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { upgradeGuestAccount } from '../lib/api';
+import { GUEST_SESSION_WARNING } from '../lib/guestAccess';
 import { friendlyErrorMessage } from '../lib/security';
 
 interface UpgradeGuestModalProps {
@@ -78,6 +79,9 @@ export function UpgradeGuestModal({ onUpgraded, onClose }: UpgradeGuestModalProp
                 Mantendrás todos tus votos y grupos actuales, y podrás volver a entrar desde
                 cualquier dispositivo.
               </p>
+              <div className="alert alert-warn" role="status">
+                {GUEST_SESSION_WARNING}
+              </div>
 
               <label className="field">
                 <span className="field-label">Correo electrónico</span>

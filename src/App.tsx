@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { shouldLoadAuthClient } from './lib/sessionPresence';
+import { isGuestSession } from './lib/guestAccess';
 import { friendlyErrorMessage, isValidInviteCode } from './lib/security';
 import { validatePassword } from './lib/passwordPolicy';
 import { SITE_TITLE } from './lib/site';
@@ -508,12 +509,19 @@ export function App() {
    * vota sin registrarse, pero no puede generar juntes sin identidad.
    */
   const openCreateJunte = useCallback(() => {
-    if (profile?.is_guest) {
+    // `session.user.is_anonymous` cubre el instante en que el perfil aún no
+    // llegó; el perfil (`is_guest`) cubre el resto. El servidor lo vuelve a
+    // comprobar con el trigger de la migración 014.
+    const guest = isGuestSession({
+      profileIsGuest: profile?.is_guest,
+      sessionIsAnonymous: session?.user?.is_anonymous,
+    });
+    if (guest) {
       setUpgradeGuestOpen(true);
       return;
     }
     setCreateOpen(true);
-  }, [profile?.is_guest]);
+  }, [profile?.is_guest, session?.user?.is_anonymous]);
 
   const authUnsubRef = useRef<(() => void) | null>(null);
 
