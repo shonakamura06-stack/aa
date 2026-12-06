@@ -2814,8 +2814,17 @@ body {
 /* ==========================================================================
    Guía (tour): se ancla al lado libre, nunca tapa lo que explica
    ========================================================================== */
+.tour-overlay {
+  pointer-events: none;
+}
+
+.tour-bubble {
+  pointer-events: auto;
+}
+
 .tour-backdrop-click {
   background: transparent;
+  pointer-events: none;
 }
 
 .tour-spotlight {
