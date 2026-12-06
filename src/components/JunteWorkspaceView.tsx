@@ -36,6 +36,7 @@ import {
 } from '../lib/security';
 import { fetchForecastForLocation } from '../lib/weather';
 import { getTourStorage, markTourSeen, shouldAutoOpenTour } from '../lib/tourPreference';
+import { buildWhatsAppShareUrl, openExternalLink } from '../lib/shareLinks';
 
 const WEATHER_CONSENT_KEY = 'fechaya_weather_consent_v1';
 import type {
@@ -47,6 +48,7 @@ import type {
   TimeSlot,
   VoteStatus,
 } from '../types';
+import { AnchoredMenu } from './AnchoredMenu';
 import { Avatar } from './BrandMark';
 import { BringChecklistPanel } from './BringChecklistPanel';
 import { CalendarGrid } from './CalendarGrid';
@@ -161,6 +163,7 @@ export function JunteWorkspaceView({
   const [mobileCalendarView, setMobileCalendarView] = useState<'month' | 'top'>('month');
   const [confirmedDetailsOpen, setConfirmedDetailsOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreBtnRef = useRef<HTMLButtonElement | null>(null);
   const [onlineMembers, setOnlineMembers] = useState<OnlineMember[]>([]);
 
   const switchTab = useCallback((tab: WorkspaceTab) => {
@@ -889,7 +892,9 @@ export function JunteWorkspaceView({
   function handleShareWhatsAppInvite() {
     if (!junte.invite_code) return;
     const text = buildWhatsAppShareText(junte, buildInviteUrl(junte.invite_code));
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    openExternalLink(buildWhatsAppShareUrl(text));
+    // La app no manda nada: deja el mensaje listo y la persona elige el chat.
+    onToast('WhatsApp abierto con el mensaje listo: elegí el chat y tocá enviar.', 'default');
   }
 
   function handleDownloadIcs() {
@@ -1057,66 +1062,71 @@ export function JunteWorkspaceView({
               </button>
             </>
           )}
-          <div className="popover-wrap">
+          <div className="popover-wrap ws-more-wrap">
             <button
               type="button"
+              ref={moreBtnRef}
               className="btn btn-ghost btn-sm"
               aria-expanded={moreMenuOpen}
+              aria-haspopup="menu"
               onClick={() => setMoreMenuOpen((v) => !v)}
             >
               Más ▾
             </button>
-            {moreMenuOpen && (
-              <div className="popover-menu" role="menu">
+            <AnchoredMenu
+              open={moreMenuOpen}
+              anchor={moreBtnRef.current}
+              onClose={() => setMoreMenuOpen(false)}
+              label="Más opciones del junte"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                className="popover-item"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  handleCopyFullWhatsAppSummary();
+                }}
+              >
+                Copiar resumen para WhatsApp
+              </button>
+              {junte.confirmed_date && (
                 <button
                   type="button"
                   role="menuitem"
                   className="popover-item"
                   onClick={() => {
                     setMoreMenuOpen(false);
-                    handleCopyFullWhatsAppSummary();
+                    setShareModalOpen(true);
                   }}
                 >
-                  Copiar resumen para WhatsApp
+                  Descargar tarjeta PNG
                 </button>
-                {junte.confirmed_date && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="popover-item"
-                    onClick={() => {
-                      setMoreMenuOpen(false);
-                      setShareModalOpen(true);
-                    }}
-                  >
-                    Descargar tarjeta PNG
-                  </button>
-                )}
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="popover-item"
-                  onClick={() => {
-                    setMoreMenuOpen(false);
-                    switchTab('calendar');
-                    setTourOpen(true);
-                  }}
-                >
-                  Ver guía rápida (¿Cómo se usa?)
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="popover-item"
-                  onClick={() => {
-                    setMoreMenuOpen(false);
-                    handleDuplicateJunte();
-                  }}
-                >
-                  Duplicar este junte
-                </button>
-              </div>
-            )}
+              )}
+              <button
+                type="button"
+                role="menuitem"
+                className="popover-item"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  switchTab('calendar');
+                  setTourOpen(true);
+                }}
+              >
+                Ver guía rápida (¿Cómo se usa?)
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="popover-item"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  handleDuplicateJunte();
+                }}
+              >
+              Duplicar este junte
+            </button>
+            </AnchoredMenu>
           </div>
         </div>
       </header>

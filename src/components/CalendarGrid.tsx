@@ -9,6 +9,7 @@ import {
 } from '../lib/calendar';
 import type { CalendarClickMode, DailyWeather, DaySummary, TimeMode, TimeSlot } from '../types';
 import { isGridNavKey, resolveFocusIndex } from '../lib/calendarKeyboard';
+import { AnchoredMenu } from './AnchoredMenu';
 
 interface CalendarGridProps {
   year: number;
@@ -77,6 +78,7 @@ export function CalendarGrid({
   const [dragDates, setDragDates] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const shortcutsBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const dragActiveRef = useRef(false);
   const dragDatesRef = useRef<string[]>([]);
@@ -353,58 +355,63 @@ export function CalendarGrid({
           <div className="popover-wrap" data-tour="bulk-bar">
             <button
               type="button"
+              ref={shortcutsBtnRef}
               className={`btn btn-secondary btn-sm ${shortcutsOpen ? 'is-open' : ''}`}
               disabled={bulkBusy}
               aria-expanded={shortcutsOpen}
+              aria-haspopup="menu"
               onClick={() => setShortcutsOpen((v) => !v)}
             >
               Atajos ▾
             </button>
-            {shortcutsOpen && (
-              <div className="popover-menu" role="menu">
+            <AnchoredMenu
+              open={shortcutsOpen}
+              anchor={shortcutsBtnRef.current}
+              onClose={() => setShortcutsOpen(false)}
+              label="Atajos del mes"
+            >
                 <button
-                  type="button"
-                  role="menuitem"
-                  className="popover-item"
-                  disabled={bulkBusy}
-                  onClick={() => {
-                    setShortcutsOpen(false);
-                    runShortcut('saturdays');
-                  }}
-                >
-                  ✓ Todos los sábados del mes
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="popover-item"
-                  disabled={bulkBusy}
-                  onClick={() => {
-                    setShortcutsOpen(false);
-                    runShortcut('weekends');
-                  }}
-                >
-                  ✓ Todos los fines de semana
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="popover-item is-danger"
-                  disabled={bulkBusy}
-                  onClick={() => {
-                    setShortcutsOpen(false);
-                    runShortcut('clear');
-                  }}
-                >
-                  Limpiar mis votos del mes
-                </button>
-                {canDragPaint && (
-                  <div className="popover-hint">
-                    Tip: arrastra sobre varios días para pintar rápido.
-                  </div>
-                )}
-              </div>
-            )}
+              type="button"
+              role="menuitem"
+              className="popover-item"
+              disabled={bulkBusy}
+              onClick={() => {
+                setShortcutsOpen(false);
+                runShortcut('saturdays');
+              }}
+            >
+              ✓ Todos los sábados del mes
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="popover-item"
+              disabled={bulkBusy}
+              onClick={() => {
+                setShortcutsOpen(false);
+                runShortcut('weekends');
+              }}
+            >
+              ✓ Todos los fines de semana
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="popover-item is-danger"
+              disabled={bulkBusy}
+              onClick={() => {
+                setShortcutsOpen(false);
+                runShortcut('clear');
+              }}
+            >
+              Limpiar mis votos del mes
+            </button>
+          {canDragPaint && (
+            <div className="popover-hint">
+              Tip: arrastra sobre varios días para pintar rápido.
+            </div>
+          )}
+            </AnchoredMenu>
           </div>
         )}
       </div>

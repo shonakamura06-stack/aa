@@ -2451,6 +2451,20 @@
   gap: 2px;
 }
 
+/* Menú flotante en portal: la posición la calcula lib/menuPlacement, así que
+   acá solo se neutraliza el anclaje del contenedor y se limita al viewport. */
+.popover-menu.is-anchored {
+  top: auto;
+  right: auto;
+  bottom: auto;
+  min-width: 0;
+  max-width: calc(100vw - 16px);
+  z-index: 90;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 .popover-item {
   border: none;
   background: transparent;
@@ -2533,6 +2547,43 @@
 }
 
 @media (max-width: 960px) {
+  /* El grupo de acciones es lo último del header y tiene que quedar pegado al
+     borde derecho: así el menú "Más ▾" se abre hacia adentro, no hacia afuera. */
+  .ws-header {
+    align-items: center;
+  }
+
+  .ws-actions {
+    width: 100%;
+    max-width: 100%;
+    margin-left: auto;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .ws-more-wrap {
+    margin-left: auto;
+  }
+
+  /* En pantallas angostas el contador de "quién está aquí" se recorta con
+     puntos suspensivos en vez de empujar el ancho de la página. */
+  .presence-bar {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .presence-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ws-actions .btn {
+    flex-shrink: 0;
+  }
+
   .ws-tabs-bar {
     display: none;
   }
@@ -3061,6 +3112,20 @@ body {
 /* ==========================================================================
    Móvil: comodidad al tocar (sin zoom, sin saltos, sin destellos grises)
    ========================================================================== */
+@media (max-width: 960px), (hover: none) {
+  .popover-menu.is-anchored .popover-item {
+    min-height: 44px;
+    padding: 10px 12px;
+    font-size: 14px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .popover-menu.is-anchored .popover-hint {
+    font-size: 12px;
+  }
+}
+
 @media (hover: none) {
   * {
     -webkit-tap-highlight-color: transparent;

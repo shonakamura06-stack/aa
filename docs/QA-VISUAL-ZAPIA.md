@@ -132,6 +132,17 @@ ver es la pantalla. Esto cubre exactamente eso.
 > Abre `/sobre`, `/privacidad`, `/terminos`, `/soporte`, `/alternativa-a-doodle` y `/esto-no-existe`.
 > **PASS:** las primeras cargan con su título; la última muestra la página 404 de Fechaya (no la de Vercel).
 >
+> **P19 · Menú «Más ▾» en móvil (320, 360 y 390)**
+> Entra a tu junte de prueba en vertical y busca el botón **Más ▾** (está en el grupo de acciones
+> del encabezado). Tócalo y recorre el menú hasta abajo.
+> **PASS:** el botón está **pegado al borde derecho**; el menú se abre **hacia adentro** (hacia la
+> izquierda) y se ve **entero** —texto completo, sin cortes—; no aparece scroll horizontal; se
+> cierra tocando fuera y vuelve a abrir; en un teléfono con teclado físico, Escape lo cierra y
+> devuelve el foco al botón.
+> **FALLA:** el botón o el menú salen de la pantalla, el texto se corta, la página se mueve de
+> lado, o el menú no cierra al tocar fuera.
+> Mismo chequeo para **Atajos ▾** dentro del calendario.
+>
 > **P18 · Rendimiento de la portada**
 > Con sesión cerrada, abre `/` y mira la pestaña Red (Network).
 > **PASS:** **no** se descarga ningún archivo `supabase-*.js` (~232 kB) al ver la portada pública.
@@ -166,6 +177,13 @@ ver es la pantalla. Esto cubre exactamente eso.
 >   return { tarjeta: { top: Math.round(rb.top), left: Math.round(rb.left), w: Math.round(rb.width), h: Math.round(rb.height) },
 >            objetivo: { top: Math.round(rt.top), left: Math.round(rt.left), w: Math.round(rt.width), h: Math.round(rt.height) },
 >            seSolapan }; })()
+>
+> // F) Menú anclado dentro del viewport (P19)
+> [...document.querySelectorAll('.popover-menu.is-anchored')].map(el => {
+>   const r = el.getBoundingClientRect();
+>   return { left: Math.round(r.left), right: Math.round(r.right),
+>            ancho: window.innerWidth, dentro: r.left >= 0 && r.right <= window.innerWidth };
+> })
 >
 > // E) ¿Se descargó Supabase en la portada? (P18)
 > performance.getEntriesByType('resource').map(r => r.name).filter(n => n.includes('supabase'))

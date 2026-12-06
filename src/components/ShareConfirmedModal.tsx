@@ -1,3 +1,4 @@
+import { buildWhatsAppShareUrl, openExternalLink } from '../lib/shareLinks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { formatLongDate } from '../lib/calendar';
@@ -127,11 +128,9 @@ export function ShareConfirmedModal({
   }
 
   function handleOpenWhatsApp() {
-    window.open(
-      `https://wa.me/?text=${encodeURIComponent(shareText)}`,
-      '_blank',
-      'noopener,noreferrer',
-    );
+    openExternalLink(buildWhatsAppShareUrl(shareText));
+    // Igual que en el botón del encabezado: se abre WhatsApp, no se envía.
+    onToast('WhatsApp abierto con el texto listo: elegí el chat y tocá enviar.', 'default');
   }
 
   async function handleCopyText() {

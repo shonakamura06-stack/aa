@@ -9,6 +9,55 @@ Estados: `PASS` · `FAIL` · `PARCIAL` (se vio parte, falta evidencia) · `ABIER
 
 ---
 
+## Ronda 4 — bug directo del usuario: menú «Más ▾» en móvil
+
+No viene de la QA con navegador: lo reportó quien usa la app en el celular. El botón "Más" caía en
+la **esquina izquierda** y el menú (copiar resumen / tarjeta PNG / guía / duplicar) se abría hacia
+la izquierda hasta salir de la pantalla. Además "no mandaba nada".
+
+**Causa (código, no texto)**
+
+1. `.ws-header` es `flex` con `justify-content: space-between` y `flex-wrap: wrap`. Cuando las
+   acciones no entran al lado del título, **caen a una línea nueva alineadas a la izquierda**: el
+   "Más" terminaba en el borde izquierdo.
+2. `.popover-menu` se posicionaba con `position: absolute; right: 0` **dentro del botón**. Con el
+   botón a la izquierda, el menú crecía hacia la izquierda y `min-width: 230px` lo empujaba fuera
+   del viewport (a 320/360/390 px no hay 230 px hacia la izquierda).
+3. No había cierre por clic fuera ni por Escape en esos dos menús, y `window.open` podía quedar
+   bloqueado en móvil.
+
+**Cambios**
+
+- `src/lib/menuPlacement.ts`: cálculo puro de la posición. Alinea al borde derecho del botón; si no
+  cabe, corre el menú hacia adentro; abre arriba cuando abajo no hay aire; recorta ancho y alto al
+  viewport (margen 8 px) y devuelve `maxHeight` para que la lista haga scroll en vez de desbordar.
+- `src/components/AnchoredMenu.tsx`: menú en **portal a `document.body`** con `position: fixed`, así
+  ningún contenedor con `overflow`/`transform` lo recorta. Cierra con clic/toque fuera, con Escape
+  (devolviendo el foco al botón) y con Tab; las flechas, Inicio y Fin recorren las opciones.
+- Se aplicó a los **dos** menús flotantes que había: "Más ▾" del junte y "Atajos ▾" del calendario.
+- CSS móvil: `.ws-actions` ocupa el ancho, se alinea a la derecha y el "Más" queda en el borde
+  derecho; el contador de presencia se recorta con puntos suspensivos en vez de empujar el ancho.
+  Las opciones pasan a 44 px de alto y texto con `overflow-wrap: anywhere`.
+- Compartir: `src/lib/shareLinks.ts` (`buildWhatsAppShareUrl`, `openExternalLink` con `<a>` en vez
+  de `window.open`, que sobrevive a bloqueos de popup). Se usa también en la tarjeta confirmada.
+  El aviso ahora dice la verdad: *"WhatsApp abierto con el mensaje listo: elegí el chat y tocá
+  enviar"*; **la app no envía nada ni elige destinatario**, y "Copiar" solo copia.
+
+**Comprobado**
+
+- `tests/menuPlacement.test.ts` (8 casos): 320/360/390 px con el botón pegado a la izquierda, al
+  centro y al borde derecho; alineación al borde derecho en escritorio; apertura hacia arriba;
+  alto nunca negativo; y un barrido de anchos (320→1440) × altos × posiciones donde **el menú nunca
+  sale del viewport**.
+- `tests/shareLinks.test.ts` (5 casos): `wa.me` sin destinatario, texto que sobrevive a la
+  codificación (saltos de línea, `%`, `&`, emoji), URL de invitación absoluta con su código, y el
+  mensaje de compartir con título + enlace. Se verifica **construcción** del texto/URL; el acto de
+  abrir WhatsApp o escribir el portapapeles no se puede ejecutar sin navegador.
+
+**Inferido, no verificado en navegador móvil**: el aspecto final a 320/360/390 px (posición exacta,
+altura del menú, que no haya scroll horizontal) y que el sistema abra WhatsApp con el texto. Queda
+pendiente para la próxima ronda con teléfono real.
+
 ## Ronda 3 — deploy `bfd4db8` · bundle `index-eOb1A0ti.js`
 
 Entorno: escritorio **1351×768**; capturas estáticas remotas a 360×740, 390×844 y 768×1024
