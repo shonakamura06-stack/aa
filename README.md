@@ -36,3 +36,25 @@ npm run typecheck
 npm test
 npm run build
 ```
+
+## Despliegue en Vercel
+
+- `vercel.toml` es el **único** archivo de configuración (no agregar `vercel.json`: Vercel falla con
+  `CONFLICTING_CONFIG_FILES`).
+- Rutas: cada ruta válida (`/`, `/sobre`, `/privacidad`, `/terminos`, `/soporte`, `/j/:code`,
+  `/junte/:id`) se reescribe a `/index.html`; cualquier otra ruta cae en `public/404.html` con
+  **HTTP 404 real** (sin soft 404).
+- **Importante**: al desplegar por API, `vercel.toml` debe ir en el payload inicial de `files`.
+  Si solo viene dentro del tarball que descarga el `installCommand`, Vercel no lo lee y las rutas
+  profundas devuelven 404.
+- `/.well-known/security.txt` se genera en cada build desde `src/lib/site.ts`
+  (`SITE_URL`, `PRIVACY_CONTACT_EMAIL`); no editarlo a mano.
+
+## Variables de entorno
+
+| Variable | Efecto |
+| --- | --- |
+| `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` | Conexión a Supabase. |
+| `VITE_ENABLE_GOOGLE_AUTH=true` | Muestra “Continuar con Google”. |
+| `VITE_GUEST_ACCESS_ENABLED=true` | Habilita el acceso como invitado (nombre, sin correo). Requiere activar **Anonymous sign-ins** en Supabase Auth; con el valor por defecto (`false`) la app pide cuenta gratuita. |
+| `VITE_SITE_URL` | Origen canónico usado en enlaces y emails. |
