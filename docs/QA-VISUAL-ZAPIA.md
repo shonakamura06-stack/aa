@@ -5,8 +5,8 @@ Yo (el agente de código) verifico build, tipos, tests, chunks y HTTP; lo que no
 ver es la pantalla. Esto cubre exactamente eso.
 
 - **Sitio:** https://fechaya.vercel.app
-- **Versión a probar:** `acdb574` → añade `?v=acdb574` a las URLs y recarga sin caché
-  (Ctrl/Cmd+Shift+R) para no medir HTML viejo.
+- **Versión a probar:** la última de producción. Añade `?v=<hash>` a las URLs (por ejemplo
+  `?v=c84fcb0`) y recarga sin caché (Ctrl/Cmd+Shift+R) para no medir HTML viejo.
 - **Idioma de la app:** español. **Moneda:** ninguna (no hay pagos).
 - **Cuenta:** usa una cuenta de prueba propia. **No** borres cuentas, **no** uses datos
   personales reales, **no** compartas enlaces fuera del informe.
@@ -22,7 +22,8 @@ ver es la pantalla. Esto cubre exactamente eso.
 > si algo no se puede probar, dilo.
 >
 > **Reglas**
-> 1. Siempre añade `?v=acdb574` a la URL y recarga con caché desactivada.
+> 1. Siempre añade `?v=<hash>` a la URL (el que te pase el organizador; por ejemplo `c84fcb0`) y
+>    recarga con caché desactivada.
 > 2. Prueba **modo claro y modo oscuro** (botón sol/luna en la barra superior; el tema se guarda).
 > 3. Usa una cuenta de prueba. Puedes crear un junte de prueba con datos ficticios y votar en él;
 >    al terminar, elimínalo o déjalo marcado como “prueba QA”.
@@ -54,7 +55,9 @@ ver es la pantalla. Esto cubre exactamente eso.
 >
 > **P04 · Guía: no tapa lo que explica (390 y 1440)**
 > Entra a tu junte de prueba (la guía aparece sola la primera vez; si no, el botón “Guía”).
-> Recorre los 5 pasos en los dos tamaños.
+> Recorre los **8 pasos** en los dos tamaños, en este orden: 1 cómo tocar los días, 2 marcar tus
+> días, 3 Detalle sin votar, 4 Atajos, 5 Mejores fechas, 6 invitar, 7 qué llevar, 8 Plan y
+> permisos del organizador.
 > **PASS:** la tarjeta se coloca al lado del elemento señalado (en escritorio a un costado, en
 > celular arriba o abajo), el elemento resaltado queda **visible y sin tapar**, y se ve una mano
 > con un pulso que “hace clic” sobre él.
@@ -62,7 +65,8 @@ ver es la pantalla. Esto cubre exactamente eso.
 > o el resaltado cae en un lugar equivocado (por ejemplo la barra inferior).
 >
 > **P05 · Guía: animaciones y salida**
-> En el paso 3, espera 3 segundos y observa la mano; pulsa “Siguiente” y luego “Saltar ✕”.
+> En el paso 4 (Atajos del mes), espera 3 segundos y observa la mano; pulsa “Siguiente” y luego
+> “Saltar ✕”.
 > **PASS:** la mano viaja y hace clic con un pulso; al cambiar de paso hay transición suave (funda
 > y aparece, sin “saltos” bruscos); al saltar se cierra de inmediato y **no vuelve a aparecer** al
 > recargar.
@@ -148,32 +152,52 @@ ver es la pantalla. Esto cubre exactamente eso.
 >    exactas («06:00–11:59»), **«Máxima probabilidad horaria: X%»**, «Agua acumulada» solo con el
 >    tramo completo, «Hora por hora» y la atribución CC BY. Revisa que al cambiar de día vuelva a
 >    estar cerrado.
-> 5. Con el clima visible, pulsa «Ocultar clima» y luego «Mostrar clima»: **no** debe volver a pedir
->    el aviso ni la ciudad. Abre «Cambiar ciudad o permiso» → «Retirar permiso y borrar ciudad»: el
->    aviso debe reaparecer y el campo quedar vacío. Recarga la página: también debe olvidarse.
-> 6. **Modo por defecto**: al entrar a un junte, la barra debe mostrar **«Detalle»** activo (no
->    «Alternar»). Toca días y confirma que **no** cambia ningún voto; luego elige ✓ Puedo y marca uno,
->    vuelve a Detalle y revisa. Recarga y cambia de junte: debe volver a Detalle.
-> 7. **Guía rápida** (botón «Ver guía»): recórrela con Siguiente hasta el final; cada tarjeta debe
->    apuntar a algo visible, no tapar la barra de modos ni el calendario, y explicar: Detalle por
->    defecto, marcar tras elegir modo, revisar sin votar, atajos, mejores fechas, invitar, llevar y
->    plan. Prueba también ←/→ y Escape.
-> 8. **Inspector en escritorio**: alterna «Detalle del día» ↔ «Mejores fechas» varias veces con el
->    junte de más fechas. La barra de pestañas debe quedar **siempre entera y pulsable** arriba, sin
->    aplastarse ni recortarse; la lista de fechas scrollea dentro del panel. Prueba también con la
->    ventana baja (1280×700) y con zoom al 200 %. En móvil, abre la hoja del día con muchos votos:
->    debe conservar el asa y el botón ✕ visibles y scrollear por dentro.
-> 5. «Ocultar clima» → los emojis desaparecen y, si vuelves a abrir, se pide permiso otra vez.
-> **FALLA:** cualquier consulta antes de aceptar, que el emoji tape votos/notas, que la tarjeta del
-> clima se abra fuera de pantalla, cifras sin «sin dato», o que el clima cambie un voto por sí solo.
+> 5. Con el clima visible, pulsa «Ocultar clima»: desaparecen **todos** los emojis y textos de clima y
+>    se cancelan las consultas pendientes, pero **se conservan** el permiso y la ciudad en esta
+>    pestaña. Vuelve a «Mostrar clima»: **no** debe pedir permiso ni ciudad otra vez en la misma
+>    sesión. Para revocar hace falta lo aparte: «Cambiar ciudad o permiso» → «Retirar permiso y
+>    borrar ciudad»; entonces sí reaparece el aviso y el campo queda vacío. Recarga la página: todo
+>    se olvida (ni permiso ni ciudad se guardan).
+> **FALLA:** cualquier consulta antes de aceptar, cualquier consulta con el clima oculto, que el
+> emoji tape votos/notas, que la tarjeta del clima se abra fuera de pantalla, cifras sin «sin dato»,
+> o que el clima cambie un voto por sí solo.
 >
-> **P20 · Guía, paso 3: atajos reales (390 y 1440)**
-> Entra al junte de prueba → **Más ▾ → Ver guía rápida** → avanza dos veces hasta “Atajos del mes”.
+> **P22 · Modo de inicio «Detalle» (390 y 1440)**
+> Entra a un junte con votos ya puestos. Mira la barra de modos sin tocar nada.
+> **PASS:** **«Detalle»** está activo (no «Alternar»), y tocar varios días abre el detalle del día
+> **sin** cambiar ningún voto ajeno ni propio; los cinco botones (Alternar, ✓ Puedo, ~ Tal vez, ✕ No,
+> Detalle) siguen visibles. Elige ✓ Puedo, marca un día, vuelve a Detalle: el voto queda igual.
+> Recarga y cambia de junte: vuelve a **Detalle**.
+> **FALLA:** entra en «Alternar», un toque modifica un voto, o el modo elegido se recuerda entre
+> visitas.
+>
+> **P23 · Guía de 8 pasos: texto y orden (390 y 1440)**
+> Abre la guía y lee cada tarjeta completa, sin saltarte ninguna.
+> **PASS:** son **8** pasos y el orden es modos → marcar → Detalle → atajos → mejores fechas →
+> invitar → llevar → plan. El paso 1 dice que «Detalle» viene elegido y que tocar no cambia votos.
+> El paso 2 aclara que arrastrar funciona en ✓ Puedo, ~ Tal vez y ✕ No, y que con «Alternar» o
+> «Detalle» se toca de a uno. El paso 8 nombra «Encuestas», «Vaquita», «Tareas», «Notas»,
+> «Confirmar este día…» y «Ajustes», y **no** dice que los demás solo votan y comentan. Ningún paso
+> promete Google ni invitados anónimos, ni vota por ti. Progreso «Paso X de 8», ←/→, Escape y
+> «Saltar ✕» funcionan.
+> **FALLA:** menos de 8 pasos, texto que contradiga la app, o una frase sobre permisos de los demás
+> que no exista en el producto.
+>
+> **P24 · Inspector en escritorio (1440, 1280×700 y zoom 200 %)**
+> Alterna «Detalle del día» ↔ «Mejores fechas» varias veces con el junte de más fechas.
+> **PASS:** la barra de pestañas queda **siempre entera y pulsable** arriba, sin aplastarse ni
+> recortarse, y la lista de fechas scrollea dentro del panel. En móvil, la hoja del día con muchos
+> votos conserva el asa y el botón ✕ visibles y scrollea por dentro.
+> **FALLA:** pestañas cortadas, barra que se encoge al cambiar de pestaña, o contenido que se sale
+> del panel.
+>
+> **P20 · Guía, paso 4: atajos reales (390 y 1440)**
+> Entra al junte de prueba → **Más ▾ → Ver guía rápida** → avanza tres veces hasta “Atajos del mes”.
 > No toques nada del menú: solo mira.
 > **PASS:** la guía **abre el menú real “Atajos ▾”**; el recuadro iluminado cubre **el botón y el
 > menú**; las tres opciones reales (“Todos los sábados del mes”, “Todos los fines de semana”,
 > “Limpiar mis votos del mes”) se leen completas y **no** están oscurecidas; la tarjeta de la guía
-> **no** tapa ninguna de las dos cosas; al pasar al paso 4 el menú **se cierra solo** y tus votos
+> **no** tapa ninguna de las dos cosas; al pasar al paso 5 el menú **se cierra solo** y tus votos
 > **no cambiaron**.
 > **FALLA:** menú oculto o a oscuras, tarjeta encima, texto cortado, o cualquier voto modificado
 > sin tocarlo.
@@ -231,7 +255,7 @@ ver es la pantalla. Esto cubre exactamente eso.
 >   .map((r) => ({ url: r.name, tipo: r.initiatorType }))
 > // Antes de pulsar «Acepto y continúo» la lista tiene que estar vacía.
 >
-> // G) Paso 3 de la guía: el menú real está abierto y por encima del velo (P20)
+> // G) Paso 4 de la guía: el menú real está abierto y por encima del velo (P20)
 > (() => { const m = document.querySelector('.popover-menu[data-tour="shortcuts-menu"]');
 >   if (!m) return 'NO ABIERTO';
 >   const r = m.getBoundingClientRect();
@@ -314,10 +338,10 @@ Abrí la guía y agregá `?tourdebug=1` a la URL del junte. Con eso la consola e
 cambio de etapa, por ejemplo:
 
 ```
-[guía] paso 3 shortcuts · puntero: hidden
-[guía] paso 3 shortcuts · puntero: arrive
-[guía] paso 3 shortcuts · puntero: press
-[guía] paso 3 shortcuts · puntero: rest
+[guía] paso 4 shortcuts · puntero: hidden
+[guía] paso 4 shortcuts · puntero: arrive
+[guía] paso 4 shortcuts · puntero: press
+[guía] paso 4 shortcuts · puntero: rest
 ```
 
 En ~6 segundos tienen que salir las cuatro. Copiá esas líneas en el informe: si aparecen y aun así

@@ -10,6 +10,7 @@ const WORKSPACE = read('../src/components/JunteWorkspaceView.tsx');
 const CALENDAR = read('../src/components/CalendarGrid.tsx');
 const PLAN = read('../src/components/PlanHubPanel.tsx');
 const BRING = read('../src/components/BringChecklistPanel.tsx');
+const SETTINGS = read('../src/components/OwnerSettingsPanel.tsx');
 
 /** Todo el código de componentes, para comprobar que cada ancla existe. */
 const COMPONENT_SOURCES = readdirSync(new URL('../src/components', import.meta.url), {
@@ -59,8 +60,25 @@ describe('guía rápida: contenido real y breve', () => {
     expect(mark.body).toContain('Puedo');
     expect(mark.body).toContain('Tal vez');
     expect(mark.body).toContain('No');
-    expect(mark.body).toContain('arrastrar');
-    expect(mark.body.toLowerCase()).toContain('quitarlo');
+    expect(mark.body.toLowerCase()).toContain('arrastrar');
+    expect(mark.body.toLowerCase()).toContain('quitar');
+  });
+
+  it('no promete arrastrar en los modos donde el código no lo permite', () => {
+    const mark = TOUR_STEPS.find((step) => step.id === 'calendar')!;
+    // El cuerpo limita el arrastre a ✓ Puedo, ~ Tal vez y ✕ No.
+    expect(mark.body).toContain('Arrastrar sobre varios días funciona en');
+    expect(mark.body).toMatch(/«Alternar» o «Detalle» se toca de a uno/);
+    // Y el código lo confirma: el pintado por arrastre solo existe en esos modos.
+    const dragBlock = CALENDAR.slice(
+      CALENDAR.indexOf('const canDragPaint'),
+      CALENDAR.indexOf('useEffect', CALENDAR.indexOf('const canDragPaint')),
+    );
+    expect(dragBlock).toContain("clickMode === 'available'");
+    expect(dragBlock).toContain("clickMode === 'maybe'");
+    expect(dragBlock).toContain("clickMode === 'unavailable'");
+    expect(dragBlock).not.toContain("clickMode === 'cycle'");
+    expect(dragBlock).not.toContain("clickMode === 'inspect'");
   });
 
   it('explica revisar sin votar quién puede y las notas', () => {
@@ -93,6 +111,12 @@ describe('guía rápida: contenido real y breve', () => {
     expect(plan.body).toContain('«Confirmar este día…»');
     expect(plan.body).toContain('«Ajustes»');
     expect(plan.body).toContain('Si organizas');
+    // Describe lo que el organizador sí puede hacer, con nombres reales.
+    for (const word of ['fechas', 'horario', 'lugar', 'quórum', 'cerrar la votación']) {
+      expect(plan.body).toContain(word);
+    }
+    expect(SETTINGS).toContain('Quórum');
+    expect(SETTINGS).toContain('Cerrar votación');
     // Nombres reales en la app.
     expect(PLAN).toContain('Encuestas');
     expect(PLAN).toContain('Vaquita');
@@ -100,6 +124,23 @@ describe('guía rápida: contenido real y breve', () => {
     expect(PLAN).toContain('Notas');
     expect(WORKSPACE).toContain('Confirmar este día…');
     expect(WORKSPACE).toContain("switchTab('settings')");
+  });
+
+  it('no dice que los demás solo votan y comentan', () => {
+    // Frase falsa retirada: el grupo también participa en Llevar y Plan.
+    for (const phrase of [
+      'el resto solo vota',
+      'solo vota y comenta',
+      'los demás solo votan',
+      'los demás solo pueden votar',
+      'resto solo comenta',
+    ]) {
+      expect(allText.toLowerCase(), `frase no permitida: ${phrase}`).not.toContain(phrase);
+    }
+    const plan = TOUR_STEPS.find((step) => step.id === 'plan')!;
+    expect(plan.body).not.toMatch(/\bresto\b/i);
+    // Tampoco se inventan permisos de los demás: no se habla por ellos.
+    expect(plan.body).not.toMatch(/no pueden|solo pueden|no tienen acceso/i);
   });
 
   it('no promete Google, cuentas anónimas ni funciones que no existen', () => {

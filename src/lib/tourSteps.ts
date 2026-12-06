@@ -32,7 +32,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'calendar',
     selector: '[data-tour="calendar-grid"]',
     title: 'Marca tus días',
-    body: 'Con un modo de voto activo, cada toque marca ese día: verde ✓ Puedo, amarillo ~ Tal vez, rojo ✕ No. Puedes arrastrar por varios días y volver a tocarlo para cambiarlo o quitarlo.',
+    body: 'Con un modo de voto activo, cada toque marca el día: verde ✓ Puedo, amarillo ~ Tal vez, rojo ✕ No. Arrastrar sobre varios días funciona en ✓ Puedo, ~ Tal vez y ✕ No; con «Alternar» o «Detalle» se toca de a uno. Vuelve a tocar para cambiar o quitar.',
     demo: 'cycle',
   },
   {
@@ -75,7 +75,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'plan',
     selector: '[data-tour="plan-tab"]',
     title: 'Plan y permisos del organizador',
-    body: 'En «Plan» están las pestañas «Encuestas», «Vaquita», «Tareas» y «Notas». Si organizas este junte verás además «Confirmar este día…» y la pestaña «Ajustes»; el resto solo vota y comenta.',
+    body: 'En «Plan» están las pestañas «Encuestas», «Vaquita», «Tareas» y «Notas». Si organizas este junte ves además «Confirmar este día…» y la pestaña «Ajustes», para editar título, fechas, horario, lugar, quórum y opciones, y cerrar la votación.',
     demo: 'none',
   },
 ];
