@@ -1,0 +1,33 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: '/'
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: America/La_Paz
+    open-pull-requests-limit: 5
+    versioning-strategy: increase
+    groups:
+      produccion-menor:
+        applies-to: version-updates
+        dependency-type: production
+        update-types: ['minor', 'patch']
+      desarrollo-menor:
+        applies-to: version-updates
+        dependency-type: development
+        update-types: ['minor', 'patch']
+    ignore:
+      # Las actualizaciones mayores de React/Supabase se revisan a mano.
+      - dependency-name: react
+        update-types: ['version-update:semver-major']
+      - dependency-name: react-dom
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@supabase/supabase-js'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: '/'
+    schedule:
+      interval: monthly

@@ -1,5 +1,5 @@
 import type { RealtimeChannel, RealtimePostgresChangesPayload, Session } from '@supabase/supabase-js';
-import { getSiteOrigin } from './security';
+import { getSiteOrigin, sanitizeText, validateLocationUrl } from './security';
 import { supabase } from './supabase';
 import type {
   AvatarTone,
@@ -114,6 +114,7 @@ export async function signUpWithEmail(
   email: string,
   password: string,
   displayName: string,
+  captchaToken?: string | null,
 ): Promise<Session | null> {
   const { data, error } = await supabase.auth.signUp({
     email: email.trim().toLowerCase(),
@@ -122,28 +123,38 @@ export async function signUpWithEmail(
       data: {
         display_name: displayName.trim(),
       },
+      ...(captchaToken ? { captchaToken } : {}),
     },
   });
   if (error) throw error;
   return data.session;
 }
 
-export async function signInWithEmail(email: string, password: string): Promise<Session | null> {
+export async function signInWithEmail(
+  email: string,
+  password: string,
+  captchaToken?: string | null,
+): Promise<Session | null> {
   const { data, error } = await supabase.auth.signInWithPassword({
     email: email.trim().toLowerCase(),
     password,
+    ...(captchaToken ? { options: { captchaToken } } : {}),
   });
   if (error) throw error;
   return data.session;
 }
 
-export async function signInAsGuest(displayName: string): Promise<Session | null> {
+export async function signInAsGuest(
+  displayName: string,
+  captchaToken?: string | null,
+): Promise<Session | null> {
   const { data, error } = await supabase.auth.signInAnonymously({
     options: {
       data: {
         display_name: displayName.trim(),
         is_guest: true,
       },
+      ...(captchaToken ? { captchaToken } : {}),
     },
   });
   if (error) throw error;
@@ -177,10 +188,14 @@ export async function signOut(): Promise<void> {
   if (error) throw error;
 }
 
-export async function sendPasswordResetEmail(email: string): Promise<void> {
+export async function sendPasswordResetEmail(
+  email: string,
+  captchaToken?: string | null,
+): Promise<void> {
   const redirectTo = `${getSiteOrigin()}/`;
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
     redirectTo,
+    ...(captchaToken ? { captchaToken } : {}),
   });
   if (error) throw error;
 }
@@ -194,6 +209,7 @@ export async function sendMagicLink(
   email: string,
   displayName?: string,
   redirectPath = '/',
+  captchaToken?: string | null,
 ): Promise<void> {
   const safePath = redirectPath.startsWith('/') ? redirectPath : '/';
   const { error } = await supabase.auth.signInWithOtp({
@@ -201,6 +217,7 @@ export async function sendMagicLink(
     options: {
       emailRedirectTo: `${getSiteOrigin()}${safePath}`,
       data: displayName && displayName.trim().length >= 2 ? { display_name: displayName.trim() } : undefined,
+      ...(captchaToken ? { captchaToken } : {}),
     },
   });
   if (error) throw error;
@@ -299,6 +316,26 @@ export async function submitSupportMessage(input: {
   return data as { ok: boolean; id: string };
 }
 
+/**
+ * Registra la aceptación de Términos + Privacidad en el servidor (fecha + versión).
+ * La fecha la pone Postgres (`now()`), no el navegador.
+ */
+export async function acceptTerms(version: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('accept_terms', { p_version: version });
+  if (error) throw error;
+  return (data as string | null) ?? null;
+}
+
+/** Expiración opcional del enlace de invitación (días). 0 o null = sin expiración. */
+export async function setInviteExpiry(junteId: string, days: number | null): Promise<string | null> {
+  const { data, error } = await supabase.rpc('set_invite_expiry', {
+    p_junte_id: junteId,
+    p_days: days,
+  });
+  if (error) throw error;
+  return (data as string | null) ?? null;
+}
+
 export async function fetchMyJuntes(): Promise<JunteListItem[]> {
   const { data, error } = await supabase.rpc('list_my_juntes_summary');
   if (error) throw error;
@@ -306,6 +343,15 @@ export async function fetchMyJuntes(): Promise<JunteListItem[]> {
 }
 
 export async function createJunte(input: CreateJunteInput): Promise<Junte> {
+  const title = sanitizeText(input.title, false);
+  if (title.length < 3 || title.length > 120) {
+    throw new Error('INVALID_NAME: El título debe tener entre 3 y 120 caracteres.');
+  }
+  const locationUrlError = validateLocationUrl(input.location_url ?? '');
+  if (locationUrlError) {
+    throw new Error(`INVALID_LINK: ${locationUrlError}`);
+  }
+
   const { data, error } = await supabase.rpc('create_junte', {
     p_title: input.title,
     p_description: input.description,
@@ -830,6 +876,13 @@ export async function updateJunteSettings(
   junteId: string,
   input: UpdateJunteSettingsInput,
 ): Promise<Junte> {
+  const locationUrlError = validateLocationUrl(
+    (input as { location_url?: string }).location_url ?? '',
+  );
+  if (locationUrlError) {
+    throw new Error(`INVALID_LINK: ${locationUrlError}`);
+  }
+
   const { data, error } = await supabase.rpc('update_junte_settings', {
     p_junte_id: junteId,
     p_title: input.title,

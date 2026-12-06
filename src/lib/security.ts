@@ -56,6 +56,61 @@ export function extractInviteCode(rawInput: string): string | null {
   return null;
 }
 
+/** Dominios aceptados para el enlace del lugar (mapas conocidos). */
+const MAP_HOST_ALLOWLIST = new Set([
+  'maps.google.com',
+  'www.google.com',
+  'google.com',
+  'maps.google.com.bo',
+  'maps.app.goo.gl',
+  'goo.gl',
+  'maps.apple.com',
+  'geo.apple.com',
+  'waze.com',
+  'www.waze.com',
+  'ul.waze.com',
+  'openstreetmap.org',
+  'www.openstreetmap.org',
+  'osm.org',
+  'www.osm.org',
+]);
+
+/**
+ * Valida el enlace del lugar antes de enviarlo al servidor.
+ * Reglas: https obligatorio, host de un mapa conocido, sin credenciales
+ * embebidas (`https://usuario@host`), máximo 500 caracteres.
+ */
+export function validateLocationUrl(raw: string): string | null {
+  const value = sanitizeText(raw || '', false);
+  if (!value) return null;
+
+  if (value.length > 500) {
+    return 'El enlace del lugar es demasiado largo (máximo 500 caracteres).';
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return 'El enlace del lugar no es válido. Pégalo completo (https://…).';
+  }
+
+  if (parsed.protocol !== 'https:') {
+    return 'El enlace del lugar debe empezar por https:// (los enlaces http no se aceptan).';
+  }
+
+  if (parsed.username || parsed.password) {
+    return 'El enlace del lugar no puede incluir usuario ni contraseña.';
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
+  if (!MAP_HOST_ALLOWLIST.has(host)) {
+    return 'Usa un enlace de Google Maps, Waze, OpenStreetMap o Apple Maps.';
+  }
+
+  return null;
+}
+
 export function isValidInviteCode(code: string | null | undefined): code is string {
   return typeof code === 'string' && INVITE_CODE_REGEX.test(code.trim().toLowerCase());
 }
@@ -298,6 +353,9 @@ export function friendlyErrorMessage(err: unknown): string {
     'INVALID_ACTION:',
     'INVALID_ITEM:',
     'LIMIT_REACHED:',
+    'INVALID_LINK:',
+    'INVALID_DAYS:',
+    'EXPIRED:',
   ];
 
   for (const prefix of knownPrefixes) {

@@ -1,0 +1,432 @@
+{
+  "siteUrl": "https://junte-agenda.vercel.app",
+  "siteName": "Junte",
+  "home": {
+    "title": "Junte · Elige la fecha para juntarte con tu grupo",
+    "description": "Calendario privado para grupos: vota los días que puedes, reparte qué llevar y confirma por WhatsApp. Gratis, sin publicidad y sin cuentas de pago.",
+    "h1": "Pónganle fecha al próximo junte",
+    "lead": "Comparte un enlace, cada quien marca cuándo puede y el grupo ve el mejor día en un calendario. Después reparten qué llevar y confirman sin mil mensajes.",
+    "faq": [
+      {
+        "q": "¿Junte es gratis?",
+        "a": "Sí. No hay planes de pago, anuncios ni venta de datos. Creas tu cuenta, compartes el enlace y listo."
+      },
+      {
+        "q": "¿Los invitados necesitan cuenta?",
+        "a": "No. Abren el enlace de invitación, escriben su nombre y votan los días que pueden."
+      },
+      {
+        "q": "¿Qué puedo organizar?",
+        "a": "Juntadas, asados, cumpleaños, cenas, reuniones, viajes cortos y cualquier plan donde haya que ponerse de acuerdo."
+      },
+      {
+        "q": "¿Quién ve mi calendario?",
+        "a": "Solo el grupo de ese junte, a través del enlace privado. No hay perfiles públicos ni buscador de juntes."
+      }
+    ]
+  },
+  "static": [
+    {
+      "path": "/sobre",
+      "title": "Quiénes hacemos Junte y por qué",
+      "description": "Junte es una agenda gratuita para organizar juntes y eventos entre amigos. Quién lo hace, desde dónde y con qué criterios de privacidad.",
+      "h1": "Sobre Junte",
+      "updated": "2026-12-04"
+    },
+    {
+      "path": "/privacidad",
+      "title": "Política de Privacidad · Junte",
+      "description": "Qué datos guarda Junte, para qué, cuánto tiempo y cómo ejercer tus derechos de acceso, rectificación, eliminación y exportación.",
+      "h1": "Política de Privacidad",
+      "updated": "2026-12-04"
+    },
+    {
+      "path": "/terminos",
+      "title": "Términos del Servicio · Junte",
+      "description": "Reglas de uso de Junte: cuentas, contenido, límites razonables, edad mínima y responsabilidades de cada parte.",
+      "h1": "Términos del Servicio",
+      "updated": "2026-12-04"
+    },
+    {
+      "path": "/soporte",
+      "title": "Soporte y contacto · Junte",
+      "description": "Escríbenos si algo no funciona, si quieres eliminar tu cuenta o si necesitas ejercer tus derechos de datos.",
+      "h1": "Soporte",
+      "updated": "2026-12-04"
+    }
+  ],
+  "landing": [
+    {
+      "path": "/organizar-juntes",
+      "title": "Organizar juntes sin caos: guía práctica y gratis",
+      "description": "Cómo organizar juntes paso a paso: elegir fecha con un calendario grupal, repartir qué llevar y confirmar por WhatsApp. Gratis y privado.",
+      "h1": "Organizar juntes sin caos (ni grupos infinitos)",
+      "updated": "2026-12-04",
+      "lead": "Organizar un junte debería tomar dos minutos, no dos días de mensajes cruzados. La diferencia casi nunca está en el grupo: está en el orden en que se toman las decisiones.",
+      "sections": [
+        {
+          "h2": "Empieza por la fecha, no por el chat",
+          "paragraphs": [
+            "El error más común al organizar juntes es abrir el grupo de WhatsApp y preguntar \"¿cuándo?\" sin más. Esa pregunta abierta genera veinte respuestas distintas, tres conversaciones paralelas y nadie sabe al final qué se decidió.",
+            "Funciona mejor al revés: primero se proponen dos semanas concretas, se marcan los días posibles y recién después se discute el lugar. Cuando el grupo ve el calendario, la decisión se vuelve obvia: los días con más verdes ganan y los que no pueden explican por qué con una nota corta."
+          ]
+        },
+        {
+          "h2": "Una votación de fechas en lugar de veinte mensajes",
+          "paragraphs": [
+            "En Junte creas el junte, eliges el rango de fechas (por ejemplo, del 9 al 22 de un mes) y compartes un enlace privado. Cada persona entra sin instalar nada, marca los días que puede, los que tal vez y los que no, y opcionalmente deja una razón: \"viaje de trabajo\", \"salgo a las 19\", \"no consigo quién cuide a mi hija\".",
+            "El calendario se colorea solo. El día con más disponibilidad se destaca como mejor opción, y puedes fijar un mínimo de personas para que un día cuente como viable. Es la misma lógica de una encuesta de fecha, pero sin cuentas nuevas ni correos cruzados."
+          ]
+        },
+        {
+          "h2": "Qué llevar: reparte antes del día, no en la puerta",
+          "paragraphs": [
+            "El segundo problema clásico es que todos llevan bebidas y nadie lleva hielo. Armamos una lista de qué llevar con tres estados: disponible, lo llevo yo y ya está cubierto. Cualquiera del grupo puede reclamar un ítem con un toque y hasta dejar una nota: \"llevo dos bolsas de hielo, paso a las 18\".",
+            "Cuando el organizador lo permite, los invitados también agregan cosas a la lista. Se puede marcar si cada persona es obligatoria, para que el calendario muestre si falta confirmar a alguien clave. Y si el asado incluye vaquita, se anotan los aportes y queda claro quién puso qué."
+          ]
+        },
+        {
+          "h2": "La logística que siempre se olvida",
+          "paragraphs": [
+            "Hay tres datos que evitan la mayoría de los malentendidos: la hora exacta, la dirección con enlace al mapa y el lugar de encuentro. Junte guarda los tres en la misma tarjeta y los deja listos para copiar al chat.",
+            "El enlace del lugar acepta Google Maps, Waze, OpenStreetMap o Apple Maps, siempre por https. Así nadie termina buscando \"la casa de Vale\" en tres aplicaciones distintas mientras el resto ya está esperando."
+          ]
+        },
+        {
+          "h2": "Confirmar y cerrar el círculo",
+          "paragraphs": [
+            "Cuando el grupo ya votó, el organizador confirma el día y la hora con un toque. A partir de ahí aparece un resumen listo para compartir por WhatsApp con el día, la hora, el lugar y la lista de qué lleva cada quien. También puedes generar un archivo de calendario para que el junte quede en el teléfono de todos.",
+            "Un junte bien organizado no necesita un proyecto: necesita una fecha visible, una lista honesta y un enlace que todos puedan abrir. Eso es lo que hacemos, gratis y sin publicidad, porque el objetivo es que el grupo se junte y no que alguien administre una herramienta."
+          ]
+        }
+      ],
+      "faq": [
+        {
+          "q": "¿Necesito que todos creen una cuenta?",
+          "a": "No. Quien organiza crea la cuenta gratis y comparte el enlace de invitación. Cada invitado entra desde ese enlace, se identifica con su nombre y vota."
+        },
+        {
+          "q": "¿Sirve para juntes grandes o familiares?",
+          "a": "Sí, aunque está pensado para grupos de 5 a 30 personas. Cada junte admite hasta 100 miembros y la base de datos limita los abusos automáticamente."
+        },
+        {
+          "q": "¿Cuánto cuesta?",
+          "a": "Nada. Junte es gratis, no tiene planes de pago, no muestra publicidad y no vende datos."
+        },
+        {
+          "q": "¿Puedo usarlo desde el celular?",
+          "a": "Sí. La app se usa en el navegador del teléfono, se puede agregar a la pantalla de inicio y funciona con una conexión normal."
+        }
+      ],
+      "related": [
+        "/organizar-eventos",
+        "/calendario-grupal",
+        "/que-llevar-a-un-asado"
+      ]
+    },
+    {
+      "path": "/organizar-eventos",
+      "title": "Organizar eventos en grupo: fechas, tareas y qué llevar",
+      "description": "Guía para organizar eventos en grupo: elegir fecha, repartir tareas, coordinar qué lleva cada uno y dejar todo por escrito en un solo enlace.",
+      "h1": "Organizar eventos en grupo sin perder el hilo",
+      "updated": "2026-12-04",
+      "lead": "Cumpleaños, reuniones familiares, partidos, cenas de equipo o un viaje corto: todo evento en grupo falla o fluye según cómo se reparte la información. Esta guía ordena ese trabajo en cuatro decisiones.",
+      "sections": [
+        {
+          "h2": "Decisión 1: la fecha y su respaldo",
+          "paragraphs": [
+            "Un evento tiene una fecha ideal y dos o tres alternativas. En lugar de negociar por chat, abre un rango de días y deja que cada persona marque su disponibilidad. Cuando el organizador ve el mapa de colores, confirma el día con respaldo: si alguien no puede, ya sabe cuál es la segunda opción.",
+            "Esto es especialmente útil en eventos con gente que trabaja los fines de semana, que vive en otra ciudad o que depende de turnos rotativos. La información queda escrita y a la vista, no en la memoria de quien preguntó."
+          ]
+        },
+        {
+          "h2": "Decisión 2: quién hace qué",
+          "paragraphs": [
+            "La lista de tareas es lo que separa un evento tranquilo de una carrera de último minuto. En Junte puedes agregar tareas cortas, asignarlas a una persona del grupo y marcarlas como listas. Son tareas simples: reservar la mesa, comprar carbón, confirmar el local, avisar al portero.",
+            "Lo importante es que la lista viva donde vive la fecha. Si las tareas están en un chat y la fecha en otro lado, alguien va a quedar sin enterarse."
+          ]
+        },
+        {
+          "h2": "Decisión 3: qué lleva cada quien",
+          "paragraphs": [
+            "Cuando el evento es a la canasta, la lista de qué llevar evita el doble de gaseosas y la falta de hielo. Publica los ítems, deja que cada uno reclame el suyo y marca lo que ya está cubierto.",
+            "Para eventos con costo compartido, anota los gastos y quién pagó cada cosa. Al final el grupo ve el total y cuánto corresponde por persona, sin calculadora ni discusión sobre quién puso la carne."
+          ]
+        },
+        {
+          "h2": "Decisión 4: la información en un solo lugar",
+          "paragraphs": [
+            "Hora, dirección, enlace al mapa y notas de último momento deben estar juntos. Un mensaje fijado en el chat se pierde cuando entran veinte mensajes más; un enlace privado, no.",
+            "Comparte el mismo enlace con todos los invitados y actualízalo cuando cambie algo. Quien entra tarde ve la versión vigente, y quien ya había confirmado recibe el cambio sin tener que leer toda la conversación."
+          ]
+        },
+        {
+          "h2": "Un caso concreto, de principio a fin",
+          "paragraphs": [
+            "Un cumpleaños para doce personas: se abre el junte un martes con un rango de dos semanas, se comparte el enlace en el grupo familiar y en dos días hay fecha. Se agregan seis tareas, se publica la lista de qué llevar y se anota la vaquita para la torta y las bebidas.",
+            "El viernes el organizador confirma la fecha y manda el resumen por WhatsApp. El sábado cada uno llega con lo suyo, sin llamadas de \"¿qué faltaba?\". Ese es todo el método."
+          ]
+        },
+        {
+          "h2": "Un checklist mínimo para el día anterior",
+          "paragraphs": [
+            "El día antes del evento conviene revisar cuatro cosas: que la fecha y la hora estén confirmadas en el enlace, que la lista de qué llevar no tenga huecos, que la dirección con mapa esté actualizada y que las tareas críticas estén marcadas como listas.",
+            "Si algo falta, es el momento de avisar por el mismo enlace: todos ven la versión vigente y nadie llega con la información de hace una semana. Ese repaso de cinco minutos es la diferencia entre un evento que fluye y uno que se improvisa en la puerta."
+          ]
+        }
+      ],
+      "faq": [
+        {
+          "q": "¿Sirve para eventos de trabajo?",
+          "a": "Sí. Muchos equipos lo usan para cenas, salidas o almuerzos: la votación de fechas y la lista de tareas funcionan igual, sin depender de una herramienta corporativa."
+        },
+        {
+          "q": "¿Quién puede ver el evento?",
+          "a": "Solo quien tiene el enlace o el código de invitación. No hay un directorio público de juntes ni búsqueda por nombre."
+        },
+        {
+          "q": "¿Puedo duplicar un evento que se repite?",
+          "a": "Sí. Si organizas algo mensual, puedes duplicar el junte para conservar la lista de qué llevar y las tareas, y solo cambiar las fechas."
+        },
+        {
+          "q": "¿Qué pasa si alguien no confirma?",
+          "a": "Puedes marcar personas como obligatorias y el calendario te muestra si falta su confirmación antes de cerrar el día."
+        }
+      ],
+      "related": [
+        "/organizar-juntes",
+        "/calendario-grupal",
+        "/alternativa-a-doodle"
+      ]
+    },
+    {
+      "path": "/calendario-grupal",
+      "title": "Calendario grupal: elegir la fecha entre todos",
+      "description": "Qué es un calendario grupal, cómo se usa para elegir fecha para una reunión o juntada y por qué es más rápido que preguntar en el chat.",
+      "h1": "Calendario grupal para elegir la fecha entre todos",
+      "updated": "2026-12-04",
+      "lead": "Un calendario grupal muestra en una sola vista qué días puede cada persona. Sirve para juntadas, reuniones, clases, turnos de voluntarios o cualquier decisión donde la disponibilidad de varios define la fecha.",
+      "sections": [
+        {
+          "h2": "Qué es exactamente un calendario grupal",
+          "paragraphs": [
+            "Es una cuadrícula de días donde cada miembro marca su disponibilidad. No es un calendario de eventos confirmados: es un mapa de posibilidades. Se usa antes de decidir, para que la decisión sea visible para todos.",
+            "La diferencia con una simple encuesta es que aquí la información se superpone. En vez de veinte respuestas sueltas, ves el resultado agregado: seis personas pueden el sábado, dos tal vez y una no puede por un viaje."
+          ]
+        },
+        {
+          "h2": "Cómo se lee el resultado",
+          "paragraphs": [
+            "Cada día se pinta según la respuesta del grupo. Verde significa disponible, ámbar es \"tal vez\" y rojo es \"no puedo\", con la razón escrita por la persona cuando quiere darla. El día con más verdes se resalta como la mejor opción.",
+            "Si el grupo es grande, conviene fijar un mínimo: por ejemplo, que un día solo cuente si al menos cinco personas pueden. Ese mínimo se configura al crear el junte y evita confirmar una fecha donde faltaría la mitad del grupo."
+          ]
+        },
+        {
+          "h2": "Encuesta de fecha sin cuentas nuevas",
+          "paragraphs": [
+            "Las encuestas de fecha suelen pedir que cada persona cree una cuenta o instale una app. Eso reduce la participación: la mitad del grupo nunca completa el formulario.",
+            "En Junte, quien organiza crea la cuenta y comparte un enlace. El invitado abre el enlace en el navegador, escribe su nombre y vota en menos de un minuto. No hay contraseñas nuevas ni correos de confirmación para los invitados."
+          ]
+        },
+        {
+          "h2": "Privacidad: quién ve mi disponibilidad",
+          "paragraphs": [
+            "Tu disponibilidad la ve el grupo del junte, no Internet. Cada junte tiene un código de invitación aleatorio de 24 caracteres hexadecimales que el organizador puede rotar si el enlace se filtró.",
+            "Los enlaces de invitación no aparecen en buscadores, no hay perfiles públicos y puedes pedir la eliminación de tu cuenta y tus datos desde la propia app, con exportación previa en formato JSON."
+          ]
+        },
+        {
+          "h2": "Cuándo conviene usarlo (y cuándo no)",
+          "paragraphs": [
+            "Conviene cuando participan más de cuatro personas, cuando hay horarios rotativos o cuando la fecha se decide cada mes. También cuando el grupo está disperso y no todos se conocen.",
+            "No hace falta para dos personas que ya saben cuándo verse, ni para eventos donde la fecha la fija una sola parte. Ahí alcanza con un mensaje claro."
+          ]
+        },
+        {
+          "h2": "Cómo lo usan familias y equipos pequeños",
+          "paragraphs": [
+            "En una familia, el calendario grupal sirve para el almuerzo del domingo: se abre el rango del mes, cada rama de la familia marca sus días y se elige el que junta a más personas. En un equipo pequeño se usa para la cena de cierre de trimestre o para coordinar turnos de voluntarios.",
+            "La lógica es la misma en los dos casos: dejar de preguntar de a uno y poner la disponibilidad donde todos la ven. Cuando el grupo ya tiene la costumbre, organizar el mes siguiente toma menos de un minuto."
+          ]
+        }
+      ],
+      "faq": [
+        {
+          "q": "¿Puedo votar varios días?",
+          "a": "Sí. Marcas todos los días que puedas, todos los que tal vez y todos en los que no. El calendario calcula el resultado por día."
+        },
+        {
+          "q": "¿Se puede cambiar el voto después?",
+          "a": "Sí, mientras la votación no esté cerrada. Puedes volver a marcar tus días en cualquier momento."
+        },
+        {
+          "q": "¿Funciona si el grupo está en varios países?",
+          "a": "Sí. Las fechas se muestran por día calendario, así que cada persona ve el mismo día aunque esté en otra zona horaria."
+        },
+        {
+          "q": "¿Hay límite de días?",
+          "a": "El rango se define al crear el junte y puede cubrir varias semanas. Para rangos muy largos recomendamos dividir en dos votaciones."
+        }
+      ],
+      "related": [
+        "/organizar-juntes",
+        "/alternativa-a-doodle",
+        "/organizar-eventos"
+      ]
+    },
+    {
+      "path": "/que-llevar-a-un-asado",
+      "title": "Qué llevar a un asado: lista completa y cómo repartirla",
+      "description": "Lista de qué llevar a un asado: carne, acompañamientos, bebidas, hielo, carbón y postre. Cuánto calcular por persona y cómo repartirlo sin repetir.",
+      "h1": "Qué llevar a un asado: lista real y cómo repartirla",
+      "updated": "2026-12-04",
+      "lead": "Nadie quiere ser quien lleva la tercera bolsa de pan. Esta es una lista práctica de qué llevar a un asado, cuánto calcular por persona y cómo repartir los ítems antes de que todos compren lo mismo.",
+      "sections": [
+        {
+          "h2": "La regla de oro: pregunta antes de comprar",
+          "paragraphs": [
+            "Antes de salir al mercado, revisa la lista del grupo. Si el asado es a la canasta, alguien debería llevar el control: una lista con tres estados (disponible, lo llevo yo, ya está cubierto) evita el clásico exceso de gaseosa y la falta de carbón.",
+            "En Junte la lista de qué llevar está dentro del mismo enlace del evento. Cada persona reclama su ítem y puede dejar una nota: \"llevo dos kilos de chorizo, llego 18:30\". Si algo ya está cubierto, se marca y deja de aparecer como pendiente."
+          ]
+        },
+        {
+          "h2": "Si llevas carne",
+          "paragraphs": [
+            "Calcula entre 350 y 500 gramos por persona si es la única proteína, y baja a 250 gramos si hay varios cortes o entradas. Para un grupo de diez, dos kilos y medio a tres kilos es un rango razonable.",
+            "Los cortes para asado suelen dividirse en tres grupos: cortes tiernos para el centro de la parrilla, cortes con hueso para dar sabor y achuras o embutidos para picar mientras se espera. Coordina con quien también lleva carne para no repetir el mismo corte."
+          ]
+        },
+        {
+          "h2": "Acompañamientos que siempre funcionan",
+          "paragraphs": [
+            "Ensalada mixta, papas, pan, chimichurri y una salsa de ají cubren casi cualquier asado. Si el grupo es grande, divide los acompañamientos: alguien lleva ensalada, alguien pan, alguien la salsa.",
+            "Las cantidades que suelen sobrar son el pan y la ensalada; las que suelen faltar son el hielo, la salsa y el carbón. Si puedes elegir qué llevar y no quieres complicarte, elige hielo."
+          ]
+        },
+        {
+          "h2": "Bebidas, hielo y lo que se olvida",
+          "paragraphs": [
+            "Calcula una bebida por persona por hora en un asado largo, y siempre suma agua. El hielo se olvida sistemáticamente: una bolsa grande por cada diez personas es un buen punto de partida si hace calor.",
+            "No olvides lo aburrido pero esencial: carbón o leña en cantidad suficiente, encendedor, papel de aluminio, servilletas, bolsas para la basura y un cuchillo de campo. Si el lugar no tiene parrilla, coordina quién lleva una."
+          ]
+        },
+        {
+          "h2": "Reparte antes, agradece después",
+          "paragraphs": [
+            "La forma más simple de repartir es por categorías: una persona se encarga de la carne, otra de las bebidas, otra de los acompañamientos y otra de los extras. Así cada quien compra con criterio y nadie duplica.",
+            "Un detalle que casi nadie hace y cambia el ambiente: anotar quién llevó qué. Al final del asado, un mensaje con el reparto real evita discusiones, y si hay vaquita, el resumen de gastos deja claro cuánto puso cada uno."
+          ]
+        },
+        {
+          "h2": "Si el asado es a la canasta",
+          "paragraphs": [
+            "Cuando cada uno lleva algo, conviene acordar de antemano el reparto por categorías y una regla simple: nadie repite un ítem que ya está cubierto. Si sobra algo, mejor que sobre pan y no hielo.",
+            "Para grupos grandes, divide en cuatro frentes: carne, bebidas, acompañamientos y logística. Cada frente tiene un responsable visible en la lista y el organizador solo revisa que no quede ningún hueco el día anterior."
+          ]
+        }
+      ],
+      "faq": [
+        {
+          "q": "¿Cuánta carne por persona?",
+          "a": "Entre 350 y 500 gramos si es el plato principal. Si hay entradas, achuras o varios cortes, con 250 gramos por persona suele alcanzar."
+        },
+        {
+          "q": "¿Qué llevar si no sé cocinar?",
+          "a": "Hielo, bebidas, pan, ensalada o postre. También puedes encargarte de la logística: carbón, servilletas y bolsas de basura."
+        },
+        {
+          "q": "¿Cómo evito que todos lleven lo mismo?",
+          "a": "Usa una lista compartida de qué llevar con estados. Cada persona reclama su ítem y los demás ven qué falta y qué ya está cubierto."
+        },
+        {
+          "q": "¿Y si hay personas vegetarianas?",
+          "a": "Suma ítems propios a la lista: verduras a la parrilla, queso, hummus o una opción de proteína vegetal, y avísalo al organizador para reservar un espacio en la parrilla."
+        }
+      ],
+      "related": [
+        "/organizar-juntes",
+        "/organizar-eventos",
+        "/calendario-grupal"
+      ]
+    },
+    {
+      "path": "/alternativa-a-doodle",
+      "title": "Alternativa a Doodle en español, gratis y sin cuentas",
+      "description": "Buscas una alternativa a Doodle para coordinar fechas: calendario grupal, enlace privado, sin instalar apps y con lista de qué llevar incluida.",
+      "h1": "Una alternativa a Doodle pensada para juntadas",
+      "updated": "2026-12-04",
+      "lead": "Doodle resolvió hace años el problema de coordinar horarios. Junte resuelve el mismo problema para grupos de amigos, familias y equipos pequeños, con dos diferencias: está en español y no necesita que los invitados creen una cuenta.",
+      "sections": [
+        {
+          "h2": "Qué problema resuelve una encuesta de fecha",
+          "paragraphs": [
+            "Coordinar seis personas por chat tiene un costo oculto: alguien pregunta, otros responden en momentos distintos, dos personas hablan de días diferentes y al final nadie sabe si el sábado quedó confirmado.",
+            "Una encuesta de fecha convierte esa conversación en un mapa. Cada uno marca cuándo puede y la decisión se toma mirando el resultado, no recordando mensajes."
+          ]
+        },
+        {
+          "h2": "En qué se diferencia de Doodle",
+          "paragraphs": [
+            "Primero, el idioma: toda la interfaz y los correos están en español neutro. Segundo, la fricción de entrada: los invitados no crean cuenta ni confirman correo; abren el enlace, escriben su nombre y votan.",
+            "Tercero, el alcance: además de la fecha, el mismo enlace guarda qué llevar, tareas, notas, el lugar con mapa y la vaquita. No necesitas tres herramientas para un solo junte. Y cuarto, el modelo: es gratis, sin planes de pago y sin publicidad."
+          ]
+        },
+        {
+          "h2": "Cómo migrar en tres pasos",
+          "paragraphs": [
+            "Paso uno: crea tu cuenta gratis con correo. Paso dos: define el rango de fechas y comparte el enlace en el grupo. Paso tres: cuando el grupo vote, confirma el día y comparte el resumen por WhatsApp.",
+            "Si venías usando otra herramienta, no necesitas migrar datos: el enlace nuevo reemplaza al anterior y puedes dejar el viejo como referencia hasta que todos hayan votado."
+          ]
+        },
+        {
+          "h2": "Cuándo sí conviene una herramienta más grande",
+          "paragraphs": [
+            "Si necesitas integraciones con calendarios corporativos, reservas con pago o encuestas con lógica condicional, una suite de agenda puede ser mejor opción. Junte no intenta ser eso.",
+            "Junte está hecho para el caso más frecuente: un grupo de personas que se conoce, quiere verse pronto y no quiere administrar software para lograrlo."
+          ]
+        },
+        {
+          "h2": "Privacidad y límites claros",
+          "paragraphs": [
+            "Cada junte se comparte con un código aleatorio de 24 caracteres; no hay directorio público. Los buscadores tienen bloqueadas las rutas de invitación y los juntes privados.",
+            "Hay límites razonables para evitar abusos: 60 juntes por cuenta, 100 miembros por junte, 80 ítems por lista de qué llevar y validaciones de longitud en todos los textos. Puedes exportar tus datos en JSON o eliminar tu cuenta, incluido el registro de acceso, desde la app."
+          ]
+        },
+        {
+          "h2": "Cuatro preguntas antes de elegir herramienta",
+          "paragraphs": [
+            "¿Los invitados tendrán que crear cuenta? Si la respuesta es sí, calcula que una parte del grupo no va a votar. ¿La interfaz está en tu idioma? Si el grupo no maneja el inglés, cada paso extra cuesta participación.",
+            "¿La herramienta resuelve solo la fecha o también el después? Si necesitas qué llevar, tareas o el mapa del lugar, otra app significa otro enlace y otra conversación. ¿Tiene un modelo claro y gratuito? Un límite escondido aparece justo cuando el grupo ya adoptó la herramienta."
+          ]
+        }
+      ],
+      "faq": [
+        {
+          "q": "¿Es realmente gratis?",
+          "a": "Sí. No hay planes de pago, anuncios ni venta de datos. El servicio se mantiene con infraestructura gratuita mientras el uso lo permita."
+        },
+        {
+          "q": "¿Los invitados necesitan cuenta?",
+          "a": "No. Entran con el enlace de invitación y votan con su nombre. Solo quien organiza necesita una cuenta."
+        },
+        {
+          "q": "¿Puedo usarlo sin conexión?",
+          "a": "No para votar, porque los votos se guardan en el servidor. La app puede abrirse sin conexión si ya la visitaste, pero necesitas red para enviar cambios."
+        },
+        {
+          "q": "¿Se puede exportar lo que decidimos?",
+          "a": "Sí. Puedes generar un archivo de calendario (.ics) con el día confirmado y compartir un resumen de texto por WhatsApp."
+        },
+        {
+          "q": "¿Puedo importar una encuesta que ya hice en otra herramienta?",
+          "a": "No hace falta importar nada: comparte el enlace de Junte en el mismo grupo y, si quieres, deja la encuesta anterior como referencia hasta que todos hayan votado en la nueva."
+        }
+      ],
+      "related": [
+        "/calendario-grupal",
+        "/organizar-juntes",
+        "/organizar-eventos"
+      ]
+    }
+  ]
+}

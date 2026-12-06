@@ -1,0 +1,34 @@
+/* ==========================================================================
+   Tipografías autoalojadas (woff2 en /public/fonts)
+   --------------------------------------------------------------------------
+   Antes se cargaban desde fonts.googleapis.com / fonts.gstatic.com, lo que
+   añadía 2 orígenes externos al CSP y una conexión TLS extra antes del primer
+   texto. Ahora viven en el propio dominio, con font-display: swap y preload
+   en index.html.
+
+   Archivos (subset latino, variables):
+   - /fonts/inter-latin-var.woff2      → Inter 100..900 (--font-sans)
+   - /fonts/fraunces-latin-var.woff2   → Fraunces 100..900 + opsz (--font-display)
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/inter-latin-var.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215,
+    U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Fraunces Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/fraunces-latin-var.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215,
+    U+FEFF, U+FFFD;
+}

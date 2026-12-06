@@ -1,0 +1,39 @@
+# Avisos de terceros
+
+Junte usa software y servicios de terceros. Este archivo resume licencias y atribuciones.
+
+## Bibliotecas (código)
+
+| Componente | Licencia | Uso |
+| --- | --- | --- |
+| React y React DOM | MIT | Interfaz |
+| Vite | MIT | Build y desarrollo |
+| TypeScript | Apache-2.0 | Tipado |
+| @supabase/supabase-js | MIT | Cliente de autenticación y datos |
+| Vitest | MIT | Pruebas unitarias |
+| @fontsource-variable/inter, @fontsource-variable/fraunces | MIT (paquetes) | Distribución de las tipografías |
+
+## Tipografías
+
+| Tipografía | Licencia | Autor |
+| --- | --- | --- |
+| Inter | SIL Open Font License 1.1 | Rasmus Andersson |
+| Fraunces | SIL Open Font License 1.1 | Undercase Type (Phaedra Charles, Flavia Zimbardi) |
+
+Los archivos `.woff2` se sirven desde `/fonts` en el mismo dominio. La OFL permite
+usarlas y redistribuirlas siempre que no se vendan por separado ni se renombren
+como propias.
+
+## Datos y servicios
+
+| Servicio | Uso | Condiciones |
+| --- | --- | --- |
+| Open-Meteo | Pronóstico del clima (se envía solo el nombre del lugar) | Datos CC BY 4.0; API gratuita para uso no comercial |
+| Supabase | Autenticación, base de datos Postgres, tiempo real | Encargado de tratamiento |
+| Vercel | Alojamiento, CDN, cabeceras | Encargado de tratamiento |
+| Cloudflare Turnstile | Verificación anti-bots (opcional) | Sin cookies de seguimiento publicitario |
+
+## Marcas
+
+"Junte" y su logotipo son marcas del proyecto. Este documento no concede licencia
+sobre ellas; la licencia MIT del repositorio cubre el código, no la identidad visual.

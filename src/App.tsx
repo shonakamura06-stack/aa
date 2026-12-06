@@ -18,6 +18,8 @@ import { supabase } from './lib/supabase';
 import { applyTheme, getInitialTheme, type ThemeMode } from './lib/theme';
 import type { AvatarTone, JunteListItem, JuntePreview, Profile } from './types';
 import { AuthView } from './components/AuthView';
+import { LandingFaq } from './components/LandingFaq';
+import { SEO_PAGE_PATHS, SeoPageView, getSeoPage } from './components/SeoPageView';
 import { Avatar, BrandMark } from './components/BrandMark';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { IconMoon, IconSun } from './components/Icons';
@@ -60,6 +62,7 @@ type Route =
   | { kind: 'invite'; code: string }
   | { kind: 'legal'; page: 'privacidad' | 'terminos' | 'soporte' }
   | { kind: 'about' }
+  | { kind: 'seo'; path: string }
   | { kind: 'notfound' };
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -71,6 +74,7 @@ function parseRoute(pathname: string): Route {
   if (clean === '/terminos') return { kind: 'legal', page: 'terminos' };
   if (clean === '/soporte') return { kind: 'legal', page: 'soporte' };
   if (clean === '/sobre') return { kind: 'about' };
+  if (SEO_PAGE_PATHS.includes(clean)) return { kind: 'seo', path: clean };
 
   const inviteMatch = clean.match(/^\/j\/([a-fA-F0-9]{24})$/);
   if (inviteMatch && isValidInviteCode(inviteMatch[1])) {
@@ -632,6 +636,8 @@ export function App() {
       document.title = invitePreview?.title
         ? `${invitePreview.title} — Invitación en Junte`
         : 'Invitación a un junte — Junte';
+    } else if (route.kind === 'seo') {
+      document.title = getSeoPage(route.path)?.title ?? SITE_TITLE;
     } else if (route.kind === 'notfound') {
       document.title = 'Página no encontrada — Junte';
     } else if (route.kind === 'junte') {
@@ -708,6 +714,19 @@ export function App() {
       );
     }
 
+    if (route.kind === 'seo') {
+      const page = getSeoPage(route.path);
+      if (page) {
+        return (
+          <SeoPageView
+            page={page}
+            onBack={() => navigate('/')}
+            onNavigate={(path) => navigate(path)}
+          />
+        );
+      }
+    }
+
     if (route.kind === 'notfound') {
       return (
         <main className="invite-shell">
@@ -750,16 +769,19 @@ export function App() {
 
     if (!session) {
       return (
-        <AuthView
-          pendingInviteTitle={route.kind === 'invite' ? invitePreview?.title ?? null : null}
-          pendingInvitePath={route.kind === 'invite' ? `/j/${route.code}` : null}
-          onAuthSuccess={() => {
-            if (route.kind === 'invite') {
-              void handleJoinInvite(route.code);
-            }
-          }}
-          onOpenLegal={(path) => navigate(path)}
-        />
+        <>
+          <AuthView
+            pendingInviteTitle={route.kind === 'invite' ? invitePreview?.title ?? null : null}
+            pendingInvitePath={route.kind === 'invite' ? `/j/${route.code}` : null}
+            onAuthSuccess={() => {
+              if (route.kind === 'invite') {
+                void handleJoinInvite(route.code);
+              }
+            }}
+            onOpenLegal={(path) => navigate(path)}
+          />
+          {route.kind === 'home' && <LandingFaq onNavigate={(path) => navigate(path)} />}
+        </>
       );
     }
 

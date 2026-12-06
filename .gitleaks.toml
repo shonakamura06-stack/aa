@@ -1,0 +1,30 @@
+# Configuración de gitleaks para Junte.
+# La única clave que puede vivir en el repositorio es la `publishable`/anon de
+# Supabase (pensada para el navegador). Cualquier `service_role`, JWT secret o
+# token de Vercel/Supabase/Cloudflare debe fallar el escaneo.
+
+title = "Junte · reglas de secretos"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "supabase-service-role"
+description = "Clave service_role de Supabase (nunca debe estar en el cliente ni en el repo)"
+regex = '''(?i)(service_role|service-role)[^\n]{0,40}(eyJ[A-Za-z0-9_-]{10,}|sb_secret_[A-Za-z0-9_-]{10,})'''
+tags = ["supabase", "key"]
+
+[[rules]]
+id = "turnstile-secret-key"
+description = "Secret key de Cloudflare Turnstile"
+regex = '''(?i)turnstile[^\n]{0,40}0x[A-Za-z0-9_-]{20,}'''
+tags = ["cloudflare", "key"]
+
+[[allowlist]]
+description = "Documentación y ejemplos que muestran nombres de variables, no valores"
+paths = [
+  '''(?i)^README\.md$''',
+  '''(?i)^docs/''',
+  '''(?i)\.env\.example$''',
+  '''(?i)^src/lib/features\.ts$''',
+]

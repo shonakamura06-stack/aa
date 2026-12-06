@@ -9,67 +9,77 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Junte" />
-    <meta
-      name="description"
-      content="Crea un calendario privado, comparte el enlace y descubre qué día pueden todos. Reparte qué llevar y confirma por WhatsApp. Gratis y sin publicidad."
-    />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- seo:start (scripts/prerender.mjs regenera este bloque en cada build) -->
+    <title>Junte · Elige la fecha para juntarte con tu grupo</title>
+    <meta
+      name="description"
+      content="Calendario privado para grupos: vota los días que puedes, reparte qué llevar y confirma por WhatsApp. Gratis, sin publicidad y sin cuentas de pago."
+    />
     <link rel="canonical" href="https://junte-agenda.vercel.app/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Junte" />
     <meta property="og:locale" content="es_BO" />
     <meta property="og:title" content="Junte · Elige la fecha para juntarte con tu grupo" />
-    <meta
-      property="og:description"
-      content="Vota días, reparte qué llevar y confirma por WhatsApp. Gratis y privado por enlace."
-    />
+    <meta property="og:description" content="Calendario privado para grupos: vota los días que puedes, reparte qué llevar y confirma por WhatsApp. Gratis, sin publicidad y sin cuentas de pago." />
     <meta property="og:url" content="https://junte-agenda.vercel.app/" />
     <meta property="og:image" content="https://junte-agenda.vercel.app/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta
-      property="og:image:alt"
-      content="Calendario de Junte con los días votados por el grupo y lista de qué llevar"
-    />
+    <meta property="og:image:alt" content="Calendario de Junte con los días votados por el grupo" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Junte · Elige la fecha para juntarte con tu grupo" />
-    <meta
-      name="twitter:description"
-      content="Comparte un enlace, cada quien marca cuándo puede y confirman el día + qué lleva cada persona."
-    />
+    <meta name="twitter:description" content="Calendario privado para grupos: vota los días que puedes, reparte qué llevar y confirma por WhatsApp. Gratis, sin publicidad y sin cuentas de pago." />
     <meta name="twitter:image" content="https://junte-agenda.vercel.app/og.png" />
-    <!-- Mantener igual a SITE_TITLE en src/lib/site.ts (tests/site.test.ts lo verifica). -->
-    <title>Junte · Elige la fecha para juntarte con tu grupo</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "Junte",
-        "url": "https://junte-agenda.vercel.app/",
-        "applicationCategory": "LifestyleApplication",
-        "operatingSystem": "Web",
-        "inLanguage": "es",
-        "description": "Calendario privado para grupos: votar fechas, repartir qué llevar y confirmar por WhatsApp.",
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        },
-        "creator": {
-          "@type": "Person",
-          "name": "Sho Nakamura"
-        }
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://junte-agenda.vercel.app/#organization",
+            "name": "Junte",
+            "url": "https://junte-agenda.vercel.app/",
+            "logo": { "@type": "ImageObject", "url": "https://junte-agenda.vercel.app/icon-512.png", "width": 512, "height": 512 }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://junte-agenda.vercel.app/#website",
+            "name": "Junte",
+            "url": "https://junte-agenda.vercel.app/",
+            "inLanguage": "es"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "Junte",
+            "url": "https://junte-agenda.vercel.app/",
+            "applicationCategory": "LifestyleApplication",
+            "operatingSystem": "Web",
+            "inLanguage": "es",
+            "description": "Calendario privado para grupos: vota los días que puedes, reparte qué llevar y confirma por WhatsApp. Gratis, sin publicidad y sin cuentas de pago.",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
       }
     </script>
+    <!-- seo:end -->
+    <link
+      rel="preload"
+      href="/fonts/inter-latin-var.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/fraunces-latin-var.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
   </head>
   <body>
     <div id="root"></div>

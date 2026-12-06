@@ -103,6 +103,30 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
           </div>
 
           <section>
+            <h2>Responsable del tratamiento</h2>
+            <ul>
+              <li>
+                <strong>Responsable:</strong> Sho Nakamura, persona natural, con domicilio en Santa
+                Cruz de la Sierra, Bolivia.
+              </li>
+              <li>
+                <strong>Sitio:</strong> {siteOrigin} · <strong>Contacto de privacidad:</strong>{' '}
+                <PrivacyContact onNavigate={onNavigate} />
+              </li>
+              <li>
+                <strong>Encargados de tratamiento:</strong> Supabase (base de datos y autenticación)
+                y Vercel (alojamiento y entrega del sitio). Ambos actúan por cuenta del responsable,
+                con contratos de tratamiento de datos y sin permiso para usar la información para
+                fines propios.
+              </li>
+              <li>
+                <strong>Autoridad de control:</strong> en Bolivia, la autoridad competente en
+                protección de datos personales en el marco del D.S. 1793 (AGETIC).
+              </li>
+            </ul>
+          </section>
+
+          <section>
             <h2>1. Qué datos recogemos</h2>
             <ul>
               <li>
@@ -119,9 +143,38 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
                 ingresan a ese junte con el enlace de invitación.
               </li>
               <li>
+                <strong>Clima (opcional):</strong> si pides el pronóstico, el nombre del lugar que
+                escribiste —no tu ubicación precisa— se envía a Open-Meteo para obtener la
+                predicción. Antes de la consulta la app te avisa; la respuesta se guarda una hora en
+                tu navegador y no se almacena en nuestros servidores.
+              </li>
+              <li>
                 <strong>Datos técnicos mínimos:</strong> dirección IP y cabeceras del navegador que
                 los proveedores de infraestructura registran por seguridad y estabilidad. No pedimos
                 documentos de identidad ni datos de tarjetas de pago.
+              </li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>Base legal del tratamiento</h2>
+            <ul>
+              <li>
+                <strong>Ejecución del servicio:</strong> crear tu cuenta, guardar tus juntes, tus
+                votos y la lista de qué llevar (Ley 164, principio de finalidad; D.S. 1793).
+              </li>
+              <li>
+                <strong>Consentimiento:</strong> consultar el clima y registrar la aceptación de
+                estos documentos con fecha y versión.
+              </li>
+              <li>
+                <strong>Interés legítimo:</strong> seguridad del servicio, prevención de abuso
+                (límites de uso, verificación anti-bots, registro de errores) y mejora de la
+                estabilidad.
+              </li>
+              <li>
+                <strong>Obligación legal:</strong> conservar lo estrictamente necesario para atender
+                requerimientos de autoridades competentes.
               </li>
             </ul>
           </section>
@@ -183,6 +236,20 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
               </li>
             </ul>
             <p style={{ marginTop: 8 }}>
+              <strong>Plazos de conservación:</strong> los datos de tu cuenta y de tus juntes se
+              conservan mientras la cuenta exista; al eliminarla se borran de inmediato y de las
+              copias de seguridad en un máximo de 30 días. Los mensajes de soporte se conservan 24
+              meses, los registros técnicos de seguridad (dirección IP, límites de uso) 30 días y la
+              caché de clima sólo vive en tu navegador durante una hora. No conservamos datos
+              anonimizados más de lo necesario para esas finalidades.
+            </p>
+            <p style={{ marginTop: 8 }}>
+              <strong>Seguridad y brechas:</strong> aplicamos cifrado en tránsito (TLS), aislamiento
+              por filas en la base de datos, límites de uso y verificación anti-bots. Si ocurriera
+              una brecha que afecte tus derechos, la comunicaremos sin demora injustificada a la
+              autoridad competente y a las personas afectadas, indicando qué pasó y qué hicimos.
+            </p>
+            <p style={{ marginTop: 8 }}>
               Para consultas o solicitudes de privacidad,{' '}
               {privacyEmail
                 ? `escríbenos a ${privacyEmail} o usa el`
@@ -199,6 +266,33 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
               autorización, avísanos por soporte para eliminar la cuenta. Cuando actualicemos esta
               política cambiaremos la fecha superior y avisaremos dentro de la aplicación ante
               cambios relevantes.
+            </p>
+          </section>
+
+          <section>
+            <h2>6. Vigencia y versiones</h2>
+            <p>
+              Versión vigente: <strong>2026-12</strong>, en vigor desde el{' '}
+              <strong>{LAST_UPDATED}</strong>. Historial: 2026-10 (primera versión publicada) y
+              2026-12 (detalle de responsable, base legal, plazos de conservación, clima y brechas de
+              seguridad).
+            </p>
+            <p>
+              Al crear tu cuenta registramos la fecha y la versión de estos documentos que aceptaste,
+              y guardamos ese registro junto a tu perfil. Si cambiamos el texto de forma sustantiva
+              subiremos la versión y te pediremos una nueva aceptación antes de seguir usando el
+              servicio. Puedes consultar el texto vigente siempre en esta página y en{' '}
+              <a
+                href="/terminos"
+                className="text-link"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate('/terminos');
+                }}
+              >
+                Términos del servicio
+              </a>
+              .
             </p>
           </section>
         </article>

@@ -34,9 +34,29 @@
 
 .brand-wordmark {
   font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.025em;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+/* Logotipo: 34 px en móvil y 40 px en escritorio (mínimo legible del brief).
+   El SVG trae width/height en atributos; el CSS los manda por encima. */
+.brand-mark-svg {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+}
+
+@media (min-width: 768px) {
+  .brand-mark-svg {
+    width: 40px;
+    height: 40px;
+  }
+
+  .brand-wordmark {
+    font-size: 23px;
+  }
 }
 
 .topbar-right {
@@ -2549,4 +2569,100 @@
   background: var(--surface-sunken, rgb(0 0 0 / 5%));
   font-size: 0.92em;
   word-break: break-all;
+}
+
+/* ---------------------------------------------------------------------------
+   Verificación anti-bots (Cloudflare Turnstile)
+   Sin site key configurada no se renderiza nada; el contenedor sólo reserva
+   altura cuando existe para evitar saltos de layout.
+   --------------------------------------------------------------------------- */
+.turnstile-slot {
+  display: flex;
+  justify-content: center;
+  min-height: 0;
+}
+
+/* ---------------------------------------------------------------------------
+   Preguntas frecuentes de la portada + páginas de contenido (SEO)
+   --------------------------------------------------------------------------- */
+.landing-faq {
+  border-top: 1px solid var(--border-subtle, #e7e2d9);
+  background: var(--surface-muted, #faf8f4);
+}
+
+.landing-faq-inner {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 40px 20px 64px;
+}
+
+.landing-faq h2 {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3vw, 28px);
+  margin: 0 0 16px;
+}
+
+.landing-faq h2 + .landing-faq-list + h2 {
+  margin-top: 36px;
+}
+
+.landing-faq-list {
+  margin: 0;
+}
+
+.landing-faq-item dt {
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--ink-primary, #1c1917);
+}
+
+.landing-faq-item dd {
+  margin: 4px 0 16px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ink-secondary, #57534e);
+}
+
+.landing-faq-links {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 15px;
+  line-height: 1.9;
+}
+
+.landing-faq-note {
+  margin: 24px 0 0;
+  font-size: 13px;
+  color: var(--ink-tertiary, #78716c);
+}
+
+.prose-lead {
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--ink-secondary, #57534e);
+}
+
+.faq-item h3 {
+  font-size: 16px;
+  margin: 18px 0 4px;
+}
+
+.faq-item p {
+  margin: 0 0 8px;
+}
+
+.seo-related-list {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  line-height: 1.9;
+}
+
+.seo-cta {
+  margin-top: 28px;
+}
+
+.prose-meta {
+  margin-top: 24px;
+  font-size: 13px;
+  color: var(--ink-tertiary, #78716c);
 }

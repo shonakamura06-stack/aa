@@ -1,12 +1,20 @@
 # Junte · config de Vercel (archivo único: no agregar vercel.json).
 #
 # Estrategia de rutas:
-#  - Cada ruta válida del SPA se reescribe explícitamente a /index.html.
+#  - Cada ruta pública se genera además como HTML propio en `dist/<ruta>/index.html`
+#    (ver `scripts/prerender.mjs`), así Google recibe H1 y texto sin ejecutar JS.
+#  - Los rewrites de abajo son la red de seguridad: si el sistema de archivos no
+#    resuelve la carpeta, Vercel sirve el shell del SPA en vez de un 404.
 #  - Lo que no coincide (p. ej. /esto-no-existe-xyz) NO se reescribe: Vercel
 #    sirve /404.html con estado HTTP 404 real (no un "soft 404" con 200).
-#  - Se listan las variantes con barra final para que /sobre/ tampoco caiga en 404.
+#  - /j/:code y /junte/:id se sirven desde /invite.html, que trae metadatos
+#    genéricos ("Te invitaron a un junte") y `noindex`: la vista previa al
+#    compartir por WhatsApp nunca filtra el título ni los datos del junte.
 #
-# Rutas válidas: /  /sobre  /privacidad  /terminos  /soporte  /j/:code  /junte/:id
+# Rutas válidas: /  /sobre  /privacidad  /terminos  /soporte
+#                /organizar-juntes  /organizar-eventos  /calendario-grupal
+#                /que-llevar-a-un-asado  /alternativa-a-doodle
+#                /j/:code  /junte/:id
 
 [[rewrites]]
 source = "/sobre"
@@ -41,23 +49,74 @@ source = "/soporte/"
 destination = "/index.html"
 
 [[rewrites]]
-source = "/j/:code"
+source = "/organizar-juntes"
 destination = "/index.html"
+
+[[rewrites]]
+source = "/organizar-juntes/"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/organizar-eventos"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/organizar-eventos/"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/calendario-grupal"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/calendario-grupal/"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/que-llevar-a-un-asado"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/que-llevar-a-un-asado/"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/alternativa-a-doodle"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/alternativa-a-doodle/"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/j/:code"
+destination = "/invite.html"
 
 [[rewrites]]
 source = "/j/:code/"
-destination = "/index.html"
+destination = "/invite.html"
 
 [[rewrites]]
 source = "/junte/:id"
-destination = "/index.html"
+destination = "/invite.html"
 
 [[rewrites]]
 source = "/junte/:id/"
-destination = "/index.html"
+destination = "/invite.html"
+
+# ---------------------------------------------------------------------------
+# Caché
+# ---------------------------------------------------------------------------
 
 [[headers]]
 source = "/assets/(.*)"
+
+  [[headers.headers]]
+  key = "Cache-Control"
+  value = "public, max-age=31536000, immutable"
+
+[[headers]]
+source = "/fonts/(.*)"
 
   [[headers.headers]]
   key = "Cache-Control"
@@ -73,6 +132,17 @@ source = "/404.html"
   [[headers.headers]]
   key = "X-Robots-Tag"
   value = "noindex, nofollow"
+
+[[headers]]
+source = "/invite.html"
+
+  [[headers.headers]]
+  key = "X-Robots-Tag"
+  value = "noindex, nofollow"
+
+# ---------------------------------------------------------------------------
+# Cabeceras de seguridad (todas las rutas)
+# ---------------------------------------------------------------------------
 
 [[headers]]
 source = "/(.*)"
@@ -91,12 +161,36 @@ source = "/(.*)"
 
   [[headers.headers]]
   key = "Permissions-Policy"
-  value = "camera=(), microphone=(), geolocation=()"
+  value = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 
   [[headers.headers]]
   key = "Strict-Transport-Security"
   value = "max-age=63072000; includeSubDomains; preload"
 
+  # Aislamiento de contexto: nadie puede abrir Junte dentro de un iframe ajeno
+  # ni leer recursos nuestros desde otro origen.
+  [[headers.headers]]
+  key = "Cross-Origin-Opener-Policy"
+  value = "same-origin"
+
+  [[headers.headers]]
+  key = "Cross-Origin-Resource-Policy"
+  value = "same-origin"
+
+  [[headers.headers]]
+  key = "X-Permitted-Cross-Domain-Policies"
+  value = "none"
+
+  # CSP aplicada: solo directivas que no pueden romper JavaScript ni estilos.
+  # (object-src, base-uri, frame-ancestors y form-action ya protegen contra
+  # inyección de plugins, secuestro de <base>, clickjacking y envío de
+  # formularios a terceros.)
+  [[headers.headers]]
+  key = "Content-Security-Policy"
+  value = "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests"
+
+  # CSP completa en modo Report-Only: se observa sin bloquear. Cuando el informe
+  # esté limpio durante 30 días, se copia tal cual al header aplicado.
   [[headers.headers]]
   key = "Content-Security-Policy-Report-Only"
-  value = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://bwlrhifpfmknkpeyjypa.supabase.co wss://bwlrhifpfmknkpeyjypa.supabase.co https://api.open-meteo.com https://geocoding-api.open-meteo.com; img-src 'self' data: blob:; base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'none'"
+  value = "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://bwlrhifpfmknkpeyjypa.supabase.co wss://bwlrhifpfmknkpeyjypa.supabase.co https://api.open-meteo.com https://geocoding-api.open-meteo.com https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; media-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'none'"

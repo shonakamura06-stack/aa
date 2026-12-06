@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import {
   IS_GOOGLE_AUTH_ENABLED,
+  acceptTerms,
   sendMagicLink,
   sendPasswordResetEmail,
   signInAsGuest,
@@ -9,10 +10,11 @@ import {
   signInWithGoogle,
   signUpWithEmail,
 } from '../lib/api';
-import { IS_GUEST_ACCESS_ENABLED } from '../lib/features';
+import { IS_GUEST_ACCESS_ENABLED, IS_TURNSTILE_ENABLED, TERMS_VERSION } from '../lib/features';
 import { getDemoMonth } from '../lib/demo';
 import { friendlyErrorMessage } from '../lib/security';
 import { IconCalendar, IconCheckSquare, IconLock } from './Icons';
+import { TurnstileWidget } from './TurnstileWidget';
 
 interface AuthViewProps {
   pendingInviteTitle?: string | null;
@@ -76,6 +78,7 @@ export function AuthView({
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [consentAccepted, setConsentAccepted] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -131,6 +134,19 @@ export function AuthView({
     }
   }
 
+  /**
+   * Guarda en el servidor la fecha y versión de los Términos aceptados.
+   * Si falla (red, RLS), no bloqueamos el acceso: el dato se puede reintentar
+   * en el próximo ingreso sin afectar la sesión.
+   */
+  async function recordTermsAcceptance() {
+    try {
+      await acceptTerms(TERMS_VERSION);
+    } catch {
+      /* noop: la aceptación visual ya quedó registrada en el formulario */
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -156,23 +172,30 @@ export function AuthView({
       return;
     }
 
+    if (IS_TURNSTILE_ENABLED && !captchaToken) {
+      setError('Espera un segundo: falta completar la verificación anti-bots.');
+      return;
+    }
+
     setBusy(true);
     try {
       if (mode === 'guest') {
         if (displayName.trim().length < 2) {
           throw new Error('INVALID_NAME: Escribe tu nombre (mínimo 2 caracteres).');
         }
-        await signInAsGuest(displayName);
+        await signInAsGuest(displayName, captchaToken);
+        await recordTermsAcceptance();
         onAuthSuccess();
       } else if (mode === 'login') {
-        await signInWithEmail(email, password);
+        await signInWithEmail(email, password, captchaToken);
         onAuthSuccess();
       } else if (mode === 'signup') {
         if (displayName.trim().length < 2) {
           throw new Error('INVALID_NAME: Escribe tu nombre (mínimo 2 caracteres).');
         }
-        const session = await signUpWithEmail(email, password, displayName);
+        const session = await signUpWithEmail(email, password, displayName, captchaToken);
         if (session) {
+          await recordTermsAcceptance();
           onAuthSuccess();
         } else {
           setNotice(
@@ -180,12 +203,12 @@ export function AuthView({
           );
         }
       } else if (mode === 'magic') {
-        await sendMagicLink(email, displayName, pendingInvitePath || '/');
+        await sendMagicLink(email, displayName, pendingInvitePath || '/', captchaToken);
         setNotice(
           'Te enviamos un enlace directo de acceso a tu correo. Ábrelo desde este navegador.',
         );
       } else {
-        await sendPasswordResetEmail(email);
+        await sendPasswordResetEmail(email, captchaToken);
         setNotice(
           'Si el correo está registrado, recibirás un enlace para definir una nueva contraseña.',
         );
@@ -412,6 +435,8 @@ export function AuthView({
               </span>
             </label>
           )}
+
+          <TurnstileWidget onToken={setCaptchaToken} />
 
           {error && (
             <div className="alert alert-danger" role="alert">

@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: ['main', 'arena/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Typecheck · Tests · Build · Auditoría
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests unitarios
+        run: npm test
+
+      - name: Build de producción (incluye prerender SEO)
+        run: npm run build
+
+      - name: Verificar que el HTML prerenderizado trae H1 y texto
+        run: |
+          node -e "
+          const fs = require('node:fs');
+          const routes = ['/', '/sobre', '/privacidad', '/terminos', '/soporte',
+            '/organizar-juntes', '/organizar-eventos', '/calendario-grupal',
+            '/que-llevar-a-un-asado', '/alternativa-a-doodle'];
+          let failed = 0;
+          for (const route of routes) {
+            const file = route === '/' ? 'dist/index.html' : 'dist' + route + '/index.html';
+            if (!fs.existsSync(file)) { console.error('Falta ' + file); failed++; continue; }
+            const html = fs.readFileSync(file, 'utf8');
+            if (!/<h1[^>]*>/.test(html)) { console.error('Sin H1: ' + route); failed++; }
+            if (html.length < 3000) { console.error('HTML demasiado corto: ' + route); failed++; }
+            if (!/<link rel=\"canonical\"/.test(html)) { console.error('Sin canonical: ' + route); failed++; }
+          }
+          if (failed) process.exit(1);
+          console.log('OK: ' + routes.length + ' rutas prerenderizadas con H1, canonical y contenido.');
+          "
+
+      - name: Auditoría de dependencias (alto/crítico)
+        run: npm audit --audit-level=high
+
+  secrets:
+    name: Escaneo de secretos (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
