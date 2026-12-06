@@ -3072,3 +3072,79 @@ body {
     order: 3;
   }
 }
+
+/* ==========================================================================
+   Móvil: comodidad al tocar (sin zoom, sin saltos, sin destellos grises)
+   ========================================================================== */
+@media (hover: none) {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@media (max-width: 960px) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    overscroll-behavior-y: none;
+  }
+
+  /* iOS hace zoom si el campo tiene menos de 16px: era el "se mueve todo" */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  button,
+  a,
+  [role='button'],
+  [role='tab'],
+  .day-cell,
+  .mode-btn {
+    touch-action: manipulation;
+  }
+
+  .mode-btn,
+  .popover-item,
+  .auth-tabs button,
+  .ws-tabs-bar button {
+    min-height: 44px;
+  }
+
+  .btn-sm {
+    min-height: 40px;
+  }
+
+  /* El panel del día reserva altura: al cambiar de día la página no salta */
+  .side-panel {
+    min-height: 280px;
+  }
+
+  /* Un toque en el calendario no debe reencuadrar la vista */
+  .calendar-scroll,
+  .ws-calendar-col {
+    overscroll-behavior: contain;
+  }
+}
+
+.day-cell {
+  min-height: 46px;
+}
+
+.junte-title,
+.ws-title,
+.panel h2,
+.landing-title,
+.journey-text h3,
+.tour-bubble-title {
+  overflow-wrap: anywhere;
+}
+
+/* Enlaces internos con aire al llegar por ancla */
+:target {
+  scroll-margin-top: 84px;
+}

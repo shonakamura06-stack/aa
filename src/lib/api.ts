@@ -170,9 +170,9 @@ export async function upgradeGuestAccount(email: string, password: string): Prom
 }
 
 export async function signInWithGoogle(redirectPath = '/'): Promise<void> {
-  if (!IS_GOOGLE_AUTH_ENABLED) {
-    throw new Error('Acceso con Google no habilitado en este entorno.');
-  }
+  // La interfaz solo muestra el botón cuando Supabase responde que Google está
+  // activo (ver `authProviders.ts`), así que aquí no se bloquea por variable de
+  // entorno: si el proveedor no estuviera habilitado, Supabase devuelve el error.
   const safePath = redirectPath.startsWith('/') ? redirectPath : '/';
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',

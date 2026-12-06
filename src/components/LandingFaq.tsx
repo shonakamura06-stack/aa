@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import pagesData from '../content/pages.json';
+import { fetchAuthProviders } from '../lib/authProviders';
 
 const HOME_FAQ = (pagesData as { home: { faq: { q: string; a: string }[] } }).home.faq;
 const GUIDES = (pagesData as { landing: { path: string; h1: string }[] }).landing;
@@ -15,6 +17,25 @@ interface LandingFaqProps {
  * debe describir contenido visible en la misma página.
  */
 export function LandingFaq({ onNavigate }: LandingFaqProps) {
+  const [guestAccess, setGuestAccess] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetchAuthProviders().then((result) => {
+      if (alive && result.anonymous) setGuestAccess(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const faq = HOME_FAQ.map((item) => {
+    if (!guestAccess || !/invitados/i.test(item.q)) return item;
+    return {
+      ...item,
+      a: 'No para votar: quien organiza crea la cuenta y comparte el enlace. Cada invitado entra con la opción “Invitado” y su nombre, sin correo ni contraseña, y vota en menos de un minuto. Si prefiere, también puede entrar con su correo y un enlace mágico.',
+    };
+  });
+
   const go = (event: React.MouseEvent<HTMLAnchorElement>, path: string) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
       return;
@@ -28,7 +49,7 @@ export function LandingFaq({ onNavigate }: LandingFaqProps) {
       <div className="landing-faq-inner">
         <h2 id="landing-faq-title">Preguntas frecuentes</h2>
         <dl className="landing-faq-list">
-          {HOME_FAQ.map((item) => (
+          {faq.map((item) => (
             <div key={item.q} className="landing-faq-item">
               <dt>{item.q}</dt>
               <dd>{item.a}</dd>

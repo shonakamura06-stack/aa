@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import {
   IS_GOOGLE_AUTH_ENABLED,
@@ -11,6 +11,7 @@ import {
   signUpWithEmail,
 } from '../lib/api';
 import { IS_GUEST_ACCESS_ENABLED, IS_TURNSTILE_ENABLED, TERMS_VERSION } from '../lib/features';
+import { fetchAuthProviders } from '../lib/authProviders';
 import { getDemoMonth } from '../lib/demo';
 import { friendlyErrorMessage } from '../lib/security';
 import { IconCalendar, IconCheckSquare, IconLock } from './Icons';
@@ -72,7 +73,20 @@ export function AuthView({
   onOpenLegal,
 }: AuthViewProps) {
   const [authModalOpen, setAuthModalOpen] = useState(Boolean(pendingInviteTitle));
-  const guestEntryAvailable = Boolean(pendingInviteTitle) && IS_GUEST_ACCESS_ENABLED;
+  // Proveedores que el backend tiene realmente activos (sin depender del deploy).
+  const [providers, setProviders] = useState({ google: false, anonymous: false });
+  useEffect(() => {
+    let alive = true;
+    fetchAuthProviders().then((result) => {
+      if (alive) setProviders(result);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const anonymousAllowed = IS_GUEST_ACCESS_ENABLED || providers.anonymous;
+  const googleAllowed = IS_GOOGLE_AUTH_ENABLED || providers.google;
+  const guestEntryAvailable = Boolean(pendingInviteTitle) && anonymousAllowed;
   const [mode, setMode] = useState<AuthMode>(guestEntryAvailable ? 'guest' : 'signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -93,6 +107,11 @@ export function AuthView({
     },
     { allowEscape: !pendingInviteTitle },
   );
+
+  useEffect(() => {
+    if (!guestEntryAvailable) return;
+    setMode((current) => (current === 'signup' ? 'guest' : current));
+  }, [guestEntryAvailable]);
 
   function openAuth(initialMode: AuthMode) {
     setMode(initialMode);
@@ -226,13 +245,13 @@ export function AuthView({
         {pendingInviteTitle && (
           <div className="alert alert-ok">
             Te invitaron a <strong>{pendingInviteTitle}</strong>.{' '}
-            {IS_GUEST_ACCESS_ENABLED
+            {anonymousAllowed
               ? 'Entra en un toque con solo tu nombre o usa tu cuenta.'
               : 'Crea tu cuenta gratuita con tu correo para votar y que el grupo sepa qué días puedes.'}
           </div>
         )}
 
-        {IS_GOOGLE_AUTH_ENABLED && mode !== 'reset' && (
+        {googleAllowed && mode !== 'reset' && (
           <button
             type="button"
             className="btn btn-secondary btn-lg"
@@ -502,7 +521,7 @@ export function AuthView({
             </div>
             <p className="landing-note">
               Te pedirá crear una cuenta gratuita para guardar y administrar tus calendarios.{' '}
-              {IS_GUEST_ACCESS_ENABLED
+              {anonymousAllowed
                 ? 'Quienes reciban tu enlace pueden entrar como invitados solo con su nombre.'
                 : 'Quienes reciban tu enlace también entran con una cuenta gratuita (correo y contraseña) para votar.'}
             </p>
