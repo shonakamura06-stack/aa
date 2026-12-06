@@ -27,11 +27,34 @@ herramienta de Zapia.
 | P02/P03 modo oscuro | **PARCIAL** | Legibles en escritorio. Falta móvil. |
 | Footer (escritorio) | **PASS** | Una fila ordenada, con aire. Falta móvil. |
 | P13 contador público | **PASS** | Muestra 3 juntes. |
-| **P05 animación de la guía** | **ABIERTO** | Paso 3: el objetivo "Atajos" queda destacado, pero no se distingue la mano viajando ni el pulso sobre el objetivo; la flecha que se ve está dentro de la tarjeta (mini-demo). No se puede leer `matchMedia` ni el DOM desde esa herramienta, así que no se descarta `prefers-reduced-motion`. Captura: `scratch/fechaya-qa/P05-tour-step3-latest-1351x768.jpg`. |
-| P16 validación de contraseña | **ABIERTO** | Se escribió `12345678` y no se envió el formulario (para no crear cuentas), así que no hubo mensaje inline que observar. |
+| **P05 animación de la guía** | **ABIERTO** | Paso 3: el objetivo "Atajos" queda destacado y **el puntero se vio sobre el objetivo**; ~7 s después apareció dentro de la tarjeta (mini-demo). El viaje parece ocurrir; el ciclo `press`/`rest` y `prefers-reduced-motion` no se pudieron confirmar. Capturas: `scratch/fechaya-qa/P05-tour-step3-*.jpg`. |
+| P16 validación de contraseña | **ABIERTO (corregido, falta ver)** | No había mensaje al salir del campo con `12345678` ni con otra contraseña. Ya hay validación en vivo bajo el campo; se verifica sin enviar el formulario. |
 | P18 Supabase no se descarga en la portada | **ABIERTO** | Solo se comprobó el HTML estático: no referencia `supabase-*.js`. Falta Network/performance real. |
 | P01, P08 | **ABIERTO** | Sin verificar. |
 | P03/P04 en móvil | **ABIERTO** | Solo capturas estáticas a 360×740, 390×844 y 768×1024; sin interacción móvil. |
+
+### Addendum de la ronda 3 (sin crear cuentas ni juntes)
+
+Solo home público y el junte de prueba existente. Nada de datos de usuarios.
+
+- **Capturas estáticas 360×740 y 390×844**: header y hero caben sin recorte horizontal *en el
+  primer viewport*. No mide `scrollWidth` ni el resto de la página, así que no cuenta como prueba
+  de móvil. También se capturaron 768×1024 y 1440×900, pero **no se revisaron en detalle**. La guía
+  SEO a 390 devolvió 429 del servicio remoto y no se insistió.
+- **Tour (P05)**: el paso 3 resalta "Atajos" y **el puntero se vio sobre ese objetivo**; unos 7 s
+  después apareció dentro de la tarjeta de ejemplo. El viaje parece ocurrir, pero no se confirma
+  el ciclo completo de pulso ni `prefers-reduced-motion`. **Sigue ABIERTO** (no verificado).
+- **P16**: en "Crear cuenta" se escribió `12345678` y luego otra contraseña, se quitó el foco y no
+  apareció ningún mensaje inline en ninguno de los dos casos. No se envió el formulario, así que
+  no prueba si rechaza al enviar. Es un hallazgo de UX, y ya está corregido (ver abajo).
+- Addendum crudo de quien revisa: `scratch/fechaya-qa/ADDENDUM.md` (fuera del repo).
+
+**Corregido a raíz de esto**: el campo de contraseña ahora muestra un mensaje en vivo
+(`src/lib/passwordFeedback.ts`): mientras escribís cuenta cuántos caracteres faltan para 8, al salir
+del campo pasa a error, y en "Crear cuenta" aplica la política completa (lista negra, secuencias,
+nombre/correo) y pone "Contraseña válida." cuando cumple. Al entrar solo se exige el largo, porque
+la contraseña ya existe. Con esto **P16 se puede probar sin enviar el formulario**: basta escribir y
+mirar el mensaje bajo el campo. Nueve tests cubren el comportamiento.
 
 ### Qué cambió a raíz de esta ronda (`bfd4db8` → siguiente)
 
@@ -53,7 +76,7 @@ herramienta de Zapia.
 2. **P18** — lista de recursos de `performance.getEntriesByType('resource')` en la portada; debe
    salir vacía de `supabase`.
 3. **Móvil real** (360/390 px, interacción): P03, P04, P07, P02 y footer.
-4. **P01, P08, P16**.
+4. **P01, P08** y **P16** (ahora basta escribir en el campo y leer el mensaje, sin enviar).
 
 ---
 

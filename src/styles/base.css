@@ -295,6 +295,26 @@ p {
   font-weight: 400;
 }
 
+/* Mensaje en vivo del campo de contraseña (faltan caracteres / criterio) */
+.field-note {
+  margin: -6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 500;
+}
+
+.field-note.is-hint {
+  color: var(--ink-muted);
+}
+
+.field-note.is-error {
+  color: var(--danger-text);
+}
+
+.field-note.is-ok {
+  color: var(--ok-text);
+}
+
 .input,
 .textarea,
 .select {

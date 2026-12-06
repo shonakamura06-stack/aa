@@ -6,6 +6,7 @@ import { fetchAuthProviders } from '../lib/authProviders';
 import { getDemoMonth } from '../lib/demo';
 import { friendlyErrorMessage } from '../lib/security';
 import { validatePassword } from '../lib/passwordPolicy';
+import { passwordFeedback } from '../lib/passwordFeedback';
 import { IconCalendar, IconCheckSquare, IconLock } from './Icons';
 import { TurnstileWidget } from './TurnstileWidget';
 
@@ -82,6 +83,7 @@ export function AuthView({
   const [mode, setMode] = useState<AuthMode>(guestEntryAvailable ? 'guest' : 'signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordTouched, setPasswordTouched] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -107,6 +109,7 @@ export function AuthView({
 
   function openAuth(initialMode: AuthMode) {
     setMode(initialMode);
+    setPasswordTouched(false);
     setError(null);
     setNotice(null);
     setAuthModalOpen(true);
@@ -250,6 +253,11 @@ export function AuthView({
   }
 
   function renderAuthForm() {
+    const passwordNote =
+      mode === 'signup' || mode === 'login'
+        ? passwordFeedback({ value: password, touched: passwordTouched, mode, context: { email, displayName } })
+        : null;
+
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {pendingInviteTitle && (
@@ -423,6 +431,9 @@ export function AuthView({
                 autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                onBlur={() => setPasswordTouched(true)}
+                aria-describedby={passwordNote ? 'auth-password-note' : undefined}
+                aria-invalid={passwordNote?.tone === 'error' ? true : undefined}
                 placeholder="Mínimo 8 caracteres"
               />
             </div>
@@ -463,6 +474,16 @@ export function AuthView({
                 .
               </span>
             </label>
+          )}
+
+          {passwordNote && (
+            <p
+              className={`field-note is-${passwordNote.tone}`}
+              id="auth-password-note"
+              aria-live="polite"
+            >
+              {passwordNote.message}
+            </p>
           )}
 
           <TurnstileWidget onToken={setCaptchaToken} />
