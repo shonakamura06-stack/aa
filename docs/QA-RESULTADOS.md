@@ -77,6 +77,11 @@ Sho preguntó dónde está el botón para borrar y si hay una comprobación de �
 
 `npx tsc -b` limpio · **31 archivos / 263 tests** · `npm run build` ✓ (10 páginas).
 
+> **Despliegue**: commit `7d631364747698dabfead1c552667a01d6014ede`, deployment
+> `dpl_EFwzrMYQ3es1BHhX5ZbKatWCLWiA` (`junte-agenda-r12`), READY/PROMOTED en 30 s, alias
+> `fechaya.vercel.app` y `junte-agenda.vercel.app`. Smoke: `GET /?v=7d63136` → 200, portada intacta.
+> La migración 013 quedó en el repo sin aplicar: describe la política que ya existe en producción.
+
 **Límites**
 
 - Sin navegador: no probé el diálogo en pantalla, el foco real ni el teclado en un dispositivo. Los
