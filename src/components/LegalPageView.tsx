@@ -143,10 +143,10 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
                 ingresan a ese junte con el enlace de invitación.
               </li>
               <li>
-                <strong>Clima (opcional):</strong> si pides el pronóstico, el nombre del lugar que
-                escribiste —no tu ubicación precisa— se envía a Open-Meteo para obtener la
-                predicción. Antes de la consulta la app te avisa; la respuesta se guarda una hora en
-                tu navegador y no se almacena en nuestros servidores.
+                <strong>Clima:</strong> cuando un junte tiene un lugar escrito, la app consulta
+                Open-Meteo con ese texto —nunca con tu ubicación precisa ni con datos de tu
+                dispositivo— para mostrar el pronóstico de los días de votación. La respuesta se
+                guarda una hora en tu navegador y no se almacena en nuestros servidores.
               </li>
               <li>
                 <strong>Datos técnicos mínimos:</strong> dirección IP y cabeceras del navegador que
@@ -164,8 +164,9 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
                 votos y la lista de qué llevar (Ley 164, principio de finalidad; D.S. 1793).
               </li>
               <li>
-                <strong>Consentimiento:</strong> consultar el clima y registrar la aceptación de
-                estos documentos con fecha y versión.
+                <strong>Consentimiento:</strong> registrar la aceptación de estos documentos con
+                fecha y versión. Puedes evitar la consulta del clima simplemente no escribiendo un
+                lugar en el junte.
               </li>
               <li>
                 <strong>Interés legítimo:</strong> seguridad del servicio, prevención de abuso
