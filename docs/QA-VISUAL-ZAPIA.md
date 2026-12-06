@@ -195,3 +195,51 @@ ver es la pantalla. Esto cubre exactamente eso.
   junte miró el calendario y el aviso de Open-Meteo.
 - Borrá el almacenamiento del sitio antes de P04 y P14 para ver la guía y el aviso “por primera vez”.
 - Si te devuelve capturas sueltas, pasámelas igual: con el nombre `Pxx-ancho-tema.png` las ubico sola.
+
+---
+
+## Anexo: cómo verificar la guía (P05) y el teclado (P15) sin ver el DOM
+
+Estos dos casos se pueden comprobar con dos líneas en la consola, aunque la herramienta no
+exponga `activeElement` ni la pestaña Red.
+
+### P05 — animación del puntero
+
+La guía mueve un puntero real sobre el elemento que explica (`data-tour-hint="<paso>"`). La etapa
+cambia sola cada 2,6 s: `hidden → arrive → press → rest`.
+
+```js
+// 1) ¿Existe el puntero y en qué etapa está?
+document.querySelector('.tour-hint')?.dataset
+// → { tourHint: "shortcuts", stage: "press" } (el valor cambia cada ~1 s)
+
+// 2) Historía de etapas durante 6 s: deben aparecer las cuatro
+(() => { const out = new Set();
+  const id = setInterval(() => out.add(document.querySelector('.tour-hint')?.dataset.stage), 80);
+  setTimeout(() => { clearInterval(id); console.log([...out]); }, 6000); })()
+// esperado: ["hidden","arrive","press","rest"]
+
+// 3) ¿Se está moviendo de verdad? (transform cambia entre lecturas)
+(() => { const el = document.querySelector('.tour-hint');
+  const a = getComputedStyle(el).transform;
+  setTimeout(() => console.log(a, '→', getComputedStyle(el).transform), 400); })()
+```
+
+Si el navegador tiene `prefers-reduced-motion: reduce`, el puntero no viaja: hace solo el pulso.
+Se comprueba con `matchMedia('(prefers-reduced-motion: reduce)').matches`. En ese modo el informe
+debe decir "pulso sin viaje (movimiento reducido)", no FAIL.
+
+### P15 — foco real del día
+
+```js
+// 1) Tras hacer clic en un día y pulsar ArrowRight / ArrowDown / Home / End:
+document.activeElement?.dataset.iso        // p. ej. "2027-08-08"
+document.activeElement?.className          // contiene "day-cell"
+// 2) El panel de detalle debe seguir al foco (mismo día que arriba)
+document.querySelector('.side-panel')?.textContent.slice(0, 60)
+// 3) Re Pág / Av Pág: cambia el mes y el foco vuelve al primer día utilizable
+document.querySelector('.calendar-month-title')?.textContent
+```
+
+El detalle **debe** cambiar de día: desde esta versión, mover el foco con flechas también mueve el
+día activo (sin votar). Si el texto del panel no coincide con `activeElement.dataset.iso`, es FAIL.

@@ -2920,18 +2920,36 @@ body {
   background: var(--accent-brand);
 }
 
-/* Mano / cursor animado que viaja y hace clic sobre el elemento real */
+/* Mano / cursor animado que viaja y hace clic sobre el elemento real.
+   Las etapas (hidden/arrive/press/rest) las marca JS con transiciones CSS,
+   así se ve igual aunque el navegador bloquee animaciones por accesibilidad. */
 .tour-hint {
   position: fixed;
   z-index: 123;
+  display: block;
   pointer-events: none;
-  animation: tour-hint-travel 2600ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  opacity: 0;
+  transform: translate(18px, 22px);
+  transition: opacity 200ms var(--ease),
+    transform 420ms cubic-bezier(0.32, 1.28, 0.6, 1);
+  will-change: transform, opacity;
+}
+
+.tour-hint.is-arrive,
+.tour-hint.is-press,
+.tour-hint.is-rest {
+  opacity: 1;
+  transform: translate(0, 0);
 }
 
 .tour-hint-press {
   display: block;
   transform-origin: 12px 6px;
-  animation: tour-hint-press 2600ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  transition: transform 150ms var(--ease);
+}
+
+.tour-hint.is-press .tour-hint-press {
+  transform: scale(0.8);
 }
 
 .tour-hint-ripple {
@@ -2943,7 +2961,20 @@ body {
   border-radius: 50%;
   border: 2px solid var(--accent-brand);
   opacity: 0;
-  animation: tour-hint-ripple 2600ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  transform: scale(0.4);
+  transition: opacity 240ms var(--ease), transform 620ms var(--ease);
+}
+
+.tour-hint.is-press .tour-hint-ripple {
+  opacity: 0.9;
+  transform: scale(1.9);
+}
+
+.tour-spotlight.is-press {
+  border-color: var(--accent-brand);
+  border-width: 3px;
+  box-shadow: 0 0 0 9999px rgba(19, 18, 17, 0.46),
+    0 0 0 5px var(--accent-brand-soft, rgba(191, 68, 41, 0.18));
 }
 
 @keyframes tour-hint-travel {
@@ -3004,9 +3035,17 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tour-hint,
-  .tour-hint-press,
-  .tour-hint-ripple,
+  /* Sin viaje ni desplazamientos: queda el cambio de estado del clic. */
+  .tour-hint {
+    transform: none !important;
+    transition: opacity 160ms linear;
+  }
+  .tour-hint.is-press .tour-hint-press {
+    transform: scale(0.92);
+  }
+  .tour-hint.is-press .tour-hint-ripple {
+    transform: scale(1.35);
+  }
   .tour-bubble {
     animation: none !important;
   }
@@ -3244,7 +3283,10 @@ body {
 
 .day-cell:focus-visible {
   outline: 2px solid var(--accent-brand);
-  outline-offset: 1px;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 3px var(--accent-brand-soft, rgba(191, 68, 41, 0.22));
+  position: relative;
+  z-index: 2;
 }
 
 .day-event-chip {

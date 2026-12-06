@@ -29,6 +29,8 @@ interface CalendarGridProps {
   onChangeMode: (mode: CalendarClickMode) => void;
   onChangeSlot: (slot: TimeSlot) => void;
   onPrimaryDayAction: (dateISO: string) => void;
+  /** Mueve el día activo con el teclado sin votar (solo selecciona). */
+  onFocusDay?: (dateISO: string) => void;
   onDoubleClickDay: (dateISO: string) => void;
   onBulkAction: (
     dates: string[],
@@ -65,6 +67,7 @@ export function CalendarGrid({
   onChangeMode,
   onChangeSlot,
   onPrimaryDayAction,
+  onFocusDay,
   onDoubleClickDay,
   onBulkAction,
   explainDisabledDay,
@@ -230,6 +233,12 @@ export function CalendarGrid({
    * extremos y Re Pág/Av Pág para cambiar de mes. Solo se enfocan días
    * utilizables (la lista ya excluye los deshabilitados).
    */
+  /** Un día es navegable si está en el mes actual y no está marcado como deshabilitado. */
+  function isNavigableCell(node: HTMLElement) {
+    if ((node as HTMLButtonElement).disabled) return false;
+    return node.getAttribute('aria-disabled') !== 'true';
+  }
+
   function handleGridKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     const dayElement = (event.target as HTMLElement).closest<HTMLElement>('.day-cell');
     if (!dayElement) return;
@@ -239,11 +248,15 @@ export function CalendarGrid({
       event.stopPropagation();
       if (event.key === 'PageUp') onPrevMonth();
       else onNextMonth();
+      const grid = event.currentTarget;
       window.setTimeout(() => {
-        const firstEnabled = event.currentTarget?.querySelector<HTMLElement>(
-          '.day-cell:not(:disabled)',
-        );
-        firstEnabled?.focus();
+        const firstEnabled = Array.from(
+          grid.querySelectorAll<HTMLElement>('.day-cell'),
+        ).find(isNavigableCell);
+        if (!firstEnabled) return;
+        firstEnabled.focus();
+        const iso = firstEnabled.dataset.iso;
+        if (iso) onFocusDay?.(iso);
       }, 80);
       return;
     }
@@ -252,7 +265,7 @@ export function CalendarGrid({
 
     const dayCells = Array.from(
       event.currentTarget.querySelectorAll<HTMLElement>('.day-cell'),
-    ).filter((node) => !(node as HTMLButtonElement).disabled);
+    ).filter(isNavigableCell);
     const index = dayCells.indexOf(dayElement);
     const nextIndex = resolveFocusIndex(event.key, index, dayCells.length);
 
@@ -260,7 +273,11 @@ export function CalendarGrid({
     event.stopPropagation();
     if (nextIndex === null) return;
     event.preventDefault();
-    dayCells[nextIndex]?.focus();
+    const nextCell = dayCells[nextIndex];
+    if (!nextCell) return;
+    nextCell.focus();
+    const iso = nextCell.dataset.iso;
+    if (iso) onFocusDay?.(iso);
   }
 
   return (

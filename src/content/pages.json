@@ -13,7 +13,7 @@
       },
       {
         "q": "¿Los invitados necesitan cuenta?",
-        "a": "No para votar: quien organiza crea la cuenta y comparte el enlace. Cada invitado entra con su correo y una contraseña (o un enlace mágico, sin contraseña) y vota en menos de un minuto. Se registra una sola vez y le sirve para todos los juntes en los que participe."
+        "a": "Sí, por ahora. Quien organiza crea la cuenta y comparte el enlace; cada invitado crea su cuenta gratuita una sola vez —correo y contraseña, o un enlace mágico sin contraseña— y desde ahí vota en todos los juntes en los que participe. No hay planes de pago ni cobros."
       },
       {
         "q": "¿Qué puedo organizar?",
@@ -407,7 +407,7 @@
         },
         {
           "q": "¿Los invitados necesitan cuenta?",
-          "a": "No para votar: quien organiza crea la cuenta y comparte el enlace. Cada invitado entra con su correo y una contraseña (o un enlace mágico, sin contraseña) y vota en menos de un minuto. Se registra una sola vez y le sirve para todos los juntes en los que participe."
+          "a": "Sí, por ahora. Quien organiza crea la cuenta y comparte el enlace; cada invitado crea su cuenta gratuita una sola vez —correo y contraseña, o un enlace mágico sin contraseña— y desde ahí vota en todos los juntes en los que participe. No hay planes de pago ni cobros."
         },
         {
           "q": "¿Puedo usarlo sin conexión?",

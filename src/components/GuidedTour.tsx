@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { IconLock } from './Icons';
+import { HINT_CYCLE_MS, hintStageAt } from '../lib/tourHint';
 
 interface GuidedTourProps {
   open: boolean;
@@ -269,6 +270,8 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [isTouch, setIsTouch] = useState(false);
   const [layout, setLayout] = useState<Layout | null>(null);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [hintElapsed, setHintElapsed] = useState(0);
   const bubbleRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -278,10 +281,44 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
   }, []);
 
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReduceMotion(mq.matches);
+    const onChange = () => setReduceMotion(mq.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
+  useEffect(() => {
     if (open) setStepIndex(0);
   }, [open]);
 
   const step = TOUR_STEPS[stepIndex];
+
+  // Clave estable del objetivo: evita reiniciar el puntero en cada re-render.
+  const rectKey = rect
+    ? `${Math.round(rect.top)}:${Math.round(rect.left)}:${Math.round(rect.width)}:${Math.round(rect.height)}`
+    : 'none';
+
+  /**
+   * El puntero se mueve con una etapa controlada por JS (ver lib/tourHint):
+   * llega, hace clic y vuelve a empezar. Así el movimiento existe incluso si
+   * el navegador bloquea animaciones CSS.
+   */
+  useEffect(() => {
+    if (!open || !rect) {
+      setHintElapsed(0);
+      return;
+    }
+    const started = performance.now();
+    setHintElapsed(0);
+    const id = window.setInterval(() => {
+      setHintElapsed((performance.now() - started) % HINT_CYCLE_MS);
+    }, 110);
+    return () => window.clearInterval(id);
+  }, [open, rectKey, stepIndex]);
+
+  const hintStage = hintStageAt(hintElapsed, reduceMotion);
 
   // Mide el elemento real que se está explicando.
   useLayoutEffect(() => {
@@ -462,7 +499,7 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
 
       {rect && (
         <div
-          className="tour-spotlight"
+          className={`tour-spotlight ${hintStage === 'press' ? 'is-press' : ''}`}
           style={{
             top: Math.max(2, rect.top - 5),
             left: Math.max(2, rect.left - 5),
@@ -473,7 +510,13 @@ export function GuidedTour({ open, onClose }: GuidedTourProps) {
       )}
 
       {hint && (
-        <span className="tour-hint" style={{ left: hint.left, top: hint.top }} aria-hidden="true">
+        <span
+          className={`tour-hint is-${hintStage}`}
+          data-tour-hint={step.id}
+          data-stage={hintStage}
+          style={{ left: hint.left, top: hint.top }}
+          aria-hidden="true"
+        >
           <span className="tour-hint-ripple" />
           <span className="tour-hint-press">
             <PointerIcon isTouch={isTouch} />

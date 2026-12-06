@@ -1491,6 +1491,10 @@ export function JunteWorkspaceView({
                 onChangeMode={setClickMode}
                 onChangeSlot={setActiveSlot}
                 onPrimaryDayAction={handlePrimaryDayAction}
+                onFocusDay={(iso) => {
+                  setSelectedDate(iso);
+                  setCalendarSideTab('detail');
+                }}
                 onDoubleClickDay={(iso) => openReasonFor(iso)}
                 onBulkAction={handleBulkAction}
               />
