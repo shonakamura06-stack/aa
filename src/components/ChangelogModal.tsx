@@ -7,6 +7,17 @@ interface ChangelogModalProps {
 
 const RELEASES = [
   {
+    version: 'v2.4',
+    date: 'Diciembre 2026',
+    title: 'Entras en «Detalle» y la guía explica el orden de verdad',
+    items: [
+      'Al abrir un junte, la barra de modos arranca en «Detalle»: tocar un día lo inspecciona y nunca cambia tu voto por accidente.',
+      '✓ Puedo, ~ Tal vez, ✕ No y «Alternar» siguen a un toque cuando quieres marcar; no se guarda el modo entre visitas.',
+      'La guía rápida ahora va en orden: elegir modo, marcar días y qué significa cada estado, revisar sin votar, atajos, mejores fechas, invitar, llevar y plan.',
+      'La guía también explica que solo quien organiza ve «Confirmar este día…» y «Ajustes», y no promete invitados anónimos ni cuentas que no existen.',
+    ],
+  },
+  {
     version: 'v2.3',
     date: 'Diciembre 2026',
     title: 'Clima opcional del lugar, con permiso y sin tocar tus votos',

@@ -346,6 +346,7 @@ export function CalendarGrid({
           <button
             type="button"
             className={`mode-btn ${clickMode === 'cycle' ? 'is-active' : ''}`}
+            aria-pressed={clickMode === 'cycle'}
             onClick={() => onChangeMode('cycle')}
             title="Cada clic cambia: Puedo → Tal vez → No → Quitar"
           >
@@ -354,6 +355,7 @@ export function CalendarGrid({
           <button
             type="button"
             className={`mode-btn ${clickMode === 'available' ? 'is-active' : ''}`}
+            aria-pressed={clickMode === 'available'}
             onClick={() => onChangeMode('available')}
             title="Pinta días como Puedo (puedes arrastrar)"
           >
@@ -362,6 +364,7 @@ export function CalendarGrid({
           <button
             type="button"
             className={`mode-btn ${clickMode === 'maybe' ? 'is-active' : ''}`}
+            aria-pressed={clickMode === 'maybe'}
             onClick={() => onChangeMode('maybe')}
             title="Pinta días como Tal vez"
           >
@@ -370,6 +373,7 @@ export function CalendarGrid({
           <button
             type="button"
             className={`mode-btn ${clickMode === 'unavailable' ? 'is-active' : ''}`}
+            aria-pressed={clickMode === 'unavailable'}
             onClick={() => onChangeMode('unavailable')}
             title="Pinta días como No puedo"
           >
@@ -377,7 +381,9 @@ export function CalendarGrid({
           </button>
           <button
             type="button"
+            data-tour="mode-detail"
             className={`mode-btn ${clickMode === 'inspect' ? 'is-active' : ''}`}
+            aria-pressed={clickMode === 'inspect'}
             onClick={() => onChangeMode('inspect')}
             title="Toca cualquier día para ver motivos y votos sin cambiar tu voto"
           >

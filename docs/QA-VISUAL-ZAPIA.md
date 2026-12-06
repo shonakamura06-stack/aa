@@ -151,7 +151,14 @@ ver es la pantalla. Esto cubre exactamente eso.
 > 5. Con el clima visible, pulsa «Ocultar clima» y luego «Mostrar clima»: **no** debe volver a pedir
 >    el aviso ni la ciudad. Abre «Cambiar ciudad o permiso» → «Retirar permiso y borrar ciudad»: el
 >    aviso debe reaparecer y el campo quedar vacío. Recarga la página: también debe olvidarse.
-> 6. **Inspector en escritorio**: alterna «Detalle del día» ↔ «Mejores fechas» varias veces con el
+> 6. **Modo por defecto**: al entrar a un junte, la barra debe mostrar **«Detalle»** activo (no
+>    «Alternar»). Toca días y confirma que **no** cambia ningún voto; luego elige ✓ Puedo y marca uno,
+>    vuelve a Detalle y revisa. Recarga y cambia de junte: debe volver a Detalle.
+> 7. **Guía rápida** (botón «Ver guía»): recórrela con Siguiente hasta el final; cada tarjeta debe
+>    apuntar a algo visible, no tapar la barra de modos ni el calendario, y explicar: Detalle por
+>    defecto, marcar tras elegir modo, revisar sin votar, atajos, mejores fechas, invitar, llevar y
+>    plan. Prueba también ←/→ y Escape.
+> 8. **Inspector en escritorio**: alterna «Detalle del día» ↔ «Mejores fechas» varias veces con el
 >    junte de más fechas. La barra de pestañas debe quedar **siempre entera y pulsable** arriba, sin
 >    aplastarse ni recortarse; la lista de fechas scrollea dentro del panel. Prueba también con la
 >    ventana baja (1280×700) y con zoom al 200 %. En móvil, abre la hoja del día con muchos votos:

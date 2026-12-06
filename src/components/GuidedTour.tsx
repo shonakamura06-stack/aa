@@ -2,18 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { IconLock } from './Icons';
 import { HINT_CYCLE_MS, hintStageAt } from '../lib/tourHint';
 import { unionRects } from '../lib/tourTarget';
-
-interface TourStep {
-  id: string;
-  /** Elemento que se señala con el puntero y con el foco. */
-  selector: string;
-  /** Elementos que también hay que iluminar (p. ej. el menú que se abre). */
-  alsoSelectors?: string[];
-  title: string;
-  body: string;
-  /** Mini-demostración dentro de la tarjeta; `none` si ya se ve en la app. */
-  demo: 'cycle' | 'modes' | 'emoji' | 'bring' | 'none';
-}
+import { TOUR_STEPS, type TourDemo } from '../lib/tourSteps';
 
 interface GuidedTourProps {
   open: boolean;
@@ -21,45 +10,6 @@ interface GuidedTourProps {
   /** Avisa qué paso está activo (o `null` al cerrar) para coordinar la app. */
   onStepChange?: (stepId: string | null) => void;
 }
-
-const TOUR_STEPS: TourStep[] = [
-  {
-    id: 'calendar',
-    selector: '[data-tour="calendar-grid"]',
-    title: 'Marca tus días en el calendario',
-    body: 'Toca un día para cambiar tu estado: Verde (Puedo), Amarillo (Tal vez) o Rojo (No puedo). Todo se sincroniza en vivo con tu grupo.',
-    demo: 'cycle',
-  },
-  {
-    id: 'modes',
-    selector: '[data-tour="mode-bar"]',
-    title: 'Modos de toque y botón “Detalle”',
-    body: 'Con “Alternar” cada clic cambia tu voto. Con “Puedo / Tal vez / No” pintas rápido incluso arrastrando. “Detalle” abre el día sin cambiar nada.',
-    demo: 'modes',
-  },
-  {
-    id: 'shortcuts',
-    selector: '[data-tour="bulk-bar"]',
-    alsoSelectors: ['[data-tour="shortcuts-menu"]'],
-    title: 'Atajos del mes, en el calendario',
-    body: 'Este es el botón “Atajos ▾”, aquí arriba del calendario. Lo abrimos para mostrarte lo que hay dentro: “Todos los sábados del mes”, “Todos los fines de semana” y “Limpiar mis votos del mes”. Solo cambian tus votos cuando los tocas tú; ahora están abiertos de muestra.',
-    demo: 'none',
-  },
-  {
-    id: 'emoji',
-    selector: '[data-tour="calendar-grid"]',
-    title: 'Emojis y asuntos en cada día',
-    body: 'Doble clic en un día (o “Voto / nota”) para agregar un emoji y un motivo — por ejemplo 🎓 Fiesta de graduación — y aparece en la casilla.',
-    demo: 'emoji',
-  },
-  {
-    id: 'bring',
-    selector: '[data-tour="bring-tab"]',
-    title: 'Qué llevar: para todos y repartido',
-    body: 'En “Llevar” organizas qué trae cada uno: izquierda “Para todos”, derecha “¿Quién trae qué?” con cupo y pase a la Vaquita.',
-    demo: 'bring',
-  },
-];
 
 interface Layout {
   top: number;
@@ -110,7 +60,7 @@ function PointerIcon({ isTouch }: { isTouch: boolean }) {
   );
 }
 
-function StepMiniDemo({ demo, isTouch }: { demo: TourStep['demo']; isTouch: boolean }) {
+function StepMiniDemo({ demo, isTouch }: { demo: TourDemo; isTouch: boolean }) {
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -148,7 +98,8 @@ function StepMiniDemo({ demo, isTouch }: { demo: TourStep['demo']; isTouch: bool
   }
 
   if (demo === 'modes') {
-    const inspectActive = tick >= 2;
+    // Se entra en «Detalle»: la demo arranca así y luego muestra un modo de voto.
+    const inspectActive = tick < 2;
     return (
       <div className="tour-demo-stage">
         <div className="tour-demo-modes">
@@ -167,8 +118,8 @@ function StepMiniDemo({ demo, isTouch }: { demo: TourStep['demo']; isTouch: bool
         </div>
         <span className="tour-demo-caption">
           {inspectActive
-            ? 'Modo Detalle: miras los motivos del día sin tocar tu voto'
-            : 'Modo Puedo / No: pintas rápido con un toque o arrastrando'}
+            ? 'Al entrar, «Detalle» viene elegido: mirar no toca tu voto'
+            : 'Eliges Puedo / Tal vez / No y pintas con un toque o arrastrando'}
         </span>
       </div>
     );

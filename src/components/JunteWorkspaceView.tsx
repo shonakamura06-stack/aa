@@ -52,6 +52,8 @@ import { WeatherProvider } from './weather/WeatherContext';
 import { DayWeatherSection } from './weather/DayWeatherSection';
 import { ConfirmDateModal } from './ConfirmDateModal';
 import { GuidedTour } from './GuidedTour';
+import { DEFAULT_CLICK_MODE } from '../lib/voteMode';
+import { resolveDayTap } from '../lib/dayTap';
 import { MapsButton } from './MapsButton';
 import {
   IconCalendar,
@@ -153,8 +155,16 @@ export function JunteWorkspaceView({
   const [viewYear, setViewYear] = useState(initialDate.year);
   const [viewMonth, setViewMonth] = useState(initialDate.month);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [clickMode, setClickMode] = useState<CalendarClickMode>('cycle');
+  // Se entra siempre en «Detalle»: tocar un día inspecciona y nunca vota.
+  // No se guarda en localStorage a propósito: al volver a un junte se empieza
+  // otra vez en Detalle, para que nadie marque por inercia.
+  const [clickMode, setClickMode] = useState<CalendarClickMode>(DEFAULT_CLICK_MODE);
   const [activeSlot, setActiveSlot] = useState<TimeSlot>('full_day');
+
+  // Cambiar de junte (o entrar de nuevo) vuelve a Detalle.
+  useEffect(() => {
+    setClickMode(DEFAULT_CLICK_MODE);
+  }, [junteId]);
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('calendar');
   const [calendarSideTab, setCalendarSideTab] = useState<CalendarSideTab>('detail');
@@ -729,49 +739,23 @@ export function JunteWorkspaceView({
     }
 
     const myVote = daySummaries.get(dateISO)?.myVote ?? null;
+    const action = resolveDayTap({
+      mode: clickMode,
+      myVote: myVote?.status ?? null,
+      votingLocked: effectiveVotingLocked,
+      requireReasonOnUnavailable: junte.require_reason_on_unavailable,
+    });
 
-    if (clickMode === 'available') {
-      if (myVote?.status === 'available') {
-        await clearVote(dateISO).catch(() => {});
-      } else {
-        await saveVote(dateISO, 'available', '').catch(() => {});
-      }
+    if (action.kind === 'set') {
+      await saveVote(dateISO, action.status, '').catch(() => {});
       return;
     }
-
-    if (clickMode === 'maybe') {
-      if (myVote?.status === 'maybe') {
-        await clearVote(dateISO).catch(() => {});
-      } else {
-        await saveVote(dateISO, 'maybe', '').catch(() => {});
-      }
-      return;
-    }
-
-    if (clickMode === 'unavailable') {
-      if (myVote?.status === 'unavailable') {
-        await clearVote(dateISO).catch(() => {});
-      } else if (junte.require_reason_on_unavailable) {
-        openReasonFor(dateISO, 'unavailable');
-      } else {
-        await saveVote(dateISO, 'unavailable', '').catch(() => {});
-      }
-      return;
-    }
-
-    // Cycle mode: empty -> available -> maybe -> unavailable -> clear
-    if (!myVote) {
-      await saveVote(dateISO, 'available', '').catch(() => {});
-    } else if (myVote.status === 'available') {
-      await saveVote(dateISO, 'maybe', '').catch(() => {});
-    } else if (myVote.status === 'maybe') {
-      if (junte.require_reason_on_unavailable) {
-        openReasonFor(dateISO, 'unavailable');
-      } else {
-        await saveVote(dateISO, 'unavailable', '').catch(() => {});
-      }
-    } else {
+    if (action.kind === 'clear') {
       await clearVote(dateISO).catch(() => {});
+      return;
+    }
+    if (action.kind === 'reason') {
+      openReasonFor(dateISO, action.status);
     }
   }
 
@@ -1014,7 +998,12 @@ export function JunteWorkspaceView({
 
           {junte.invite_code && (
             <>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopyInvite}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                data-tour="share"
+                onClick={handleCopyInvite}
+              >
                 Copiar enlace
               </button>
               <button
@@ -1122,6 +1111,7 @@ export function JunteWorkspaceView({
         <button
           type="button"
           role="tab"
+          data-tour="plan-tab"
           aria-selected={activeTab === 'plan'}
           className={`ws-tab-btn ${activeTab === 'plan' ? 'is-active' : ''}`}
           onClick={() => switchTab('plan')}
@@ -1371,7 +1361,12 @@ export function JunteWorkspaceView({
           )}
 
           {/* Mobile sub-switcher: Mes vs Mejores fechas */}
-          <div className="mobile-cal-subtabs" role="tablist" aria-label="Vista de calendario">
+          <div
+            className="mobile-cal-subtabs"
+            role="tablist"
+            aria-label="Vista de calendario"
+            data-tour="side-tabs"
+          >
             <button
               type="button"
               role="tab"
@@ -1476,7 +1471,12 @@ export function JunteWorkspaceView({
                 </div>
               )}
 
-              <div className="desktop-side-tabs" role="tablist" aria-label="Inspector del calendario">
+              <div
+                className="desktop-side-tabs"
+                role="tablist"
+                aria-label="Inspector del calendario"
+                data-tour="side-tabs"
+              >
                 <button
                   type="button"
                   role="tab"
@@ -1946,6 +1946,7 @@ export function JunteWorkspaceView({
         <button
           type="button"
           className={`mobile-tab-btn ${activeTab === 'bring' ? 'is-active' : ''}`}
+          data-tour="bring-tab"
           onClick={() => switchTab('bring')}
         >
           <IconCheckSquare size={18} />
@@ -1954,6 +1955,7 @@ export function JunteWorkspaceView({
         <button
           type="button"
           className={`mobile-tab-btn ${activeTab === 'plan' ? 'is-active' : ''}`}
+          data-tour="plan-tab"
           onClick={() => switchTab('plan')}
         >
           <IconLayers size={18} />

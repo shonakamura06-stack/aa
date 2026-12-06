@@ -9,6 +9,73 @@ Estados: `PASS` · `FAIL` · `PARCIAL` (se vio parte, falta evidencia) · `ABIER
 
 ---
 
+## Ronda 11 — entrar en «Detalle» y una guía que explica el orden real
+
+Pedido de Sho: al entrar a un junte, la barra de modos debe quedar en **«Detalle»**, no en
+«Alternar», para que tocar fechas no cambie votos por accidente. Y la guía debía explicar, paso a
+paso y sin promesas falsas, cómo se marca disponibilidad y qué hay en cada sección.
+
+**1. Modo por defecto**
+
+- `src/lib/voteMode.ts`: `DEFAULT_CLICK_MODE = 'inspect'`, `MARKING_MODES` y `isMarkingMode()`.
+  El estado del junte arranca con ese valor (`useState<CalendarClickMode>(DEFAULT_CLICK_MODE)`).
+- **Sin persistencia**: el modo no se guarda en `localStorage` ni `sessionStorage`; al volver a
+  entrar, o al cambiar de junte, se vuelve a Detalle (efecto sobre `junteId`).
+- `src/lib/dayTap.ts`: toda la decisión del toque pasó a `resolveDayTap()`, que devuelve
+  `inspect | set | clear | reason`. Con `inspect` o con votación cerrada **nunca** devuelve escritura.
+  El componente solo traduce esa decisión a `saveVote`/`clearVote`/`openReasonFor`.
+- Móvil y escritorio usan el mismo estado; en móvil, tocar con Detalle abre la hoja del día sin votar.
+- Se añadió `aria-pressed` a los cinco botones de modo (Detalle anunciado como activo) y se mantiene
+  la barra `role="group"` con su etiqueta.
+- **Nada de votos existentes se toca**: no hay migraciones, ni limpiezas, ni escrituras nuevas.
+
+**2. Guía rápida (8 pasos, contenido en `src/lib/tourSteps.ts`)**
+
+1. **Elige cómo tocar los días** (barra de modos): «Detalle» ya viene elegido; para marcar, ✓ Puedo,
+   ~ Tal vez, ✕ No o «Alternar» que rota.
+2. **Marca tus días** (calendario): qué significa cada color, arrastrar y volver a tocar para cambiar
+   o quitar.
+3. **Detalle: revisa sin votar** (botón Detalle): quién puede, tal vez, no puede y notas; ahí no se
+   cambia el voto.
+4. **Atajos del mes** (ya existía): abre el menú real `Atajos ▾` sin ejecutar nada.
+5. **Mejores fechas** (pestañas del inspector / sub-pestañas móviles): orden por quórum y bloqueos; no
+   vota por nadie.
+6. **Invitar al grupo** («Copiar enlace»): enlace privado, cada persona con su cuenta gratuita; se
+   dice explícitamente que **no hay invitados anónimos**.
+7. **Qué llevar** (pestaña Llevar, ahora también anclada en la barra móvil).
+8. **Plan y permisos del organizador**: Encuestas, Vaquita, Tareas y Notas; solo quien organiza ve
+   «Confirmar este día…» y la pestaña «Ajustes».
+
+- Se conserva Atrás / Siguiente / Saltar, el cierre con Escape, las flechas ←/→, el progreso
+  «Paso X de N» con un punto por paso, el overlay no modal (`aria-modal="false"`) y la devolución del
+  menú de atajos a su estado anterior. La guía no llama a ninguna función de votos.
+- Anclajes nuevos: `mode-detail`, `side-tabs` (dos: escritorio y móvil), `share`, `plan-tab` (dos) y
+  `bring-tab` en la barra móvil, además de los que ya había.
+- Changelog en **v2.4** con el cambio de modo y la guía.
+
+**Tests**
+
+- `tests/dayTap.test.ts` (12): Detalle no escribe con ningún voto previo, votación cerrada tampoco,
+  Puedo/Tal vez/No marcan y desmarcan, motivo obligatorio abre el formulario, «Alternar» rota en el
+  orden real.
+- `tests/voteModeUi.test.tsx` (7): estado inicial del junte, reinicio al cambiar de junte, ausencia de
+  persistencia, barra renderizada con Detalle `aria-pressed="true"` y los otros cuatro en false, los
+  cinco modos presentes y la rama de inspección sin `saveVote`/`clearVote`.
+- `tests/tourContent.test.ts` (17): orden de los 8 pasos, contenido de cada uno, afirmaciones
+  verificadas contra el código (Encuestas/Vaquita/Tareas/Notas, «Confirmar este día…», «Ajustes»,
+  «Mejores fechas», «Copiar enlace», WhatsApp, «Atajos»), prohibición de Google / «sin cuenta» /
+  «invitado anónimo» / «itinerario» (que no existe), longitud de textos, existencia real de cada
+  ancla y progreso/navegación/teclado/no bloqueo en el componente.
+- `npx tsc -b` limpio · `npx vitest run` → **29 archivos / 241 tests** · `npm run build` ✓.
+
+**Límites**
+
+- Sigue sin haber navegador en esta herramienta: no comprobé el recorrido de la guía en pantalla, ni
+  dónde cae cada tarjeta, ni el foco real. Los tests verifican contenido, anclajes, orden y lógica,
+  no píxeles.
+- No abrí un junte real: el modo por defecto se comprueba por estado inicial + markup renderizado, no
+  por clic en producción.
+
 ## Ronda 10 — inspector: la barra de pestañas se aplastaba en «Mejores fechas»
 
 Reportado por Sho con dos capturas de producción: «Detalle del día» se ve bien, pero al cambiar a
