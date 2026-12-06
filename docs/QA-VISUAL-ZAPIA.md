@@ -1,0 +1,197 @@
+# QA visual para Zapia · Fechaya
+
+Este archivo es el encargo que le pasamos a la IA que **sí puede abrir el navegador**.
+Yo (el agente de código) verifico build, tipos, tests, chunks y HTTP; lo que no puedo
+ver es la pantalla. Esto cubre exactamente eso.
+
+- **Sitio:** https://fechaya.vercel.app
+- **Versión a probar:** `acdb574` → añade `?v=acdb574` a las URLs y recarga sin caché
+  (Ctrl/Cmd+Shift+R) para no medir HTML viejo.
+- **Idioma de la app:** español. **Moneda:** ninguna (no hay pagos).
+- **Cuenta:** usa una cuenta de prueba propia. **No** borres cuentas, **no** uses datos
+  personales reales, **no** compartas enlaces fuera del informe.
+
+---
+
+## Bloque para pegar tal cual (copiar desde aquí)
+
+> Actúa como QA visual del sitio **Fechaya** (https://fechaya.vercel.app), una app web en
+> español para organizar juntes y eventos con un grupo. Necesito que abras el sitio en un
+> navegador real, lo recorras en 4 tamaños de pantalla, captures pantalla de cada caso y me
+> devuelvas un informe con PASS/FAIL, evidencia y errores de consola. No inventes resultados:
+> si algo no se puede probar, dilo.
+>
+> **Reglas**
+> 1. Siempre añade `?v=acdb574` a la URL y recarga con caché desactivada.
+> 2. Prueba **modo claro y modo oscuro** (botón sol/luna en la barra superior; el tema se guarda).
+> 3. Usa una cuenta de prueba. Puedes crear un junte de prueba con datos ficticios y votar en él;
+>    al terminar, elimínalo o déjalo marcado como “prueba QA”.
+> 4. No borres cuentas, no cambies contraseñas de otras personas, no compartas enlaces.
+> 5. Para cada caso: **una captura** con nombre `Pxx-<ancho>-<claro|oscuro>.png`.
+> 6. Si puedes ejecutar JavaScript en consola, corre los 5 fragmentos del final y pega la salida.
+>
+> **Tamaños**: 360×740 (celular chico), 390×844 (iPhone), 768×1024 (tablet), 1440×900 (escritorio).
+>
+> ### Casos a verificar
+>
+> **P01 · Portada sin desbordes (360 y 390)**
+> Abre `/`. Desliza de lado en la sección “De «¿cuándo nos vemos?» al plan armado”.
+> **PASS:** ningún texto queda cortado en el borde derecho, no aparece scroll horizontal y la
+> tarjeta del enlace (`…/j/8f3a…c921`) se ajusta al ancho.
+> **FALLA:** palabras cortadas, contenido que se sale, o la página “se mueve” horizontalmente.
+>
+> **P02 · Modo oscuro legible (390 y 1440)**
+> Activa modo oscuro y baja hasta “Preguntas frecuentes” y “Guías para organizar mejor”.
+> **PASS:** fondo oscuro y títulos/párrafos claramente legibles (los títulos NO quedan crema sobre crema).
+> **FALLA:** cualquier texto casi invisible o fondo claro dentro del modo oscuro.
+>
+> **P03 · Pie de página (360, 390, 768, 1440)**
+> Baja al final de `/` y de `/sobre`.
+> **PASS:** hay aire debajo del último enlace (≥24 px), los enlaces están en una o dos filas
+> ordenadas, y cada enlace se puede tocar con el dedo sin equivocarse con el de al lado.
+> **FALLA:** enlaces pegados al borde inferior, cortados, apilados uno por línea, o una franja
+> vacía grande al final.
+>
+> **P04 · Guía: no tapa lo que explica (390 y 1440)**
+> Entra a tu junte de prueba (la guía aparece sola la primera vez; si no, el botón “Guía”).
+> Recorre los 5 pasos en los dos tamaños.
+> **PASS:** la tarjeta se coloca al lado del elemento señalado (en escritorio a un costado, en
+> celular arriba o abajo), el elemento resaltado queda **visible y sin tapar**, y se ve una mano
+> con un pulso que “hace clic” sobre él.
+> **FALLA:** la tarjeta cubre el calendario o el botón explicado, la tarjeta se sale de la pantalla,
+> o el resaltado cae en un lugar equivocado (por ejemplo la barra inferior).
+>
+> **P05 · Guía: animaciones y salida**
+> En el paso 3, espera 3 segundos y observa la mano; pulsa “Siguiente” y luego “Saltar ✕”.
+> **PASS:** la mano viaja y hace clic con un pulso; al cambiar de paso hay transición suave (funda
+> y aparece, sin “saltos” bruscos); al saltar se cierra de inmediato y **no vuelve a aparecer** al
+> recargar.
+> **FALLA:** aparece/desaparece de golpe, la mano no se mueve, o la guía vuelve cada vez.
+>
+> **P06 · Usar la app con la guía abierta**
+> Con la guía abierta, intenta tocar una casilla del calendario.
+> **PASS:** el toque funciona (la guía no bloquea la pantalla).
+>
+> **P07 · Sin parpadeo gris al actualizar (390)**
+> Con la sesión abierta, marca 3 días seguidos y cambia de día en el panel “Detalle”.
+> **PASS:** la pantalla nunca se queda en gris con bloques vacíos; el contenido anterior se
+> mantiene y se actualiza en sitio.
+> **FALLA:** aparece una pantalla gris de esqueletos cada vez que votas.
+>
+> **P08 · Comodidad al tocar (360)**
+> Toca un campo de texto del formulario de acceso y luego una casilla del calendario.
+> **PASS:** al enfocar un campo **no hay zoom** de la página, no hay destello gris al tocar, y el
+> contenido no salta de lugar (el panel del día mantiene su altura).
+> **FALLA:** la página hace zoom, se desplaza sola, o el panel cambia de alto y empuja todo.
+>
+> **P09 · Enlace de invitación (390, ventana privada)**
+> Abre `/j/<código-de-tu-junte>` en incógnito (sin sesión).
+> **PASS:** se ve el nombre del junte y la vista previa; no hay errores visibles en pantalla.
+> **FALLA:** error, pantalla en blanco o mensaje técnico.
+>
+> **P10 · Acceso de invitados (si está activo)**
+> En ese mismo enlace, pulsa “Crear calendario gratis” o el botón de crear.
+> **PASS:** si el acceso de invitados está activo, aparece la pestaña “Invitado” con nombre y un
+> toque; al intentar **crear** un junte se abre “Guardar cuenta” (no el creador).
+> **FALLA:** promete votar sin cuenta y falla al enviar, o deja crear un junte sin cuenta.
+> Si el acceso de invitados está apagado, anota “no disponible” y sigue.
+>
+> **P11 · Google (si está activo)**
+> En la pantalla de acceso, mira si existe “Continuar con Google”. Si existe, púlsalo.
+> **PASS:** abre la pantalla de Google y vuelve al sitio con sesión iniciada.
+> **FALLA:** botón que no hace nada o error visible.
+> Si no existe, es correcto: anota “no activo”.
+>
+> **P12 · Botón de Google Maps**
+> En tu junte, con fecha o lugar confirmado.
+> **PASS:** el botón terracota “Google Maps” (con pin) es visible y abre Google Maps con el lugar.
+> **FALLA:** no se ve, o abre una página en blanco.
+>
+> **P13 · Contador público**
+> En el pie de la portada, mira si aparece “N juntes creados en Fechaya”.
+> **PASS:** aparece un número con separador de miles y no produce saltos de maquetación.
+> **FALLA:** muestra 0, se superpone con otros textos, o aparece/desaparece moviendo el pie.
+>
+> **P14 · Aviso de Open-Meteo**
+> En un junte **con lugar** definido, entra al calendario por primera vez (borra el
+> almacenamiento del sitio antes, o usa incógnito).
+> **PASS:** antes del pronóstico aparece la franja “¿Quieres ver el pronóstico? Se consulta en
+> Open-Meteo usando «…»” con “Ver pronóstico” y “No, gracias”. Con “No”, nunca se consulta.
+> **FALLA:** consulta el clima sin avisar, o el botón no responde.
+>
+> **P15 · Teclado en el calendario (1440)**
+> Con el foco en una casilla del calendario, usa ←/→/↑/↓, Inicio, Fin y Re Pág/Av Pág.
+> **PASS:** el foco se mueve entre días, se salta los deshabilitados y Re/Av Pág cambia de mes.
+> **FALLA:** no pasa nada o el foco se pierde.
+>
+> **P16 · Contraseñas (390)**
+> En “Crear cuenta”, prueba `12345678` y luego `contraseña`.
+> **PASS:** rechaza ambas con un mensaje claro, en español, sin recargar la página.
+>
+> **P17 · Rutas y 404**
+> Abre `/sobre`, `/privacidad`, `/terminos`, `/soporte`, `/alternativa-a-doodle` y `/esto-no-existe`.
+> **PASS:** las primeras cargan con su título; la última muestra la página 404 de Fechaya (no la de Vercel).
+>
+> **P18 · Rendimiento de la portada**
+> Con sesión cerrada, abre `/` y mira la pestaña Red (Network).
+> **PASS:** **no** se descarga ningún archivo `supabase-*.js` (~232 kB) al ver la portada pública.
+> **FALLA:** aparece ese archivo aunque no inicies sesión.
+>
+> ### Fragmentos de consola (opcionales, dan números exactos)
+>
+> ```js
+> // A) Desborde horizontal (debe dar 0 en P01)
+> document.documentElement.scrollWidth - window.innerWidth
+>
+> // B) Objetivos táctiles < 44 px (P03/P08)
+> [...document.querySelectorAll('a,button,input,select,textarea')]
+>   .map(el => { const r = el.getBoundingClientRect();
+>     return { el: el.className || el.tagName, w: Math.round(r.width), h: Math.round(r.height) }; })
+>   .filter(x => x.h > 0 && x.h < 44)
+>   .slice(0, 40)
+>
+> // C) Colores de la sección FAQ (P02)
+> (() => { const s = document.querySelector('.landing-faq');
+>   const h = document.querySelector('.landing-faq h2');
+>   return { fondo: s && getComputedStyle(s).backgroundColor,
+>            titulo: h && getComputedStyle(h).color,
+>            tema: document.documentElement.dataset.theme }; })()
+>
+> // D) Posición de la guía y del elemento explicado (P04)
+> (() => { const b = document.querySelector('.tour-bubble');
+>   const t = document.querySelector('[data-tour="calendar-grid"], [data-tour="mode-bar"], [data-tour="bulk-bar"], [data-tour="bring-tab"]');
+>   const rb = b && b.getBoundingClientRect(), rt = t && t.getBoundingClientRect();
+>   if (!rb || !rt) return 'guía cerrada o sin objetivo';
+>   const seSolapan = !(rb.right < rt.left || rb.left > rt.right || rb.bottom < rt.top || rb.top > rt.bottom);
+>   return { tarjeta: { top: Math.round(rb.top), left: Math.round(rb.left), w: Math.round(rb.width), h: Math.round(rb.height) },
+>            objetivo: { top: Math.round(rt.top), left: Math.round(rt.left), w: Math.round(rt.width), h: Math.round(rt.height) },
+>            seSolapan }; })()
+>
+> // E) ¿Se descargó Supabase en la portada? (P18)
+> performance.getEntriesByType('resource').map(r => r.name).filter(n => n.includes('supabase'))
+> ```
+>
+> ### Formato del informe
+>
+> Tabla con: `ID | tamaño | claro/oscuro | PASS/FAIL | evidencia (captura) | qué viste | selector del elemento`.
+> Después, para cada FALLA: severidad (alta/media/baja), pasos para reproducir y una frase con la
+> corrección sugerida. Al final: errores de consola (texto literal), versión del navegador y la salida
+> de los fragmentos A–E. Si algo no se pudo probar, indícalo explícitamente en vez de suponerlo.
+
+(Fin del bloque a pegar)
+
+---
+
+## Qué hago yo con esa respuesta
+
+1. Cada **FAIL** llega con selector + tamaño, así que lo corrijo directo en CSS/TSX sin adivinar.
+2. Los números de los fragmentos (A, B, C, D, E) son verificables: los comparo contra el build
+   local antes de desplegar.
+3. Cierro con commit + deploy + verificación HTTP y te devuelvo la tabla hecho/pendiente.
+
+## Notas para vos (no para Zapia)
+
+- Si Zapia puede crear un junte de prueba, pídele el código (`/j/…`) en el informe: así sé en qué
+  junte miró el calendario y el aviso de Open-Meteo.
+- Borrá el almacenamiento del sitio antes de P04 y P14 para ver la guía y el aviso “por primera vez”.
+- Si te devuelve capturas sueltas, pasámelas igual: con el nombre `Pxx-ancho-tema.png` las ubico sola.
