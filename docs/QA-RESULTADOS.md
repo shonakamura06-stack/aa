@@ -48,10 +48,25 @@ eligió Bolivia y vio emojis y detalle reales sin tocar votos. Cuatro correccion
 - Tests nuevos: tramo completo vs. parcial para mm, madrugada y horas exactas, etiqueta «máxima
   probabilidad horaria», guardas de privacidad (el contexto no acepta `locationHint`, el panel no
   tiene sugerencias, el campo dice que empieza vacío).
-- `npm run build` ✓ y despliegue verificado.
+- `npm run build` ✓ (`dist/assets/index-BAx8XvVA.js`, 305 kB / 96.6 kB gzip) y prerender de 10
+  páginas.
 
-**No verificado**: el aspecto visual de las cuatro tarjetas de tramo en móvil (2×2) y en escritorio
-(4 columnas); sigue sin acceso a navegador ni a Network desde esta herramienta.
+**Despliegue**
+
+- Código **`71fffcd`** (rama `arena/a4a9835b-aa`) → producción
+  **`dpl_4rjY5db7LERCd6RffG7VXgXMFrEC`**, estado **READY** con subestado **PROMOTED**, alias
+  `fechaya.vercel.app`, 30 s de build. El primer intento falló porque el `installCommand` tenía el
+  SHA corto (codeload exige el SHA completo); se corrigió a 40 caracteres.
+- Comprobado en producción con `GET /privacidad?v=71fffcd`: la política publicada ya dice «el campo
+  de ciudad siempre empieza vacío… las dos consultas llevan tu dirección IP» y conserva el aviso de
+  que la API gratuita de Open-Meteo es solo para uso no comercial. La versión de los documentos
+  sigue en **2026-12**.
+- Solo cambiaron archivos de clima, textos legales, changelog, CSS y tests/actas: **ningún archivo
+  de eventos, votos, mensajes, encuestas o gastos** aparece en el diff del commit.
+
+**No verificado**: el aspecto visual de las cuatro tarjetas de tramo (4 columnas en escritorio, 1 en
+móvil) y el rechazo real de direcciones en el buscador; sigue sin acceso a navegador ni a Network
+desde esta herramienta. El usuario vuelve a verificar el bundle y la producción por su cuenta.
 
 ## Ronda 6 — clima opcional en el calendario (16 días, con consentimiento)
 
