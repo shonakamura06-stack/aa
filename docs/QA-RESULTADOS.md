@@ -57,6 +57,11 @@ la hoja de compartir depende del sistema y **no se afirma** que WhatsApp adjunte
   Sho). Un QR requeriría dependencia nueva y decisión aparte.
 - Horarios: nada cambiado; falta la respuesta sobre cómo se obtiene la zona del lugar.
 
+> **Despliegue**: commit `d1b39f9b681a7fe22b8149ec9d881acca736c405`, deployment
+> `dpl_G2oEzXNZDd75kzvtMWK3vePgvW6f` (`junte-agenda-r16`, READY/PROMOTED en 28 s), alias
+> `fechaya.vercel.app` y `junte-agenda.vercel.app`. Smoke `/?v=d1b39f9` → 200. Sin QA visual ni
+> prueba en teléfono real.
+
 ## Ronda 15 — acceso con Google e invitados: ofrecer solo lo que el backend acepta
 
 Ronda de código, sin encender nada: Google, sesiones anónimas, manual linking y captcha siguen
