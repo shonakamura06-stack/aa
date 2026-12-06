@@ -130,7 +130,9 @@ export function ConfirmDateModal({
           )}
 
           <div className="field">
-            <span className="field-label">Hora final</span>
+            <span className="field-label">
+              Hora definitiva <span className="field-hint">(opcional)</span>
+            </span>
             <ClockTimePicker
               value={time}
               onChange={setTime}
@@ -201,6 +203,11 @@ export function ConfirmDateModal({
               {time.trim() ? ` a las ${time.trim()}` : ''}? Toca de nuevo para cerrar la votación.
             </div>
           )}
+
+          <p className="field-hint">
+            Al confirmar se cierra la votación para todo el grupo y se abre la tarjeta para
+            compartir la fecha, el lugar y la lista.
+          </p>
 
           {error && (
             <div className="alert alert-danger" role="alert">

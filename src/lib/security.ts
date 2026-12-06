@@ -297,6 +297,8 @@ export function buildWhatsAppShareText(
       `Día: ${formattedConfirmedDate}${junte.confirmed_time || junte.time_hint ? ` · ${junte.confirmed_time || junte.time_hint}` : ''}`,
     );
     if (junte.location_hint) lines.push(`Lugar: ${junte.location_hint}`);
+    if (junte.location_address) lines.push(`Dirección: ${junte.location_address}`);
+    if (junte.location_url) lines.push(`Mapa: ${junte.location_url}`);
     if (junte.description) lines.push(`\n${junte.description}`);
     if (bringItems && bringItems.length > 0) {
       lines.push(`\n*Qué llevar:*`);

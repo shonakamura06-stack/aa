@@ -102,6 +102,21 @@ export function ShareConfirmedModal({
     onToast('Imagen PNG descargada', 'ok');
   }
 
+  async function copyShareText(): Promise<boolean> {
+    try {
+      await navigator.clipboard.writeText(shareText);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * WhatsApp (y casi cualquier app) puede descartar el texto cuando recibe una
+   * imagen en el mismo `share`: el estándar no obliga a aceptar ambos. Por eso
+   * se comparte **solo la imagen** y el mensaje se copia aparte, para pegarlo en
+   * el mismo chat. Si el navegador no puede compartir archivos, se descarga.
+   */
   async function handleNativeShare() {
     if (!blobRef.current) return;
     setSharing(true);
@@ -112,16 +127,23 @@ export function ShareConfirmedModal({
         { type: 'image/png' },
       );
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          title: junte.title,
-          text: shareText,
-          files: [file],
-        });
+        await navigator.share({ title: junte.title, files: [file] });
+        const copied = await copyShareText();
+        onToast(
+          copied
+            ? 'Imagen compartida. El mensaje quedó copiado: pégalo en el chat.'
+            : 'Imagen compartida. Copia el mensaje con «Copiar mensaje» y pégalo en el chat.',
+          'ok',
+        );
         return;
       }
       await handleDownloadPng();
-    } catch {
-      // user cancelled share sheet
+      onToast('Este navegador no comparte archivos: la imagen se descargó.', 'default');
+    } catch (err) {
+      // Cancelar la hoja de compartir no es un error.
+      if (!(err instanceof DOMException && err.name === 'AbortError')) {
+        onToast('No se pudo abrir la hoja de compartir.', 'danger');
+      }
     } finally {
       setSharing(false);
     }
@@ -134,11 +156,10 @@ export function ShareConfirmedModal({
   }
 
   async function handleCopyText() {
-    try {
-      await navigator.clipboard.writeText(shareText);
-      onToast('Texto copiado para WhatsApp', 'ok');
-    } catch {
-      onToast('No se pudo copiar el texto', 'danger');
+    if (await copyShareText()) {
+      onToast('Mensaje copiado: pégalo en el chat', 'ok');
+    } else {
+      onToast('No se pudo copiar. Selecciona el texto y cópialo a mano.', 'danger');
     }
   }
 
@@ -161,9 +182,9 @@ export function ShareConfirmedModal({
       >
         <div className="modal-header">
           <div>
-            <p className="section-kicker">Compartir confirmación</p>
+            <p className="section-kicker">Compartir el junte</p>
             <h2 id="share-confirmed-title" className="modal-title">
-              Tarjeta para WhatsApp
+              Imagen y mensaje listos
             </h2>
           </div>
           <button
@@ -190,6 +211,25 @@ export function ShareConfirmedModal({
             </div>
           )}
 
+          {!shareUrl && (
+            <div className="alert alert-warn" role="status">
+              Este junte no tiene enlace de invitación activo, así que el mensaje saldrá sin
+              enlace. La imagen y el resto de los datos siguen siendo correctos.
+            </div>
+          )}
+
+          <div className="field">
+            <span className="field-label">Mensaje que se enviará</span>
+            <pre className="share-text-preview" aria-label="Vista previa del mensaje para WhatsApp">
+              {shareText}
+            </pre>
+          </div>
+
+          <p className="field-hint">
+            WhatsApp no permite adjuntar imagen y texto en el mismo envío desde el navegador.
+            Comparte o descarga la imagen y después pega el mensaje copiado en el mismo chat.
+          </p>
+
           <label className="field">
             <span className="field-label">
               Nota adicional <span className="field-hint">(opcional)</span>
@@ -207,7 +247,7 @@ export function ShareConfirmedModal({
 
         <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
           <button type="button" className="btn btn-ghost btn-sm" onClick={handleCopyText}>
-            Copiar texto
+            Copiar mensaje
           </button>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -217,14 +257,14 @@ export function ShareConfirmedModal({
               disabled={rendering}
               onClick={handleDownloadPng}
             >
-              Descargar PNG
+              Descargar imagen
             </button>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={handleOpenWhatsApp}
             >
-              WhatsApp
+              Abrir WhatsApp
             </button>
             <button
               type="button"

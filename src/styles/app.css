@@ -3777,3 +3777,20 @@ body {
     transition: none !important;
   }
 }
+
+/* Mensaje exacto que se compartirá: se puede leer antes de copiarlo. */
+.share-text-preview {
+  margin: 0;
+  padding: 12px 14px;
+  max-height: 200px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}

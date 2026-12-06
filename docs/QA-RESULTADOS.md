@@ -9,6 +9,54 @@ Estados: `PASS` · `FAIL` · `PARCIAL` (se vio parte, falta evidencia) · `ABIER
 
 ---
 
+## Ronda 16 — confirmar y compartir el junte completo
+
+Sho pidió arreglar de forma integral la confirmación del día y el compartir. No se tocó ningún
+horario (la zona del lugar sigue pendiente de decisión) ni datos reales.
+
+**1. Confirmar ya no termina a medias**
+
+- El modal de confirmación decía «Hora final», que se leía como hora de fin; ahora dice «Hora
+  definitiva» y explica que al confirmar **se cierra la votación** y **se abre la tarjeta**.
+- Al confirmar, la app cierra el modal y **abre directamente «Compartir el junte»**. Antes se
+  cerraba y no había ningún paso hacia avisar al grupo.
+- El menú «Más» ya no promete solo un PNG: dice «Compartir tarjeta y mensaje».
+
+**2. Compartir: imagen y texto por separado, con la verdad sobre WhatsApp**
+
+- La imagen (canvas) sigue siendo la tarjeta legible con fecha, hora, lugar, lista y host; no se
+  cambió su diseño.
+- El mensaje se muestra **antes de enviarlo** en un bloque con el texto exacto (incluye ahora
+  dirección y enlace de mapa, además de fecha, hora, lugar, lista, nota y enlace del junte).
+- Se comparte **solo la imagen** (`navigator.share` con `files`), nunca imagen + texto en la misma
+  llamada: WhatsApp y otras apps pueden descartar el texto, así que no se promete que viaje junto.
+  Después se copia el mensaje al portapapeles y se avisa («Imagen compartida. El mensaje quedó
+  copiado…»), o se indica copiarlo a mano si el portapapeles falla.
+- Si el navegador no comparte archivos, se descarga la imagen y se dice tal cual.
+- Si el enlace está revocado, se avisa de que el mensaje saldrá **sin enlace** en vez de inventar
+  uno.
+- Cancelar la hoja de compartir no se trata como error.
+
+**3. Acceso (continuación de la ronda 15)**
+
+Sin cambios de configuración: Google, anónimos, manual linking y captcha siguen apagados. Se
+mantienen las correcciones de la ronda 15 (gating honesto, consentimiento en Google, prioridad del
+claim).
+
+**Pruebas**: `tsc -b` limpio · **34 archivos / 304 pruebas** · `npm run build` ✓. Nuevo
+`tests/shareFlow.test.ts` (10): mensaje con dirección/mapa, sin líneas vacías, vista previa del
+texto, aviso de WhatsApp, compartir solo archivo, enlace revocado, apertura automática al confirmar y
+etiquetas. Sin QA visual ni prueba en un teléfono real: no hay navegador aquí; el comportamiento de
+la hoja de compartir depende del sistema y **no se afirma** que WhatsApp adjunte el texto.
+
+**Límites**
+
+- No se puede verificar la hoja nativa de compartir ni la legibilidad real de la imagen sin un
+  dispositivo; la prueba es de markup y de contrato del mensaje.
+- La tarjeta no incluye QR ni el enlace dentro de la imagen (el enlace va en el texto, como pidió
+  Sho). Un QR requeriría dependencia nueva y decisión aparte.
+- Horarios: nada cambiado; falta la respuesta sobre cómo se obtiene la zona del lugar.
+
 ## Ronda 15 — acceso con Google e invitados: ofrecer solo lo que el backend acepta
 
 Ronda de código, sin encender nada: Google, sesiones anónimas, manual linking y captcha siguen

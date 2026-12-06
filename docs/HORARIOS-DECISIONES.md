@@ -2,7 +2,9 @@
 
 Documento de **solo lectura**: no se ha cambiado ningún campo, formulario, migración ni dato.
 Sho confirmó que los «horarios intermedios» son **momentos opcionales dentro del evento**, no
-alternativas para votar. Falta cerrar las decisiones de abajo.
+alternativas para votar, y el **4 dic 2026** cerró la mayoría de las decisiones (sección 2 bis).
+Queda **una sola abierta**: cómo se elige o detecta la zona del lugar. Sin esa respuesta no se
+tocan campos de hora.
 
 ## 1. Lo que existe hoy (código + base de datos, comprobado)
 
@@ -53,6 +55,36 @@ Dónde se ve ese texto:
    ¿se conserva el valor anterior en algún sitio? Hoy no hay historial de cambios de hora.
 10. **Hora en la interfaz.** ¿Formato 24 h siempre, o respetar 12 h como hace el selector actual?
     ¿Cómo se escribe un rango («20:00 – 23:30»)?
+
+## 2 bis. Decisiones ya confirmadas por Sho (4 dic 2026)
+
+- **Dónde se piden:** horario tentativo (inicio y fin) al crear, y se puede ajustar al confirmar.
+- **Zona horaria:** la del **lugar del junte**, con **equivalencia en la hora local de cada
+  persona**. Falta decidir *cómo* se obtiene la zona del lugar (ver 2 ter).
+- **Fin:** opcional y **puede cruzar medianoche** (22:00 → 02:00).
+- **Momentos intermedios:** opcionales, no son franjas de voto; cada uno lleva **título + hora +
+  nota opcional**.
+- **Quién los edita:** cada miembro agrega los suyos; **el organizador puede editar todos**.
+- **Dónde se ven:** detalle del junte, resumen de WhatsApp, exportación a calendario y portada de
+  invitación (los cuatro).
+- **Confirmación y compartir:** al confirmar el día debe abrirse el flujo de compartir el junte
+  completo, con **imagen legible** y **mensaje de texto separado** con enlace y datos útiles.
+
+## 2 ter. La única decisión pendiente: cómo se obtiene la zona del lugar
+
+Opciones reales y su coste:
+
+1. **Ciudad elegida por el organizador + geocodificación** (como ya hace el clima, con aviso): de
+   ahí sale la zona IANA del lugar. Coste: otra consulta externa y un dato más que tratar; el
+   invitado no necesita hacer nada.
+2. **Zona del navegador de quien organiza**, editable en una lista: cero red, pero puede no ser la
+   del lugar (alguien organizando desde otro país).
+3. **Selector manual de zona (lista IANA)**, por defecto la del navegador: cero red, más fricción.
+4. **Solo desfase fijo del lugar** (p. ej. UTC−4): simple, pero se rompe si el evento es en otro
+   país o si cambia el horario de verano.
+
+La equivalencia para cada persona no necesita decisión: se calcula con la zona del navegador de
+quien mira (`Intl.DateTimeFormat().resolvedOptions().timeZone`), sin guardar nada.
 
 ## 3. Lo que NO se ha hecho
 

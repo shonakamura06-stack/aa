@@ -1053,7 +1053,7 @@ export function JunteWorkspaceView({
                     setShareModalOpen(true);
                   }}
                 >
-                  Descargar tarjeta PNG
+                  Compartir tarjeta y mensaje
                 </button>
               )}
               <button
@@ -2197,6 +2197,10 @@ export function JunteWorkspaceView({
           unavailableCount={confirmModalSummary?.unavailableVotes.length ?? 0}
           onConfirm={async (time, loc, note, address, locUrl) => {
             await handleConfirmDateSubmit(confirmModalDate, time, loc, note, address, locUrl);
+            // Cerrar la votación sin ofrecer cómo avisar al grupo deja el
+            // trabajo a medias: al confirmar se abre la tarjeta para compartir.
+            setConfirmModalDate(null);
+            setShareModalOpen(true);
           }}
           onClose={() => setConfirmModalDate(null)}
         />
