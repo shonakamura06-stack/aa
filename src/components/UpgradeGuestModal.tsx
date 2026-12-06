@@ -1,7 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAccessibleModal } from '../hooks/useAccessibleModal';
-import { upgradeGuestAccount } from '../lib/api';
+import { linkGoogleToGuest, upgradeGuestAccount } from '../lib/api';
+import { fetchAuthProviders } from '../lib/authProviders';
 import { GUEST_SESSION_WARNING } from '../lib/guestAccess';
+import {
+  GOOGLE_LINK_ENABLED,
+  GOOGLE_LINK_MESSAGES,
+  GOOGLE_LINK_UNAVAILABLE_NOTICE,
+  canOfferGoogleLink,
+  classifyGoogleLinkError,
+  readOAuthReturnError,
+} from '../lib/googleLinking';
 import { friendlyErrorMessage } from '../lib/security';
 
 interface UpgradeGuestModalProps {
@@ -15,6 +24,46 @@ export function UpgradeGuestModal({ onUpgraded, onClose }: UpgradeGuestModalProp
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [googleProvider, setGoogleProvider] = useState(false);
+  const [googleNotice, setGoogleNotice] = useState<string | null>(null);
+  const googleAvailable = canOfferGoogleLink({
+    flagEnabled: GOOGLE_LINK_ENABLED,
+    googleProvider,
+  });
+
+  // Al volver de Google, Supabase deja el error en la URL (query o hash). Se
+  // muestra una vez y no se toca la sesión: nada de fusiones automáticas.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const returned = readOAuthReturnError(window.location.href);
+    if (!returned) return;
+    setGoogleNotice(GOOGLE_LINK_MESSAGES[classifyGoogleLinkError(returned)]);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    void fetchAuthProviders().then((providers) => {
+      if (alive) setGoogleProvider(providers.google);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function handleLinkGoogle() {
+    setError(null);
+    setGoogleNotice(null);
+    setBusy(true);
+    try {
+      // En web esto redirige a Google; al volver, el error (si lo hay) aparece
+      // en la URL y lo lee el efecto de arriba.
+      await linkGoogleToGuest(window.location.pathname || '/');
+    } catch (err) {
+      setGoogleNotice(GOOGLE_LINK_MESSAGES[classifyGoogleLinkError(err as never)]);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -82,6 +131,33 @@ export function UpgradeGuestModal({ onUpgraded, onClose }: UpgradeGuestModalProp
               <div className="alert alert-warn" role="status">
                 {GUEST_SESSION_WARNING}
               </div>
+
+              {googleAvailable && (
+                <div className="stack-sm">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-block btn-sm"
+                    onClick={handleLinkGoogle}
+                    disabled={busy}
+                  >
+                    Vincular Google a esta sesión
+                  </button>
+                  <p className="field-hint">
+                    Se vincula a esta misma sesión: conservas tus votos. Si ese Google ya tiene
+                    cuenta, no fusionamos nada y te lo decimos.
+                  </p>
+                </div>
+              )}
+
+              {!googleAvailable && googleProvider && (
+                <p className="field-hint">{GOOGLE_LINK_UNAVAILABLE_NOTICE}</p>
+              )}
+
+              {googleNotice && (
+                <div className="alert alert-warn" role="status">
+                  {googleNotice}
+                </div>
+              )}
 
               <label className="field">
                 <span className="field-label">Correo electrónico</span>

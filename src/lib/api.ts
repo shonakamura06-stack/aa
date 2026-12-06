@@ -183,6 +183,57 @@ export async function signInWithGoogle(redirectPath = '/'): Promise<void> {
   if (error) throw error;
 }
 
+/**
+ * Vincula Google a la sesión de invitado actual (misma cuenta, mismo uid).
+ *
+ * Requiere que el proyecto tenga "Manual linking" activado; si no, Supabase
+ * responde `manual_linking_disabled` y aquí no se hace nada más. El resultado
+ * normal es una redirección a Google, así que el código que sigue no siempre se
+ * ejecuta: al volver, el SDK canjea la sesión y `refreshSession()` confirma el
+ * cambio de `is_anonymous` / `identities`.
+ *
+ * Nunca se usa `signInWithOAuth` en este camino: eso iniciaría sesión en otra
+ * cuenta y dejaría los votos de invitado atrás.
+ */
+const GOOGLE_LINK_PENDING_KEY = 'fechaya:google-link-pending';
+
+/**
+ * Tras volver de Google hay que refrescar la sesión para que el token deje de
+ * decir `is_anonymous: true`; si no, el trigger de la ronda 14 sigue bloqueando
+ * crear juntes. La marca en sessionStorage evita refrescar en cada carga.
+ * Devuelve `true` solo si había una vinculación pendiente y el refresco salió bien.
+ */
+export async function refreshSessionAfterGoogleLink(): Promise<boolean> {
+  try {
+    if (typeof sessionStorage === 'undefined') return false;
+    if (sessionStorage.getItem(GOOGLE_LINK_PENDING_KEY) !== '1') return false;
+    sessionStorage.removeItem(GOOGLE_LINK_PENDING_KEY);
+  } catch {
+    return false;
+  }
+  const { error } = await supabase.auth.refreshSession();
+  return !error;
+}
+
+export async function linkGoogleToGuest(redirectPath = '/'): Promise<void> {
+  const safePath = redirectPath.startsWith('/') ? redirectPath : '/';
+  try {
+    sessionStorage.setItem(GOOGLE_LINK_PENDING_KEY, '1');
+  } catch {
+    /* sin sessionStorage el refresco se hará igual al recargar */
+  }
+  const { error } = await supabase.auth.linkIdentity({
+    provider: 'google',
+    options: {
+      redirectTo: `${getSiteOrigin()}${safePath}`,
+    },
+  });
+  if (error) throw error;
+  // Sin este refresco el token seguiría diciendo is_anonymous: true y el
+  // trigger guard_junte_requires_account bloquearía crear juntes.
+  await supabase.auth.refreshSession();
+}
+
 export async function signOut(): Promise<void> {
   const { error } = await supabase.auth.signOut();
   if (error) throw error;

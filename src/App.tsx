@@ -2,6 +2,11 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js';
 import { shouldLoadAuthClient } from './lib/sessionPresence';
 import { isGuestSession } from './lib/guestAccess';
+import {
+  GOOGLE_LINK_MESSAGES,
+  classifyGoogleLinkError,
+  readOAuthReturnError,
+} from './lib/googleLinking';
 import { friendlyErrorMessage, isValidInviteCode } from './lib/security';
 import { validatePassword } from './lib/passwordPolicy';
 import { SITE_TITLE } from './lib/site';
@@ -459,6 +464,28 @@ export function App() {
     }, 3600);
   }, []);
 
+  /**
+   * Vuelta de Google: Supabase deja los errores de vinculación en la URL, no
+   * como promesa rechazada. Se explican una vez y se limpia solo ese error;
+   * nunca se fusionan cuentas, no se copian votos y no se cierra la sesión de
+   * invitado por su cuenta.
+   */
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const returned = readOAuthReturnError(window.location.href);
+    if (!returned) return;
+    addToast(GOOGLE_LINK_MESSAGES[classifyGoogleLinkError(returned)], 'danger');
+    const url = new URL(window.location.href);
+    ['error', 'error_code', 'error_description'].forEach((key) => url.searchParams.delete(key));
+    const hash = url.hash.startsWith('#') ? new URLSearchParams(url.hash.slice(1)) : null;
+    if (hash && (hash.has('error') || hash.has('error_code') || hash.has('error_description'))) {
+      ['error', 'error_code', 'error_description'].forEach((key) => hash.delete(key));
+      const rest = hash.toString();
+      url.hash = rest ? `#${rest}` : '';
+    }
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  }, [addToast]);
+
   const navigate = useCallback((path: string, replace = false) => {
     if (replace) {
       window.history.replaceState(null, '', path);
@@ -657,6 +684,21 @@ export function App() {
       /* si algo falla, la suscripción de auth lo resolverá al siguiente evento */
     }
   }, [ensureAuthSubscription, refreshProfileAndJuntes]);
+
+  /**
+   * Si venimos de vincular Google, refresca la sesión antes de seguir: el token
+   * viejo conserva `is_anonymous: true` y el guard impediría crear juntes.
+   */
+  useEffect(() => {
+    void (async () => {
+      try {
+        const { refreshSessionAfterGoogleLink } = await import('./lib/api');
+        if (await refreshSessionAfterGoogleLink()) await syncAuthSession();
+      } catch {
+        /* si falla, la próxima recarga refresca igualmente */
+      }
+    })();
+  }, [syncAuthSession]);
 
   // Load invite preview on /j/:code
   useEffect(() => {
