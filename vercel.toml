@@ -1,5 +1,59 @@
+# Junte · config de Vercel (archivo único: no agregar vercel.json).
+#
+# Estrategia de rutas:
+#  - Cada ruta válida del SPA se reescribe explícitamente a /index.html.
+#  - Lo que no coincide (p. ej. /esto-no-existe-xyz) NO se reescribe: Vercel
+#    sirve /404.html con estado HTTP 404 real (no un "soft 404" con 200).
+#  - Se listan las variantes con barra final para que /sobre/ tampoco caiga en 404.
+#
+# Rutas válidas: /  /sobre  /privacidad  /terminos  /soporte  /j/:code  /junte/:id
+
 [[rewrites]]
-source = "/((?!assets/|favicon|manifest|robots\\.txt|sitemap\\.xml|og\\.png|icon-|apple-touch-icon|sw\\.js|\\.well-known/).*)"
+source = "/sobre"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/sobre/"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/privacidad"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/privacidad/"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/terminos"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/terminos/"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/soporte"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/soporte/"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/j/:code"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/j/:code/"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/junte/:id"
+destination = "/index.html"
+
+[[rewrites]]
+source = "/junte/:id/"
 destination = "/index.html"
 
 [[headers]]
@@ -8,6 +62,17 @@ source = "/assets/(.*)"
   [[headers.headers]]
   key = "Cache-Control"
   value = "public, max-age=31536000, immutable"
+
+[[headers]]
+source = "/404.html"
+
+  [[headers.headers]]
+  key = "Cache-Control"
+  value = "public, max-age=0, must-revalidate"
+
+  [[headers.headers]]
+  key = "X-Robots-Tag"
+  value = "noindex, nofollow"
 
 [[headers]]
 source = "/(.*)"

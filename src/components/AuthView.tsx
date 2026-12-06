@@ -9,6 +9,8 @@ import {
   signInWithGoogle,
   signUpWithEmail,
 } from '../lib/api';
+import { IS_GUEST_ACCESS_ENABLED } from '../lib/features';
+import { getDemoMonth } from '../lib/demo';
 import { friendlyErrorMessage } from '../lib/security';
 import { IconCalendar, IconCheckSquare, IconLock } from './Icons';
 
@@ -25,6 +27,7 @@ type DemoState = 'empty' | 'ok' | 'maybe' | 'blocked' | 'best';
 interface DemoDay {
   day: number;
   weekday: string;
+  iso: string;
   state: DemoState;
   okCount: number;
   maybeCount: number;
@@ -32,22 +35,33 @@ interface DemoDay {
   note?: string;
 }
 
-const INITIAL_DEMO_DAYS: DemoDay[] = [
-  { day: 9, weekday: 'Lun', state: 'empty', okCount: 0, maybeCount: 0, noCount: 0 },
-  { day: 10, weekday: 'Mar', state: 'empty', okCount: 0, maybeCount: 0, noCount: 0 },
-  { day: 11, weekday: 'Mié', state: 'maybe', okCount: 2, maybeCount: 2, noCount: 0, note: 'Mateo: salgo tarde del trabajo' },
-  { day: 12, weekday: 'Jue', state: 'blocked', okCount: 3, maybeCount: 0, noCount: 1, note: 'Vale: viaje de trabajo' },
-  { day: 13, weekday: 'Vie', state: 'ok', okCount: 5, maybeCount: 1, noCount: 0, note: 'Llego desde las 20:30' },
-  { day: 14, weekday: 'Sáb', state: 'best', okCount: 6, maybeCount: 0, noCount: 0, note: 'Todo el grupo coincide' },
-  { day: 15, weekday: 'Dom', state: 'ok', okCount: 4, maybeCount: 1, noCount: 0 },
-  { day: 16, weekday: 'Lun', state: 'empty', okCount: 0, maybeCount: 0, noCount: 0 },
-  { day: 17, weekday: 'Mar', state: 'empty', okCount: 0, maybeCount: 0, noCount: 0 },
-  { day: 18, weekday: 'Mié', state: 'empty', okCount: 0, maybeCount: 0, noCount: 0 },
-  { day: 19, weekday: 'Jue', state: 'maybe', okCount: 2, maybeCount: 1, noCount: 0 },
-  { day: 20, weekday: 'Vie', state: 'ok', okCount: 5, maybeCount: 0, noCount: 0 },
-  { day: 21, weekday: 'Sáb', state: 'ok', okCount: 5, maybeCount: 1, noCount: 0 },
-  { day: 22, weekday: 'Dom', state: 'blocked', okCount: 2, maybeCount: 0, noCount: 2, note: 'Camila: almuerzo familiar' },
+/**
+ * Votos de muestra para los 14 días del calendario demo (9 → 22 de un mes real
+ * en el que el día 14 cae sábado; ver `src/lib/demo.ts`).
+ */
+const DEMO_STATE_SEED: Array<Omit<DemoDay, 'day' | 'weekday' | 'iso'>> = [
+  { state: 'empty', okCount: 0, maybeCount: 0, noCount: 0 },
+  { state: 'empty', okCount: 0, maybeCount: 0, noCount: 0 },
+  { state: 'maybe', okCount: 2, maybeCount: 2, noCount: 0, note: 'Mateo: salgo tarde del trabajo' },
+  { state: 'blocked', okCount: 3, maybeCount: 0, noCount: 1, note: 'Vale: viaje de trabajo' },
+  { state: 'ok', okCount: 5, maybeCount: 1, noCount: 0, note: 'Llego desde las 20:30' },
+  { state: 'best', okCount: 6, maybeCount: 0, noCount: 0, note: 'Todo el grupo coincide' },
+  { state: 'ok', okCount: 4, maybeCount: 1, noCount: 0 },
+  { state: 'empty', okCount: 0, maybeCount: 0, noCount: 0 },
+  { state: 'empty', okCount: 0, maybeCount: 0, noCount: 0 },
+  { state: 'empty', okCount: 0, maybeCount: 0, noCount: 0 },
+  { state: 'maybe', okCount: 2, maybeCount: 1, noCount: 0 },
+  { state: 'ok', okCount: 5, maybeCount: 0, noCount: 0 },
+  { state: 'ok', okCount: 5, maybeCount: 1, noCount: 0 },
+  { state: 'blocked', okCount: 2, maybeCount: 0, noCount: 2, note: 'Camila: almuerzo familiar' },
 ];
+
+const DEMO_MONTH = getDemoMonth();
+
+const INITIAL_DEMO_DAYS: DemoDay[] = DEMO_MONTH.days.map((day, index) => ({
+  ...day,
+  ...DEMO_STATE_SEED[index],
+}));
 
 export function AuthView({
   pendingInviteTitle,
@@ -56,7 +70,8 @@ export function AuthView({
   onOpenLegal,
 }: AuthViewProps) {
   const [authModalOpen, setAuthModalOpen] = useState(Boolean(pendingInviteTitle));
-  const [mode, setMode] = useState<AuthMode>(pendingInviteTitle ? 'guest' : 'signup');
+  const guestEntryAvailable = Boolean(pendingInviteTitle) && IS_GUEST_ACCESS_ENABLED;
+  const [mode, setMode] = useState<AuthMode>(guestEntryAvailable ? 'guest' : 'signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -187,8 +202,10 @@ export function AuthView({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {pendingInviteTitle && (
           <div className="alert alert-ok">
-            Te invitaron a <strong>{pendingInviteTitle}</strong>. Entra en un toque con solo tu
-            nombre o usa tu cuenta.
+            Te invitaron a <strong>{pendingInviteTitle}</strong>.{' '}
+            {IS_GUEST_ACCESS_ENABLED
+              ? 'Entra en un toque con solo tu nombre o usa tu cuenta.'
+              : 'Crea tu cuenta gratuita con tu correo para votar y que el grupo sepa qué días puedes.'}
           </div>
         )}
 
@@ -207,11 +224,11 @@ export function AuthView({
           <div
             className="auth-tabs"
             style={{
-              gridTemplateColumns: pendingInviteTitle ? 'repeat(4, 1fr)' : 'repeat(3, 1fr)',
+              gridTemplateColumns: guestEntryAvailable ? 'repeat(4, 1fr)' : 'repeat(3, 1fr)',
             }}
             role="tablist"
           >
-            {pendingInviteTitle && (
+            {guestEntryAvailable && (
               <button
                 type="button"
                 role="tab"
@@ -459,8 +476,10 @@ export function AuthView({
               </button>
             </div>
             <p className="landing-note">
-              Te pedirá crear una cuenta gratuita para guardar y administrar tus calendarios. Quienes
-              reciban tu enlace pueden entrar como invitados solo con su nombre.
+              Te pedirá crear una cuenta gratuita para guardar y administrar tus calendarios.{' '}
+              {IS_GUEST_ACCESS_ENABLED
+                ? 'Quienes reciban tu enlace pueden entrar como invitados solo con su nombre.'
+                : 'Quienes reciban tu enlace también entran con una cuenta gratuita (correo y contraseña) para votar.'}
             </p>
           </div>
         </div>
@@ -472,7 +491,7 @@ export function AuthView({
         >
           <div className="agenda-preview-head">
             <div>
-              <span className="agenda-preview-month">Octubre · Asado del sábado</span>
+              <span className="agenda-preview-month">{DEMO_MONTH.label}</span>
               <p className="agenda-preview-meta">6 integrantes · 20:00 · Zona Norte</p>
             </div>
             <span className="agenda-sample-tag">Ejemplo interactivo</span>
@@ -572,7 +591,7 @@ export function AuthView({
             </div>
             <div className="artifact-meta-row">
               <span className="icon-inline">
-                <IconCalendar size={14} /> Vie – Dom · Octubre
+                <IconCalendar size={14} /> Vie – Dom · Fin de semana
               </span>
               <span>Solo con invitación</span>
             </div>

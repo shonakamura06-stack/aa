@@ -13,6 +13,7 @@ import {
   updateMyProfile,
 } from './lib/api';
 import { friendlyErrorMessage, isValidInviteCode } from './lib/security';
+import { SITE_TITLE } from './lib/site';
 import { supabase } from './lib/supabase';
 import { applyTheme, getInitialTheme, type ThemeMode } from './lib/theme';
 import type { AvatarTone, JunteListItem, JuntePreview, Profile } from './types';
@@ -632,13 +633,11 @@ export function App() {
         ? `${invitePreview.title} — Invitación en Junte`
         : 'Invitación a un junte — Junte';
     } else if (route.kind === 'notfound') {
-      document.title = 'Enlace no encontrado — Junte';
+      document.title = 'Página no encontrada — Junte';
     } else if (route.kind === 'junte') {
       document.title = 'Calendario del junte — Junte';
     } else {
-      document.title = session
-        ? 'Mis juntes — Junte'
-        : 'Junte — Coordina juntes con tu grupo sin vueltas';
+      document.title = session ? 'Mis juntes — Junte' : SITE_TITLE;
     }
   }, [route, invitePreview?.title, session]);
 
@@ -712,15 +711,29 @@ export function App() {
     if (route.kind === 'notfound') {
       return (
         <main className="invite-shell">
-          <div className="invite-card" style={{ textAlign: 'center', alignItems: 'center' }}>
-            <span className="badge">404</span>
-            <h1 style={{ fontSize: 24, fontWeight: 700 }}>No encontramos esta página</h1>
+          <div className="invite-card notfound-card">
+            <span className="badge">Error 404</span>
+            <h1 style={{ fontSize: 24, fontWeight: 700 }}>Página no encontrada</h1>
             <p style={{ fontSize: 14, color: 'var(--ink-secondary)' }}>
-              Es posible que el enlace haya expirado o tenga un error de escritura.
+              La dirección <code>{window.location.pathname}</code> no existe en Junte. Puede tener un
+              error de escritura o el junte pudo haberse eliminado.
             </p>
-            <button type="button" className="btn btn-primary" onClick={() => navigate('/')}>
-              Volver al inicio
-            </button>
+            <div className="notfound-actions">
+              <a
+                href="/"
+                className="btn btn-primary"
+                onClick={(e) => handleSpaLinkClick(e, '/')}
+              >
+                Volver al inicio
+              </a>
+              <a
+                href="/soporte"
+                className="btn btn-secondary"
+                onClick={(e) => handleSpaLinkClick(e, '/soporte')}
+              >
+                Escribir a soporte
+              </a>
+            </div>
           </div>
         </main>
       );

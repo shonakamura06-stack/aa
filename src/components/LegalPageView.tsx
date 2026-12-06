@@ -1,4 +1,10 @@
 import { getSiteOrigin } from '../lib/security';
+import {
+  PRIVACY_CONTACT_EMAIL,
+  SITE_SUPPORT_PATH,
+  getPrivacyContactEmail,
+  getPrivacyContactMailto,
+} from '../lib/site';
 import { SupportForm } from './SupportForm';
 
 export type LegalPageKind = 'privacidad' | 'terminos' | 'soporte';
@@ -12,8 +18,36 @@ interface LegalPageViewProps {
 
 const LAST_UPDATED = '5 de diciembre de 2026';
 
+/**
+ * Vía de contacto de privacidad.
+ *
+ * Se alimenta de `PRIVACY_CONTACT_EMAIL` (src/lib/site.ts). Mientras esa
+ * constante esté vacía se usa el formulario de soporte, que es el canal que
+ * realmente responde hoy.
+ */
+function PrivacyContact({ onNavigate }: { onNavigate: (path: string) => void }) {
+  const mailto = getPrivacyContactMailto();
+  if (mailto) {
+    return (
+      <a className="text-link" href={mailto}>
+        {PRIVACY_CONTACT_EMAIL}
+      </a>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="footer-link-btn text-link"
+      onClick={() => onNavigate(SITE_SUPPORT_PATH)}
+    >
+      formulario de soporte
+    </button>
+  );
+}
+
 export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: LegalPageViewProps) {
   const siteOrigin = getSiteOrigin();
+  const privacyEmail = getPrivacyContactEmail();
 
   return (
     <main className="prose-shell">
@@ -62,6 +96,9 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
             <p style={{ marginTop: 6 }}>
               Última actualización: <strong>{LAST_UPDATED}</strong> · Responsable:{' '}
               <strong>Sho Nakamura</strong> (Santa Cruz de la Sierra, Bolivia) · Sitio: {siteOrigin}
+            </p>
+            <p style={{ marginTop: 2 }}>
+              Contacto de privacidad: <PrivacyContact onNavigate={onNavigate} />
             </p>
           </div>
 
@@ -146,15 +183,12 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
               </li>
             </ul>
             <p style={{ marginTop: 8 }}>
-              Para consultas o solicitudes de privacidad, contáctanos desde el{' '}
-              <button
-                type="button"
-                className="footer-link-btn text-link"
-                onClick={() => onNavigate('/soporte')}
-              >
-                formulario de soporte
-              </button>
-              . Respondemos en un plazo máximo de 15 días hábiles.
+              Para consultas o solicitudes de privacidad,{' '}
+              {privacyEmail
+                ? `escríbenos a ${privacyEmail} o usa el`
+                : 'contáctanos desde el'}{' '}
+              <PrivacyContact onNavigate={onNavigate} />. Respondemos en un plazo máximo de 15 días
+              hábiles.
             </p>
           </section>
 
@@ -229,14 +263,14 @@ export function LegalPageView({ kind, defaultName = '', onBack, onNavigate }: Le
             <p>
               Puedes eliminar tu cuenta cuando quieras desde tu perfil. Estos términos se rigen por
               las leyes del Estado Plurinacional de Bolivia, siendo competentes los tribunales de
-              Santa Cruz de la Sierra, salvo disposición imperativa de consumo de tu país. Para
-              dudas o reportes, utiliza la página de{' '}
+              Santa Cruz de la Sierra, salvo disposición imperativa de consumo de tu país. Para dudas
+              o reportes, {privacyEmail ? `escribe a ${privacyEmail} o usa el` : 'utiliza el'}{' '}
               <button
                 type="button"
                 className="footer-link-btn text-link"
-                onClick={() => onNavigate('/soporte')}
+                onClick={() => onNavigate(SITE_SUPPORT_PATH)}
               >
-                Soporte
+                formulario de soporte
               </button>
               .
             </p>

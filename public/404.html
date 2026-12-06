@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#F6F3EE" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)" />
+    <title>Página no encontrada — Junte</title>
+    <meta
+      name="description"
+      content="La página que buscas no existe en Junte. Vuelve al inicio o escríbenos por soporte."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --paper: #f6f3ee;
+        --card: #fffdf9;
+        --ink: #1c1917;
+        --ink-soft: #57534e;
+        --border: #e3dcd2;
+        --brand: #b4553a;
+        --brand-soft: #f4e3da;
+        --primary-bg: #1c1917;
+        --primary-ink: #fffdf9;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #121110;
+          --card: #1b1a18;
+          --ink: #f5f1ea;
+          --ink-soft: #b8b2a8;
+          --border: #34302b;
+          --brand: #e08a6a;
+          --brand-soft: #3a2620;
+          --primary-bg: #f5f1ea;
+          --primary-ink: #1c1917;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--paper);
+        color: var(--ink);
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        line-height: 1.55;
+      }
+      main {
+        width: 100%;
+        max-width: 520px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 32px 28px;
+        text-align: center;
+        box-shadow: 0 18px 40px -32px rgb(28 25 23 / 45%);
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 22px;
+        color: var(--ink);
+        text-decoration: none;
+        font-family: Georgia, 'Times New Roman', serif;
+        font-size: 22px;
+        font-weight: 700;
+      }
+      .mark {
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: var(--ink);
+        color: var(--card);
+        font-size: 16px;
+      }
+      .badge {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: var(--brand-soft);
+        color: var(--brand);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      h1 {
+        margin: 14px 0 8px;
+        font-family: Georgia, 'Times New Roman', serif;
+        font-size: 30px;
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0 0 8px;
+        color: var(--ink-soft);
+        font-size: 15px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: center;
+        margin-top: 22px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        font-size: 15px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .btn-primary {
+        background: var(--primary-bg);
+        border-color: var(--primary-bg);
+        color: var(--primary-ink);
+      }
+      .btn-secondary {
+        background: transparent;
+        color: var(--ink);
+      }
+      .btn:focus-visible {
+        outline: 3px solid var(--brand);
+        outline-offset: 2px;
+      }
+      footer {
+        margin-top: 24px;
+        color: var(--ink-soft);
+        font-size: 12.5px;
+      }
+      a {
+        color: var(--brand);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="brand" href="/" aria-label="Ir al inicio de Junte">
+        <span class="mark" aria-hidden="true">◗</span>
+        Junte
+      </a>
+
+      <span class="badge">Error 404</span>
+      <h1>Página no encontrada</h1>
+      <p>
+        La dirección que abriste no existe en Junte. Puede tener un error de escritura o el junte
+        pudo haberse eliminado.
+      </p>
+      <p>
+        Si llegaste desde un enlace compartido, pídele al organizador que te mande uno nuevo: los
+        enlaces de invitación son privados y cambian cuando se crea otro calendario.
+      </p>
+
+      <div class="actions">
+        <a class="btn btn-primary" href="/">Volver al inicio</a>
+        <a class="btn btn-secondary" href="/soporte">Escribir a soporte</a>
+      </div>
+
+      <footer>Creado por Sho Nakamura · <a href="/sobre">Sobre Junte</a></footer>
+    </main>
+  </body>
+</html>

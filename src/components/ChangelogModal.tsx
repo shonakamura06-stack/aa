@@ -1,3 +1,4 @@
+import { IS_GUEST_ACCESS_ENABLED } from '../lib/features';
 import { useAccessibleModal } from '../hooks/useAccessibleModal';
 
 interface ChangelogModalProps {
@@ -21,7 +22,9 @@ const RELEASES = [
     date: 'Diciembre 2026',
     title: 'Calendario avanzado, logística completa y app instalable',
     items: [
-      'Acceso como invitado con un solo nombre para votar al instante y convertir tu cuenta después.',
+      IS_GUEST_ACCESS_ENABLED
+        ? 'Acceso como invitado con un solo nombre para votar al instante y convertir tu cuenta después.'
+        : 'Acceso con correo en un paso y sesión recordada para volver al calendario cuando quieras.',
       'Estado “Tal vez”, franjas horarias (mañana, tarde, noche), quórum configurable, fecha límite de votación y asistentes imprescindibles.',
       'Acciones masivas en el calendario (todos los fines de semana, entre semana o limpiar mes) y pronóstico del clima a 14 días.',
       'Confirmación con hora exacta, lugar, enlaces directos a Google Maps / Waze, álbum de fotos y barra de asistencia (Voy / Llego tarde / No voy).',

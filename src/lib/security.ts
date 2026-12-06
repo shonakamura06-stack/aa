@@ -330,7 +330,7 @@ export function friendlyErrorMessage(err: unknown): string {
     return 'No hay conexión con el servidor en este momento. Verifica tu internet e intenta otra vez.';
   }
   if (lower.includes('anonymous sign-ins are disabled') || lower.includes('anonymous_provider_disabled')) {
-    return 'El acceso como invitado requiere activar Anonymous Sign-Ins en Supabase Auth. Puedes entrar con correo o sin contraseña.';
+    return 'El acceso como invitado no está habilitado en este proyecto. Crea tu cuenta gratuita con correo o entra con Google.';
   }
   if (lower.includes('row-level security') || lower.includes('permission denied')) {
     return 'No tienes permiso para realizar esta acción.';
