@@ -20,7 +20,7 @@ description = "Secret key de Cloudflare Turnstile"
 regex = '''(?i)turnstile[^\n]{0,40}0x[A-Za-z0-9_-]{20,}'''
 tags = ["cloudflare", "key"]
 
-[[allowlist]]
+[allowlist]
 description = "Documentación y ejemplos que muestran nombres de variables, no valores"
 paths = [
   '''(?i)^README\.md$''',
