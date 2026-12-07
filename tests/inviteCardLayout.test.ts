@@ -111,9 +111,13 @@ function expectNoOverlap(result: RenderResult) {
   const innerLeft = 56 + 56;
   const innerRight = result.width - innerLeft;
 
-  // 1. Nada del contenido toca el separador ni el pie.
+  // 1. Nada del contenido toca el separador ni el pie, y queda aire de sobra.
+  const contentYs = result.contentTexts.map((text) => text.y);
+  const lowestY = contentYs.length > 0 ? Math.max(...contentYs) : 0;
+  const gap = result.separatorY - lowestY;
+  expect(gap, `solo ${gap} px entre el contenido y el separador`).toBeGreaterThanOrEqual(40);
   for (const text of result.contentTexts) {
-    expect(text.y, `«${text.text}» invade el pie`).toBeLessThanOrEqual(result.separatorY - 20);
+    expect(text.y, `«${text.text}» invade el pie`).toBeLessThanOrEqual(result.separatorY - 40);
   }
 
   // 2. El pie está donde corresponde y no lo pisa nada más.
@@ -217,6 +221,21 @@ describe('tarjeta PNG: geometría sin solapes con el pie', () => {
       expect(more).toBeTruthy();
     }
   });
+
+  for (const count of [0, 2, 4, 6]) {
+    it(`con ${count} momentos y contenido mínimo el aviso queda lejos del pie`, async () => {
+      const result = await render(
+        { description: '' },
+        { moments: moments(count), bringItems: [], bringChecks: [], closingNote: '' },
+      );
+      if (count > 3) {
+        const more = result.contentTexts.find((text) => text.text === `y ${count - 3} más en el junte`);
+        expect(more).toBeTruthy();
+        expect(result.separatorY - more!.y).toBeGreaterThanOrEqual(40);
+      }
+      expectNoOverlap(result);
+    });
+  }
 
   it('un junte viejo sin momentos ni horario estructurado sigue sin solapes', async () => {
     const result = await render({

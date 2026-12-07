@@ -157,7 +157,11 @@ export async function renderConfirmedInviteCanvas(
   const BRING_MORE = 34;
   const NOTE_GAP = 10;
   const NOTE_LINE = 32;
-  const FOOTER_RESERVE = 150; // separador en height-122 + 28 px de aire
+  // Aire bajo el último texto antes del separador del pie. El separador vive en
+  // `height - 122`, así que este valor deja 48 px de separación real.
+  const FOOTER_RESERVE = 170;
+  // Solo se usa para decidir cuántos momentos entran. Nunca para recortar el
+  // alto por debajo del contenido: el pie se reserva primero y el lienzo crece.
   const MAX_CARD_HEIGHT = 1800;
 
   let baseBottom = TOP_Y + PILL_BLOCK;
@@ -182,10 +186,7 @@ export async function renderConfirmedInviteCanvas(
     }
   }
 
-  const height = Math.max(
-    640,
-    Math.min(MAX_CARD_HEIGHT, Math.ceil(contentBottom + FOOTER_RESERVE)),
-  );
+  const height = Math.max(640, Math.ceil(contentBottom + FOOTER_RESERVE));
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
