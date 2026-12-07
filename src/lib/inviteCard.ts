@@ -145,31 +145,47 @@ export async function renderConfirmedInviteCanvas(
   const layoutFor = (limit: number): CardMomentsLayout =>
     layoutCardMoments(moments, { maxWidth: innerW, measure: measureMoment, maxMoments: limit });
 
-  // Calculate exact content height (sin momentos) y luego el mejor recorte.
-  let baseContentH = 128; // top margin + header pill
-  baseContentH += titleLines.length * 62 + 24;
-  baseContentH += infoBoxHeight + 34;
-  if (descLines.length > 0) baseContentH += descLines.length * 34 + 22;
-  if (visibleItems.length > 0) {
-    baseContentH += 34 + visibleItems.length * 66 + (hasExtraItems ? 36 : 12);
-  }
-  if (noteLines.length > 0) baseContentH += noteLines.length * 32 + 28;
-  baseContentH += 126; // footer + bottom card padding
+  // Modelo de cursor: reproduce EXACTAMENTE los avances del dibujo de abajo.
+  // Así el alto reservado para el pie siempre alcanza, haya o no momentos.
+  const TOP_Y = 104;
+  const PILL_BLOCK = 96;
+  const TITLE_GAP = 16;
+  const INFO_GAP = 34;
+  const DESC_GAP = 20;
+  const BRING_HEADER = 24;
+  const BRING_ROW = 66;
+  const BRING_MORE = 34;
+  const NOTE_GAP = 10;
+  const NOTE_LINE = 32;
+  const FOOTER_RESERVE = 150; // separador en height-122 + 28 px de aire
+  const MAX_CARD_HEIGHT = 1800;
 
-  const MAX_CARD_HEIGHT = 1600;
+  let baseBottom = TOP_Y + PILL_BLOCK;
+  baseBottom += titleLines.length * 62 + TITLE_GAP;
+  baseBottom += infoBoxHeight + INFO_GAP;
+  if (descLines.length > 0) baseBottom += descLines.length * 34 + DESC_GAP;
+  if (visibleItems.length > 0) {
+    baseBottom += BRING_HEADER + visibleItems.length * BRING_ROW;
+    if (hasExtraItems) baseBottom += BRING_MORE;
+  }
+  if (noteLines.length > 0) baseBottom += NOTE_GAP + noteLines.length * NOTE_LINE;
+
   let momentLayout = layoutFor(0);
-  let contentH = baseContentH;
-  for (let limit = Math.min(moments.length, 3); limit >= 0; limit -= 1) {
+  let contentBottom = baseBottom + cardMomentsHeight(momentLayout);
+  for (let limit = Math.min(moments.length, 3); limit > 0; limit -= 1) {
     const candidate = layoutFor(limit);
-    const candidateH = baseContentH + cardMomentsHeight(candidate);
-    if (candidateH <= MAX_CARD_HEIGHT || limit === 0) {
+    const candidateBottom = baseBottom + cardMomentsHeight(candidate);
+    if (candidateBottom + FOOTER_RESERVE <= MAX_CARD_HEIGHT) {
       momentLayout = candidate;
-      contentH = Math.min(candidateH, MAX_CARD_HEIGHT);
+      contentBottom = candidateBottom;
       break;
     }
   }
 
-  const height = Math.max(640, Math.min(MAX_CARD_HEIGHT, contentH));
+  const height = Math.max(
+    640,
+    Math.min(MAX_CARD_HEIGHT, Math.ceil(contentBottom + FOOTER_RESERVE)),
+  );
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -311,7 +327,7 @@ export async function renderConfirmedInviteCanvas(
       y += MOMENT_LINE_HEIGHT;
     }
 
-    y += MOMENT_SECTION_GAP - MOMENT_ROW_GAP;
+    y += MOMENT_SECTION_GAP;
   }
 
   // Bring checklist section

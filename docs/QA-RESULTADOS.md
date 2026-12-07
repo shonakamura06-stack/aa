@@ -53,8 +53,8 @@ tocó ningún junte real**: la verificación fue de catálogo (solo lectura) y d
 
 **3. Verificación**
 
-- `npx tsc -b` limpio; `npx vitest run` → **38 archivos, 342 pruebas, todas en verde** (nuevas:
-  `timeZone` 8, `scheduleExport` 8, `scheduleAndMoments` 14, `inviteMoments` 8).
+- `npx tsc -b` limpio; `npx vitest run` → **39 archivos, 349 pruebas, todas en verde** (nuevas:
+  `timeZone` 8, `scheduleExport` 8, `scheduleAndMoments` 14, `inviteMoments` 8, `inviteCardLayout` 7).
 - `npm run build` correcto (10 páginas + invite + sitemap).
 - Catálogo (solo lectura): los cinco RPC nuevos existen, `create_junte_with_schedule` tiene sus 25
   argumentos y `get_junte_public_schedule` sigue accesible para `anon`; los otros cuatro ya no.
@@ -73,6 +73,22 @@ tocó ningún junte real**: la verificación fue de catálogo (solo lectura) y d
 - La línea de horario de la tarjeta ahora usa el rango real (`20:00 – 23:30 · Santa Cruz`), con
   respaldo en el texto viejo.
 
+**4 bis. Corrección del solape con el pie (fallo visto en la prueba visual)**
+
+- El alto se calculaba con una suma aproximada y el pie se reservaba con un margen fijo; con 4 o 6
+  momentos la línea «y N más en el junte» —y a veces la nota final— terminaba **encima del
+  separador del pie**. El conteo era correcto; el problema era el espacio vertical.
+- Ahora la tarjeta usa un **modelo de cursor**: se recorre el mismo avance que hace el dibujo
+  (pill, título, caja, descripción, momentos, lista, nota) y se reserva el pie completo
+  (separador en `alto − 122` más 28 px de aire). El alto es ese total, no una estimación.
+- El bloque de momentos tiene alto exacto (encabezado + filas + «y N más» + aire) y el alto máximo
+  subió a 1800 px para el peor caso realista; si hiciera falta, se quitan momentos antes de tocar
+  el pie.
+- Prueba de regresión con lienzo falso: reproduce `renderConfirmedInviteCanvas` y verifica posición
+  real de cada texto contra el separador y el pie, con 0, 2, 4 y 6 momentos, textos largos, un junte
+  viejo sin horario y el peor caso de contenido. Comprobado que la prueba falla si se reduce el
+  margen del pie, así que detecta el fallo de verdad.
+
 **5. Abierto**
 
 | Caso | Estado | Qué falta |
@@ -83,7 +99,7 @@ tocó ningún junte real**: la verificación fue de catálogo (solo lectura) y d
 | R17-P04 Fin que cruza medianoche | ABIERTO | Ver «(día siguiente)» y la hora de fin correcta en el `.ics`. |
 | R17-P05 Momentos por integrante y organizador | ABIERTO | Probar con dos cuentas: cada cual edita los suyos, el organizador todos. |
 | R17-P06 Portada de invitación | ABIERTO | Comprobar horario y momentos sin iniciar sesión. |
-| R17-P07 Tarjeta PNG con momentos | ABIERTO (solo visual) | Tocar «Compartir tarjeta y mensaje» con 0, 2, 4 y 6 momentos y confirmar que el bloque no se desborda ni tapa el pie. La lógica y el recorte están cubiertos por pruebas. |
+| R17-P07 Tarjeta PNG con momentos | ABIERTO (solo visual) | Repetir la prueba visual con 0, 2, 4 y 6 momentos y textos largos para confirmar en pantalla lo que ya cubren las pruebas de geometría. |
 
 ## Ronda 16 — confirmar y compartir el junte completo
 

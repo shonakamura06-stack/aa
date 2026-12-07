@@ -12,7 +12,8 @@ export const MOMENT_EXTRA_LINE_HEIGHT = 28;
 export const MOMENT_NOTE_HEIGHT = 26;
 export const MOMENT_ROW_GAP = 12;
 export const MOMENT_SECTION_HEADER = 24;
-export const MOMENT_SECTION_GAP = 22;
+/** Aire entre el último momento y la sección siguiente. */
+export const MOMENT_SECTION_GAP = 10;
 
 export type MomentFont = 'time' | 'title' | 'note';
 
@@ -151,13 +152,18 @@ export function layoutCardMoments(
   };
 }
 
-/** Alto exacto del bloque para que la tarjeta crezca sin desbordar. */
+/**
+ * Alto exacto que ocupa el bloque al dibujarse: encabezado, filas, la línea
+ * «y N más» y el aire final. Se usa para el modelo de cursor de la tarjeta.
+ */
 export function cardMomentsHeight(layout: CardMomentsLayout): number {
-  // Con cero filas pero momentos ocultos queda solo la línea «y N más».
+  // Con cero filas pero momentos ocultos queda solo el encabezado y la línea.
   if (layout.rows.length === 0) {
-    return layout.moreLabel ? MOMENT_SECTION_HEADER + MOMENT_SECTION_GAP + MOMENT_LINE_HEIGHT : 0;
+    return layout.moreLabel
+      ? MOMENT_SECTION_HEADER + MOMENT_LINE_HEIGHT + MOMENT_SECTION_GAP
+      : 0;
   }
-  let height = MOMENT_SECTION_HEADER + MOMENT_SECTION_GAP;
+  let height = MOMENT_SECTION_HEADER;
   for (const row of layout.rows) {
     height += MOMENT_LINE_HEIGHT;
     height += Math.max(0, row.titleLines.length - 1) * MOMENT_EXTRA_LINE_HEIGHT;
@@ -165,5 +171,5 @@ export function cardMomentsHeight(layout: CardMomentsLayout): number {
     height += MOMENT_ROW_GAP;
   }
   if (layout.moreLabel) height += MOMENT_LINE_HEIGHT;
-  return height;
+  return height + MOMENT_SECTION_GAP;
 }
