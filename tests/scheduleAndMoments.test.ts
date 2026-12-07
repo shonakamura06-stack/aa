@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { buildIcsCalendarFile, buildWhatsAppShareText } from '../src/lib/security';
+import { BASE } from './scheduleExportFixture';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -11,6 +13,8 @@ const CONFIRM = read('../src/components/ConfirmDateModal.tsx');
 const WORKSPACE = read('../src/components/JunteWorkspaceView.tsx');
 const INVITE = read('../src/components/InviteLandingView.tsx');
 const API = read('../src/lib/api.ts');
+const CARD_RENDER = read('../src/lib/inviteCard.ts');
+const SHARE_MODAL = read('../src/components/ShareConfirmedModal.tsx');
 
 describe('base de datos: horario y momentos, aditivo', () => {
   it('agrega columnas nullable sin tocar las viejas', () => {
@@ -101,5 +105,43 @@ describe('aplicación: crear, confirmar y mostrar', () => {
   it('la app usa las columnas nuevas al leer el junte', () => {
     expect(API).toContain('starts_at, ends_at, place_timezone, place_label');
     expect(API).toContain('moments: (momentsRes.data ?? [])');
+  });
+});
+
+describe('tarjeta PNG: unos pocos momentos y «y más»', () => {
+  it('la tarjeta usa el recorte con límite y el resumen de los que no entran', () => {
+    expect(CARD_RENDER).toContain('layoutCardMoments');
+    expect(CARD_RENDER).toContain("'MOMENTOS'");
+    expect(CARD_RENDER).toContain('momentLayout.moreLabel');
+    expect(CARD_RENDER).toContain('MAX_CARD_HEIGHT');
+    expect(CARD_RENDER).not.toContain('moments.length > MAX');
+  });
+
+  it('el modal le pasa los momentos al lienzo y re-renderiza si cambian', () => {
+    expect(SHARE_MODAL).toContain('moments: latestDataRef.current.moments');
+    expect(SHARE_MODAL).toMatch(/momentsSig[\s\S]{0,140}closingNote/);
+  });
+
+  it('el detalle, WhatsApp y el calendario conservan TODOS los momentos', () => {
+    const all = Array.from({ length: 6 }, (_, index) => ({
+      at_time: `2${index}:00:00`,
+      title: `Momento ${index}`,
+      note: `Nota ${index}`,
+    }));
+    const ics = buildIcsCalendarFile({ ...BASE }, all) ?? '';
+    const text = buildWhatsAppShareText(
+      { ...BASE },
+      'https://fechaya.vercel.app/j/abc123abc123abc123abc123',
+      'Sábado, 19 de diciembre',
+      [],
+      '',
+      all,
+    );
+    // El .ics se pliega cada 75 octetos: se compara sin los saltos de plegado.
+    const unfoldedIcs = ics.replace(/\r\n\s?/g, '');
+    for (const moment of all) {
+      expect(unfoldedIcs).toContain(moment.title);
+      expect(text).toContain(moment.title);
+    }
   });
 });

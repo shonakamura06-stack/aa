@@ -31,15 +31,16 @@ export function ShareConfirmedModal({
   const [sharing, setSharing] = useState(false);
 
   const blobRef = useRef<Blob | null>(null);
-  const latestDataRef = useRef({ junte, members, bringItems, bringChecks });
-  latestDataRef.current = { junte, members, bringItems, bringChecks };
+  const latestDataRef = useRef({ junte, members, bringItems, bringChecks, moments });
+  latestDataRef.current = { junte, members, bringItems, bringChecks, moments };
 
   const renderKey = useMemo(() => {
     const itemsSig = bringItems.map((i) => `${i.id}:${i.label}:${i.note}`).join('|');
     const checksSig = bringChecks.map((c) => `${c.item_id}:${c.user_id}`).join('|');
+    const momentsSig = moments.map((m) => `${m.id}:${m.at_time}:${m.title}:${m.note}`).join('|');
     const membersSig = members.map((m) => `${m.user_id}:${m.profile.display_name}`).join('|');
-    return `${junte.title}|${junte.description}|${junte.confirmed_date}|${junte.confirmed_time}|${junte.time_hint}|${junte.location_hint}|${itemsSig}|${checksSig}|${membersSig}|${closingNote}`;
-  }, [junte, members, bringItems, bringChecks, closingNote]);
+    return `${junte.title}|${junte.description}|${junte.confirmed_date}|${junte.confirmed_time}|${junte.starts_at}|${junte.ends_at}|${junte.place_label}|${junte.time_hint}|${junte.location_hint}|${itemsSig}|${checksSig}|${momentsSig}|${membersSig}|${closingNote}`;
+  }, [junte, members, bringItems, bringChecks, moments, closingNote]);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,6 +61,7 @@ export function ShareConfirmedModal({
           bringItems: curItems,
           bringChecks: curChecks,
           closingNote,
+          moments: latestDataRef.current.moments,
         });
         const blob = await canvasToPngBlob(canvas);
         if (cancelled) return;

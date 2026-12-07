@@ -53,13 +53,27 @@ tocó ningún junte real**: la verificación fue de catálogo (solo lectura) y d
 
 **3. Verificación**
 
-- `npx tsc -b` limpio; `npx vitest run` → **37 archivos, 331 pruebas, todas en verde** (nuevas:
-  `timeZone` 8, `scheduleExport` 8, `scheduleAndMoments` 11).
+- `npx tsc -b` limpio; `npx vitest run` → **38 archivos, 342 pruebas, todas en verde** (nuevas:
+  `timeZone` 8, `scheduleExport` 8, `scheduleAndMoments` 14, `inviteMoments` 8).
 - `npm run build` correcto (10 páginas + invite + sitemap).
 - Catálogo (solo lectura): los cinco RPC nuevos existen, `create_junte_with_schedule` tiene sus 25
   argumentos y `get_junte_public_schedule` sigue accesible para `anon`; los otros cuatro ya no.
 
-**4. Abierto**
+**4. Tarjeta PNG con momentos (R17-P07, cerrado por decisión de Sho)**
+
+- La tarjeta incluye hasta **3 momentos** en orden de hora, con la hora en terracota, el título en
+  hasta dos líneas y la nota en una línea. Los que no entran se resumen en **«y N más en el junte»**;
+  con uno solo, «y 1 más en el junte».
+- Los textos se cortan por palabra con elipsis y se mide cada línea con la tipografía real antes de
+  dibujar, así que nada se sale del ancho ni pisa el pie de la tarjeta.
+- Si el contenido completo supera el alto máximo (1600 px), se quitan momentos de a uno hasta que
+  entre; el aviso «y N más» se recalcula solo.
+- El recorte es **solo visual**: el detalle, el resumen de WhatsApp, el `.ics` y Google Calendar
+  siguen llevando **todos** los momentos (hay prueba que lo fija).
+- La línea de horario de la tarjeta ahora usa el rango real (`20:00 – 23:30 · Santa Cruz`), con
+  respaldo en el texto viejo.
+
+**5. Abierto**
 
 | Caso | Estado | Qué falta |
 |---|---|---|
@@ -69,7 +83,7 @@ tocó ningún junte real**: la verificación fue de catálogo (solo lectura) y d
 | R17-P04 Fin que cruza medianoche | ABIERTO | Ver «(día siguiente)» y la hora de fin correcta en el `.ics`. |
 | R17-P05 Momentos por integrante y organizador | ABIERTO | Probar con dos cuentas: cada cual edita los suyos, el organizador todos. |
 | R17-P06 Portada de invitación | ABIERTO | Comprobar horario y momentos sin iniciar sesión. |
-| R17-P07 Tarjeta PNG con momentos | ABIERTO | La imagen sigue sin lista de momentos; decidir si entra y cómo evitar que se corte. |
+| R17-P07 Tarjeta PNG con momentos | ABIERTO (solo visual) | Tocar «Compartir tarjeta y mensaje» con 0, 2, 4 y 6 momentos y confirmar que el bloque no se desborda ni tapa el pie. La lógica y el recorte están cubiertos por pruebas. |
 
 ## Ronda 16 — confirmar y compartir el junte completo
 

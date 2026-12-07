@@ -1,6 +1,19 @@
 import { formatLongDate } from './calendar';
+import {
+  MOMENT_EXTRA_LINE_HEIGHT,
+  MOMENT_LINE_HEIGHT,
+  MOMENT_NOTE_HEIGHT,
+  MOMENT_ROW_GAP,
+  MOMENT_SECTION_GAP,
+  MOMENT_SECTION_HEADER,
+  cardMomentsHeight,
+  layoutCardMoments,
+  type CardMomentsLayout,
+  type MomentFont,
+} from './inviteMoments';
 import { getSiteHost } from './security';
-import type { Fechaya, JunteBringCheck, JunteBringItem, JunteMember } from '../types';
+import { formatTimeRange } from './timeZone';
+import type { Fechaya, JunteBringCheck, JunteBringItem, JunteMember, JunteMoment } from '../types';
 
 export interface InviteCardOptions {
   junte: Fechaya;
@@ -8,6 +21,8 @@ export interface InviteCardOptions {
   bringItems: JunteBringItem[];
   bringChecks: JunteBringCheck[];
   closingNote?: string;
+  /** Momentos del junte; la tarjeta muestra unos pocos y resume el resto. */
+  moments?: JunteMoment[];
 }
 
 const FONT_STACK = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -64,6 +79,7 @@ export async function renderConfirmedInviteCanvas(
   options: InviteCardOptions,
 ): Promise<HTMLCanvasElement> {
   const { junte, members, bringItems, bringChecks, closingNote } = options;
+  const moments = options.moments ?? [];
 
   if (typeof document !== 'undefined' && 'fonts' in document) {
     try {
@@ -89,12 +105,19 @@ export async function renderConfirmedInviteCanvas(
   const dateText = junte.confirmed_date
     ? formatLongDate(junte.confirmed_date)
     : 'Fecha por definir';
-  const timeText = (junte.confirmed_time || junte.time_hint || '').trim();
+  const rangeText = formatTimeRange(junte.starts_at, junte.ends_at);
+  const placeLabel = String(junte.place_label ?? '').trim();
+  const timeText =
+    rangeText && placeLabel
+      ? `${rangeText} · ${placeLabel}`
+      : rangeText || (junte.confirmed_time || junte.time_hint || '').trim();
   const locText = (junte.location_hint || '').trim();
   const addrText = (junte.location_address || '').trim();
   const hasWhere = Boolean(locText || addrText);
 
-  const detailRowCount = (timeText ? 1 : 0) + (locText ? 1 : 0) + (addrText ? 1 : 0);
+  mctx.font = `500 23px ${FONT_STACK}`;
+  const timeLines = timeText ? wrapLines(mctx, `Horario: ${timeText}`, innerW - 68, 2) : [];
+  const detailRowCount = timeLines.length + (locText ? 1 : 0) + (addrText ? 1 : 0);
   const infoBoxHeight = 114 + detailRowCount * 38 + (detailRowCount > 0 ? 18 : 8);
 
   mctx.font = `400 24px ${FONT_STACK}`;
@@ -109,18 +132,44 @@ export async function renderConfirmedInviteCanvas(
   const noteLines =
     closingNote && closingNote.trim() ? wrapLines(mctx, closingNote.trim(), innerW, 2) : [];
 
-  // Calculate exact content height
-  let contentH = 128; // top margin + header pill
-  contentH += titleLines.length * 62 + 24;
-  contentH += infoBoxHeight + 34;
-  if (descLines.length > 0) contentH += descLines.length * 34 + 22;
-  if (visibleItems.length > 0) {
-    contentH += 34 + visibleItems.length * 66 + (hasExtraItems ? 36 : 12);
-  }
-  if (noteLines.length > 0) contentH += noteLines.length * 32 + 28;
-  contentH += 126; // footer + bottom card padding
+  // Momentos: se mide con la misma tipografía con la que se dibujan.
+  const measureMoment = (text: string, font: MomentFont): number => {
+    mctx.font =
+      font === 'time'
+        ? `700 23px ${FONT_STACK}`
+        : font === 'title'
+          ? `600 21px ${FONT_STACK}`
+          : `500 19px ${FONT_STACK}`;
+    return mctx.measureText(text).width;
+  };
+  const layoutFor = (limit: number): CardMomentsLayout =>
+    layoutCardMoments(moments, { maxWidth: innerW, measure: measureMoment, maxMoments: limit });
 
-  const height = Math.max(640, Math.min(1350, contentH));
+  // Calculate exact content height (sin momentos) y luego el mejor recorte.
+  let baseContentH = 128; // top margin + header pill
+  baseContentH += titleLines.length * 62 + 24;
+  baseContentH += infoBoxHeight + 34;
+  if (descLines.length > 0) baseContentH += descLines.length * 34 + 22;
+  if (visibleItems.length > 0) {
+    baseContentH += 34 + visibleItems.length * 66 + (hasExtraItems ? 36 : 12);
+  }
+  if (noteLines.length > 0) baseContentH += noteLines.length * 32 + 28;
+  baseContentH += 126; // footer + bottom card padding
+
+  const MAX_CARD_HEIGHT = 1600;
+  let momentLayout = layoutFor(0);
+  let contentH = baseContentH;
+  for (let limit = Math.min(moments.length, 3); limit >= 0; limit -= 1) {
+    const candidate = layoutFor(limit);
+    const candidateH = baseContentH + cardMomentsHeight(candidate);
+    if (candidateH <= MAX_CARD_HEIGHT || limit === 0) {
+      momentLayout = candidate;
+      contentH = Math.min(candidateH, MAX_CARD_HEIGHT);
+      break;
+    }
+  }
+
+  const height = Math.max(640, Math.min(MAX_CARD_HEIGHT, contentH));
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -197,8 +246,8 @@ export async function renderConfirmedInviteCanvas(
   ctx.fillStyle = '#D6CFC5';
   ctx.font = `500 23px ${FONT_STACK}`;
   let detailY = y + 130;
-  if (timeText) {
-    ctx.fillText(`Horario: ${timeText}`, innerX + 34, detailY);
+  for (const line of timeLines) {
+    ctx.fillText(line, innerX + 34, detailY);
     detailY += 38;
   }
   if (locText) {
@@ -222,6 +271,47 @@ export async function renderConfirmedInviteCanvas(
       y += 34;
     }
     y += 20;
+  }
+
+  // Momentos: solo unos pocos en la imagen; el resto se resume.
+  if (momentLayout.rows.length > 0 || momentLayout.moreLabel) {
+    ctx.fillStyle = '#635B52';
+    ctx.font = `600 17px ${FONT_STACK}`;
+    ctx.fillText('MOMENTOS', innerX, y);
+    y += MOMENT_SECTION_HEADER;
+
+    for (const row of momentLayout.rows) {
+      const titleX = innerX + row.timeWidth + 18;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#B44C2E';
+      ctx.font = `700 23px ${FONT_STACK}`;
+      ctx.fillText(row.time, innerX, y + 19);
+
+      ctx.fillStyle = '#1C1917';
+      ctx.font = `600 21px ${FONT_STACK}`;
+      row.titleLines.forEach((line, index) => {
+        ctx.fillText(line, titleX, y + 19 + index * MOMENT_EXTRA_LINE_HEIGHT);
+      });
+
+      let rowBottom = y + MOMENT_LINE_HEIGHT + Math.max(0, row.titleLines.length - 1) * MOMENT_EXTRA_LINE_HEIGHT;
+      if (row.noteLine) {
+        ctx.fillStyle = '#635B52';
+        ctx.font = `500 19px ${FONT_STACK}`;
+        ctx.fillText(row.noteLine, titleX, rowBottom + 20);
+        rowBottom += MOMENT_NOTE_HEIGHT;
+      }
+
+      y = rowBottom + MOMENT_ROW_GAP;
+    }
+
+    if (momentLayout.moreLabel) {
+      ctx.fillStyle = '#635B52';
+      ctx.font = `500 19px ${FONT_STACK}`;
+      ctx.fillText(momentLayout.moreLabel, innerX, y + 8);
+      y += MOMENT_LINE_HEIGHT;
+    }
+
+    y += MOMENT_SECTION_GAP - MOMENT_ROW_GAP;
   }
 
   // Bring checklist section
