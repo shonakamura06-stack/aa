@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_CARD_MOMENTS,
+  MOMENT_SECTION_GAP,
   cardMomentTime,
   cardMomentsHeight,
   layoutCardMoments,
@@ -108,6 +109,21 @@ describe('tarjeta PNG: momentos que entran y «y más» para el resto', () => {
     );
     expect(rich.rows[0].titleLines.length).toBe(2);
     expect(cardMomentsHeight(rich)).toBeGreaterThan(cardMomentsHeight(simple));
+  });
+
+  it('el bloque deja 20 px antes de la sección siguiente', () => {
+    expect(MOMENT_SECTION_GAP).toBe(20);
+    const withLabel = layoutCardMoments(
+      Array.from({ length: 5 }, (_, index) => moment({ id: String(index) })),
+      { maxWidth: WIDTH, measure },
+    );
+    const withoutLabel = layoutCardMoments(
+      Array.from({ length: 3 }, (_, index) => moment({ id: `t-${index}` })),
+      { maxWidth: WIDTH, measure },
+    );
+    expect(withLabel.moreLabel).toBe('y 2 más en el junte');
+    // Mismas tres filas: el aviso suma solo su línea; el aire final es único.
+    expect(cardMomentsHeight(withLabel) - cardMomentsHeight(withoutLabel)).toBe(26);
   });
 
   it('normaliza horas y espacios sin perder el texto', () => {

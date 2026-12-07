@@ -170,6 +170,20 @@ describe('tarjeta PNG: geometría sin solapes con el pie', () => {
     expectNoOverlap(result);
   });
 
+  it('«y N más en el junte» deja aire antes de «QUÉ LLEVAR»', async () => {
+    const result = await render({}, { moments: moments(6) });
+    const more = result.contentTexts.find((text) => text.text === 'y 3 más en el junte');
+    const nextSection = result.contentTexts.find((text) => text.text === 'QUÉ LLEVAR');
+    expect(more).toBeTruthy();
+    expect(nextSection).toBeTruthy();
+
+    const separation = nextSection!.y - more!.y;
+    // Una línea del aviso (26 px) más el aire de sección (20 px).
+    expect(separation).toBeGreaterThanOrEqual(34);
+    expect(separation).toBeLessThanOrEqual(44);
+    expectNoOverlap(result);
+  });
+
   it('textos largos no empujan el contenido contra el separador', async () => {
     const result = await render(
       {

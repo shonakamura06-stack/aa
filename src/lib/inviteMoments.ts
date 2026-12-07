@@ -12,8 +12,8 @@ export const MOMENT_EXTRA_LINE_HEIGHT = 28;
 export const MOMENT_NOTE_HEIGHT = 26;
 export const MOMENT_ROW_GAP = 12;
 export const MOMENT_SECTION_HEADER = 24;
-/** Aire entre el último momento y la sección siguiente. */
-export const MOMENT_SECTION_GAP = 10;
+/** Aire entre el último momento (o su aviso «y N más») y la sección siguiente. */
+export const MOMENT_SECTION_GAP = 20;
 
 export type MomentFont = 'time' | 'title' | 'note';
 

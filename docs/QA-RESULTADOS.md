@@ -53,8 +53,8 @@ tocó ningún junte real**: la verificación fue de catálogo (solo lectura) y d
 
 **3. Verificación**
 
-- `npx tsc -b` limpio; `npx vitest run` → **39 archivos, 353 pruebas, todas en verde** (nuevas:
-  `timeZone` 8, `scheduleExport` 8, `scheduleAndMoments` 14, `inviteMoments` 8, `inviteCardLayout` 11).
+- `npx tsc -b` limpio; `npx vitest run` → **39 archivos, 355 pruebas, todas en verde** (nuevas:
+  `timeZone` 8, `scheduleExport` 8, `scheduleAndMoments` 14, `inviteMoments` 9, `inviteCardLayout` 12).
 - `npm run build` correcto (10 páginas + invite + sitemap).
 - Catálogo (solo lectura): los cinco RPC nuevos existen, `create_junte_with_schedule` tiene sus 25
   argumentos y `get_junte_public_schedule` sigue accesible para `anon`; los otros cuatro ya no.
@@ -92,6 +92,8 @@ tocó ningún junte real**: la verificación fue de catálogo (solo lectura) y d
   anterior a la corrección dejaba apenas **12 px** o solapaba del todo). Ahora el aire es de **48 px**
   (`FOOTER_RESERVE = 170`, separador en `alto − 122`) y el alto **nunca se recorta por debajo del
   contenido**: el límite de 1800 px solo decide cuántos momentos entran, jamás el espacio del pie.
+- Tras la revisión del 4/12, el aire de sección subió de 10 a **20 px**: «y N más en el junte» queda
+  ahora a **38 px** (líneas base) de «QUÉ LLEVAR», antes 28. Hay prueba que lo fija entre 34 y 44 px.
 - Verificación cruzada: el mismo archivo de pruebas, ejecutado contra el commit anterior
   (`966a91d`), falla en 10 de 11 casos —incluidos 4 y 6 momentos— con «solo 12 px entre el contenido
   y el separador». Contra el código actual pasan las 11.
